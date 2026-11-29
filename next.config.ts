@@ -4,6 +4,10 @@ const nextConfig: NextConfig = {
   /* config options here */
   cacheComponents: true,
   partialPrefetching: true,
+  // Bundled OFL fonts read at runtime by the profile Flex Card renderer.
+  outputFileTracingIncludes: {
+    "/api/og/profile": ["./assets/fonts/**/*"],
+  },
   turbopack: {
     rules: {
       "*.css": {

@@ -1,6 +1,8 @@
 import "dotenv/config";
-import { Client, Events, GatewayIntentBits } from "discord.js";
+import { Client, Events, GatewayIntentBits, MessageFlags } from "discord.js";
 import { handleInteraction } from "./handlers";
+import { handleProfileComponent } from "./profile";
+import { isProfileCustomId } from "./profile-state";
 
 const token = process.env.DISCORD_TOKEN?.trim();
 
@@ -18,6 +20,24 @@ client.once(Events.ClientReady, (readyClient) => {
 });
 
 client.on(Events.InteractionCreate, async (interaction) => {
+  if (
+    (interaction.isButton() || interaction.isStringSelectMenu()) &&
+    isProfileCustomId(interaction.customId)
+  ) {
+    try {
+      await handleProfileComponent(interaction);
+    } catch (err) {
+      console.error("Unhandled /profile component error:", err);
+      const content = "Something went wrong updating that card. Try `/profile` again.";
+      const reply =
+        interaction.deferred || interaction.replied
+          ? interaction.followUp({ content, flags: MessageFlags.Ephemeral })
+          : interaction.reply({ content, flags: MessageFlags.Ephemeral });
+      await reply.catch(() => undefined);
+    }
+    return;
+  }
+
   if (!interaction.isChatInputCommand()) return;
 
   try {

@@ -1,13 +1,13 @@
 {
   "name": "steam-fam-track",
-  "version": "1.1.0",
+  "version": "1.2.0",
   "private": true,
   "scripts": {
     "dev": "next dev",
     "build": "next build",
     "start": "next start",
     "lint": "eslint",
-    "test": "node --experimental-strip-types --test src/lib/analyzer.test.ts src/lib/leaderboard.test.ts src/lib/snapshot-periods.test.ts src/lib/steam.test.ts src/lib/steam-auth.test.ts src/lib/steam-check.test.ts src/lib/themes.test.ts"
+    "test": "node --experimental-strip-types --test src/lib/analyzer.test.ts src/lib/leaderboard.test.ts src/lib/snapshot-periods.test.ts src/lib/steam.test.ts src/lib/steam-auth.test.ts src/lib/steam-check.test.ts src/lib/themes.test.ts src/lib/profile-card.test.ts"
   },
   "dependencies": {
     "@discord/embedded-app-sdk": "^2.5.0",

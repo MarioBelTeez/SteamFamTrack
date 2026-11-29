@@ -8,6 +8,7 @@ Standalone Discord bot for **SteamFamTrack** built with `discord.js` v14, `@supa
 | --- | --- |
 | `/link` | Generates a signed, single-use Steam OpenID 2.0 verification link to securely connect your Discord account to your SteamID64 in `steamfam.discord_links`. |
 | `/check <game> [family]` | Checks a Steam game's live regional price, discount %, Family Sharing support (Category `62`), and who in your family already owns it. |
+| `/profile [user] [steam] [region]` | Posts a Steam **Profile Flex Card** (Steam level, catalog value, playtime, Top 5 valuable + most played with game art). Card controls: **Overview / Most Valuable / Most Played** view buttons and a **region switcher** (owner-only, re-renders the card live), **Compare with Me** (anyone; ephemeral side-by-side stat diff vs. your `/link`ed account), **Launch Activity**, and a `steamft.com` link. Controls expire after 1 hour and are cooldown-limited. |
 | `/family board [family]` | Displays your Steam Family contribution leaderboard (rank, `%` share, raw value, unique catalog, and Fairness Meter). Auto-detects your linked family if omitted. |
 | `/family monthly [family]` | Displays the latest saved monthly snapshot and deltas vs. the previous period. |
 | `/family simulate <remove_name> <add_name> [family]` | Simulates swapping an active member with a waitlisted member, showing unique games delta, value delta, `%` share shifts, and 1-year slot cooldown status. |
