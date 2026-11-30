@@ -165,7 +165,6 @@ function buildComponents(state: ProfileCardState, profileUrl: string) {
       .setLabel("Launch Activity")
       .setEmoji("🎮")
       .setStyle(ButtonStyle.Secondary),
-    new ButtonBuilder().setLabel("steamft.com").setStyle(ButtonStyle.Link).setURL(siteLink()),
     new ButtonBuilder().setLabel("Steam Profile").setStyle(ButtonStyle.Link).setURL(profileUrl)
   );
 
