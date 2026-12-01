@@ -24,9 +24,22 @@ export function safeHttpsUrl(value: string | undefined, fallback = ""): string {
   return fallback;
 }
 
+/**
+ * Read NEXT_PUBLIC_* via literal `process.env.NEXT_PUBLIC_*` accesses so
+ * Next.js/Turbopack statically inlines them into client bundles at build time.
+ */
+function defaultMonetizationEnv(): MonetizationEnv {
+  return {
+    NEXT_PUBLIC_KOFI_URL: process.env.NEXT_PUBLIC_KOFI_URL,
+    NEXT_PUBLIC_FANATICAL_REF: process.env.NEXT_PUBLIC_FANATICAL_REF,
+    NEXT_PUBLIC_HUMBLE_PARTNER: process.env.NEXT_PUBLIC_HUMBLE_PARTNER,
+    NEXT_PUBLIC_GMG_REF: process.env.NEXT_PUBLIC_GMG_REF,
+  };
+}
+
 /** Return the configured Ko-fi / tip jar URL if valid, or empty string. */
 export function getTipJarUrl(
-  env: MonetizationEnv = process.env as MonetizationEnv
+  env: MonetizationEnv = defaultMonetizationEnv()
 ): string {
   return safeHttpsUrl(env.NEXT_PUBLIC_KOFI_URL);
 }
@@ -41,7 +54,7 @@ function cleanParam(value: string | undefined): string {
  */
 export function getAffiliateDeals(
   gameName: string,
-  env: MonetizationEnv = process.env as MonetizationEnv
+  env: MonetizationEnv = defaultMonetizationEnv()
 ): AffiliateDealLink[] {
   const query = gameName.trim();
   if (!query) return [];
@@ -77,7 +90,7 @@ export function getAffiliateDeals(
 
 /** True when at least one affiliate partner env var is configured. */
 export function hasAffiliatePartners(
-  env: MonetizationEnv = process.env as MonetizationEnv
+  env: MonetizationEnv = defaultMonetizationEnv()
 ): boolean {
   return Boolean(
     cleanParam(env.NEXT_PUBLIC_FANATICAL_REF) ||
