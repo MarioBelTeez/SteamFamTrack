@@ -1,12 +1,7 @@
 "use client";
 
-import { ArrowUpRight, Globe } from "lucide-react";
-
-function safeHttpsUrl(value: string | undefined, fallback = ""): string {
-  const trimmed = value?.trim() || "";
-  if (trimmed.startsWith("https://")) return trimmed;
-  return fallback;
-}
+import { ArrowUpRight, Globe, Heart } from "lucide-react";
+import { getTipJarUrl, safeHttpsUrl } from "@/lib/monetization";
 
 const DISCORD_BOT_INSTALL_URL =
   "https://discord.com/oauth2/authorize?client_id=1575252351776989296";
@@ -23,6 +18,7 @@ const BELTEEZ_STUDIO_URL = safeHttpsUrl(
   process.env.NEXT_PUBLIC_BELTEEZ_STUDIO_URL,
   "https://belteez.studio"
 );
+const TIP_JAR_URL = getTipJarUrl();
 
 function DiscordIcon({ className }: { className?: string }) {
   return (
@@ -176,6 +172,23 @@ export function CommunityLinksCard() {
           </span>
           <ArrowUpRight className="h-3.5 w-3.5 text-bt-dim group-hover:text-bt-red transition-colors shrink-0" />
         </a>
+
+        {TIP_JAR_URL && (
+          <a
+            href={TIP_JAR_URL}
+            target="_blank"
+            rel="noopener noreferrer"
+            className="group flex items-center justify-between gap-2 bg-bt-bg/75 hover:bg-bt-elevated border border-bt-border/80 hover:border-bt-red/70 px-2.5 py-2 transition-colors"
+          >
+            <span className="flex items-center gap-2 min-w-0">
+              <Heart className="h-3.5 w-3.5 text-bt-red shrink-0" />
+              <span className="font-condensed text-xs font-bold uppercase tracking-wider text-white truncate">
+                Support on Ko-fi
+              </span>
+            </span>
+            <ArrowUpRight className="h-3.5 w-3.5 text-bt-dim group-hover:text-bt-red transition-colors shrink-0" />
+          </a>
+        )}
       </div>
     </div>
   );

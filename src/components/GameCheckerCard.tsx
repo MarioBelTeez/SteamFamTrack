@@ -20,6 +20,11 @@ import {
   SteamRegion,
 } from "@/lib/types";
 import {
+  getAffiliateDeals,
+  getTipJarUrl,
+  hasAffiliatePartners,
+} from "@/lib/monetization";
+import {
   Check,
   CheckCircle2,
   Copy,
@@ -1060,6 +1065,35 @@ export function GameCheckerCard({
                       </div>
                     )}
                   </div>
+
+                  {!result.isFree && (() => {
+                    const deals = getAffiliateDeals(result.name);
+                    if (deals.length === 0) return null;
+                    return (
+                      <div className="border-t border-bt-border/70 pt-3 space-y-2">
+                        <div className="font-mono text-[10px] uppercase tracking-wider text-bt-dim">
+                          CHECK AUTHORIZED STORES
+                        </div>
+                        <div className="flex flex-wrap gap-1.5">
+                          {deals.map((deal) => (
+                            <a
+                              key={deal.id}
+                              href={deal.url}
+                              target="_blank"
+                              rel="noopener noreferrer sponsored"
+                              className="inline-flex items-center gap-1 px-2 py-1 bg-bt-bg border border-bt-border hover:border-bt-red font-mono text-[10px] uppercase tracking-wider text-white transition-colors"
+                            >
+                              {deal.label}
+                              <ExternalLink className="w-2.5 h-2.5 text-bt-red" />
+                            </a>
+                          ))}
+                        </div>
+                        <p className="font-mono text-[10px] text-bt-dim leading-snug">
+                          Affiliate disclosure: SteamFT may earn a small commission at no extra cost to you.
+                        </p>
+                      </div>
+                    );
+                  })()}
                 </div>
               </div>
 
@@ -1558,6 +1592,25 @@ export function GameCheckerCard({
         {/* Tab 1: Popular Steam Discounts */}
         {activeTab === "discounts" && (
           <div className="space-y-4">
+            {(hasAffiliatePartners() || Boolean(getTipJarUrl())) && (
+              <div className="border border-bt-border/80 bg-bt-surface/60 px-3.5 py-2 flex flex-wrap items-center justify-between gap-2 text-[11px] font-mono text-bt-muted">
+                <span>
+                  {hasAffiliatePartners()
+                    ? "Affiliate disclosure: Partner store links inside game details may earn a small commission at no extra cost to you."
+                    : "SteamFamTrack is free and open source — tips help cover server and Steam API hosting."}
+                </span>
+                {getTipJarUrl() && (
+                  <a
+                    href={getTipJarUrl()}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="inline-flex items-center gap-1 text-white hover:text-bt-red underline underline-offset-2 shrink-0"
+                  >
+                    Support on Ko-fi <ExternalLink className="w-3 h-3" />
+                  </a>
+                )}
+              </div>
+            )}
             {discountsLoading ? (
               <div className="py-12 flex flex-col items-center justify-center gap-3 text-bt-muted">
                 <Loader2 className="w-6 h-6 animate-spin text-bt-red" />

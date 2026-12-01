@@ -1,7 +1,10 @@
 "use client";
 
 import Link from "next/link";
-import { ShieldCheck } from "lucide-react";
+import { Heart, ShieldCheck } from "lucide-react";
+import { getTipJarUrl } from "@/lib/monetization";
+
+const TIP_JAR_URL = getTipJarUrl();
 
 export function SiteFooter() {
   return (
@@ -54,6 +57,17 @@ export function SiteFooter() {
           >
             AGPL-3.0
           </a>
+          {TIP_JAR_URL && (
+            <a
+              href={TIP_JAR_URL}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="inline-flex items-center gap-1.5 text-white hover:text-bt-red transition-colors"
+            >
+              <Heart className="h-3.5 w-3.5 text-bt-red" aria-hidden="true" />
+              <span>Support</span>
+            </a>
+          )}
         </nav>
       </div>
     </footer>
