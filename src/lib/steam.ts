@@ -190,6 +190,7 @@ interface RawOwnedGame {
   name?: string;
   img_icon_url?: string;
   playtime_forever?: number;
+  rtime_last_played?: number;
 }
 
 export async function fetchSteamLevel(
@@ -621,6 +622,7 @@ export async function fetchMemberLibrariesLive(
           familySharingExcluded: excluded,
           headerImage: `https://shared.fastly.steamstatic.com/store_item_assets/steam/apps/${g.appid}/header.jpg`,
           playtimeMinutes: Math.max(0, Math.round(Number(g.playtime_forever) || 0)),
+          lastPlayedUnix: Math.max(0, Math.round(Number(g.rtime_last_played) || 0)),
         };
       });
 

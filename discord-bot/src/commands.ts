@@ -153,6 +153,56 @@ export const commands = [
           { name: "Japan (jp)", value: "jp" }
         )
     ),
+
+  new SlashCommandBuilder()
+    .setName("wrapped")
+    .setDescription(
+      "Generate a 2026 Steam Wrapped card for a player or your saved Steam Family"
+    )
+    .setIntegrationTypes(integrationTypes)
+    .setContexts(contexts)
+    .addStringOption((opt) =>
+      opt
+        .setName("mode")
+        .setDescription("Player card (anyone on Steam) or Family card (your saved squad)")
+        .setRequired(false)
+        .addChoices(
+          { name: "Player Wrapped (default)", value: "player" },
+          { name: "Family Wrapped (saved squad)", value: "family" }
+        )
+    )
+    .addUserOption((opt) =>
+      opt
+        .setName("user")
+        .setDescription("Discord user whose linked Steam account to wrap (Player mode)")
+        .setRequired(false)
+    )
+    .addStringOption((opt) =>
+      opt
+        .setName("steam")
+        .setDescription("Steam profile URL, vanity ID, or SteamID64 (Player mode)")
+        .setRequired(false)
+    )
+    .addStringOption((opt) =>
+      opt
+        .setName("family")
+        .setDescription("Optional family name if you belong to multiple families (Family mode)")
+        .setRequired(false)
+    )
+    .addStringOption((opt) =>
+      opt
+        .setName("region")
+        .setDescription("Pricing region")
+        .setRequired(false)
+        .addChoices(
+          { name: "MENA-USD (ma)", value: "ma" },
+          { name: "United States (us)", value: "us" },
+          { name: "Europe (eu)", value: "eu" },
+          { name: "United Kingdom (gb)", value: "gb" },
+          { name: "Brazil (br)", value: "br" },
+          { name: "Japan (jp)", value: "jp" }
+        )
+    ),
 ];
 
 export const commandsJson = commands.map((cmd) => cmd.toJSON());

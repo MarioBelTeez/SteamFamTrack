@@ -60,6 +60,7 @@ import {
   RotateCcw,
   Save,
   Search,
+  Sparkles,
   Trash2,
   Trophy,
   Users,
@@ -1016,6 +1017,20 @@ export function FamilyDashboard({
                 <span>MAX 6 SLOTS // REAL-TIME STEAM PRICING</span>
               </div>
             )}
+
+            <Link
+              href={
+                activeSavedFamily
+                  ? `/wrapped?mode=family&slug=${encodeURIComponent(
+                      activeSavedFamily.slug
+                    )}`
+                  : "/wrapped"
+              }
+              className="inline-flex items-center gap-1.5 px-2.5 sm:px-3 py-1.5 bg-bt-elevated hover:bg-bt-red border border-amber-500/50 hover:border-bt-red font-condensed font-bold uppercase tracking-wider text-xs text-white transition-colors"
+            >
+              <Sparkles className="h-3.5 w-3.5 text-amber-400" />
+              <span>2026 Wrapped</span>
+            </Link>
 
             <HeaderThemeSwitcher
               onOpenThemesTab={

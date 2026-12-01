@@ -26,6 +26,8 @@ export interface GameInfo {
   headerImage: string;
   /** Total lifetime playtime in minutes from Steam GetOwnedGames */
   playtimeMinutes?: number;
+  /** Unix timestamp (seconds) of last launch from Steam rtime_last_played (0 if never/hidden) */
+  lastPlayedUnix?: number;
 }
 
 export interface FamilyMemberInput {

@@ -4,9 +4,11 @@ const nextConfig: NextConfig = {
   /* config options here */
   cacheComponents: true,
   partialPrefetching: true,
-  // Bundled OFL fonts read at runtime by the profile Flex Card renderer.
+  // Bundled OFL fonts read at runtime by the profile & Wrapped OG card renderers.
   outputFileTracingIncludes: {
     "/api/og/profile": ["./assets/fonts/**/*"],
+    "/api/og/wrapped": ["./assets/fonts/**/*"],
+    "/api/og/wrapped/family": ["./assets/fonts/**/*"],
   },
   turbopack: {
     rules: {

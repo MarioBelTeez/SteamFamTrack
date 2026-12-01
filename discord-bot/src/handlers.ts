@@ -25,6 +25,7 @@ import {
   getSupabaseClient,
 } from "./config";
 import { handleProfile } from "./profile";
+import { handleWrapped } from "./wrapped";
 
 const ACCENT_GREEN = 0x57f287;
 const ACCENT_AMBER = 0xfee75c;
@@ -391,6 +392,11 @@ export async function handleInteraction(
 
   if (interaction.commandName === "profile") {
     await handleProfile(interaction);
+    return;
+  }
+
+  if (interaction.commandName === "wrapped") {
+    await handleWrapped(interaction, resolveFamilyForDiscordUser);
     return;
   }
 
