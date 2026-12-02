@@ -30,6 +30,21 @@ export const STEAM_FAMILY_FAQ: SeoFaqItem[] = [
       "Add up to 6 active members and up to 6 waitlist friends, then use the Multi-Swap Simulator & 2-Family Fair Splitter to automatically balance two Steam Families by Equal Games, Equal Value, or Stacked Main + B-Team.",
   },
   {
+    question: "What is Steam Family Wrapped 2026?",
+    answer:
+      "SteamFT Wrapped is a free, shareable 2026 card for a single player (any public Steam library) or a saved SteamFT family. It shows games last played in 2026, lifetime playtime and library value. Steam does not provide per-year hours, so playtime is always a lifetime total.",
+  },
+  {
+    question: "Can we see which games several family members have on their wishlists?",
+    answer:
+      "Yes. The Game & Discount Checker compares your family members' Steam wishlists with live regional prices, so you can spot games more than one person wants before anyone buys. Wishlists that are private cannot be read.",
+  },
+  {
+    question: "How do we decide who buys the next family game?",
+    answer:
+      "Spin the Buyer Roulette. Fairness-weighted mode gives better odds to members whose library value is below the family average, equal-odds mode gives everyone the same chance, and you can leave out members who already own the game.",
+  },
+  {
     question: "Is SteamFamTrack safe and free to use?",
     answer:
       "Yes. SteamFamTrack is free and open-source (AGPL-3.0). Preview Mode works with zero sign-in, and optional account sign-in uses official Steam OpenID 2.0 on steamcommunity.com — SteamFamTrack never sees your Steam password or writes to your Steam account.",
