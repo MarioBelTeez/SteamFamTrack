@@ -17,12 +17,10 @@ import {
   SteamRegion,
 } from "@/lib/types";
 import {
-  ArrowRight,
   Calendar,
   Camera,
   Flame,
   Loader2,
-  RotateCcw,
   Save,
   Snowflake,
   TrendingDown,
@@ -57,7 +55,6 @@ export function MonthlyHistory({
   const [mode, setMode] = useState<SnapshotPeriodMode>("monthly");
   const [saving, setSaving] = useState(false);
   const [customPeriodKey, setCustomPeriodKey] = useState<string | null>(null);
-  const [selectedFromId, setSelectedFromId] = useState<string | null>(null);
   const [selectedToId, setSelectedToId] = useState<string | null>(null);
 
   const sym = STEAM_REGIONS[analysis.region].symbol;
@@ -77,32 +74,36 @@ export function MonthlyHistory({
     [snapshots, mode]
   );
 
-  // Resolve active comparison pair (defaults to latest vs previous).
-  const { targetSnap, baselineSnap, isCustomPair } = useMemo(() => {
+  // modeSnapshots is sorted newest -> oldest.
+  // Clicking any checkpoint inspects it against the previous older checkpoint.
+  // If the user clicks the oldest checkpoint, compare it against the one right after it
+  // (still ordered older -> newer so deltas never run backwards).
+  const { targetSnap, baselineSnap } = useMemo(() => {
     if (modeSnapshots.length === 0) {
-      return { targetSnap: null, baselineSnap: null, isCustomPair: false };
+      return { targetSnap: null, baselineSnap: null };
     }
-    const defaultTo = modeSnapshots[0];
-    const defaultFrom = modeSnapshots[1] ?? modeSnapshots[0];
+    if (modeSnapshots.length === 1) {
+      return { targetSnap: modeSnapshots[0], baselineSnap: null };
+    }
 
-    const resolvedTo =
-      (selectedToId && modeSnapshots.find((s) => s.id === selectedToId)) ||
-      defaultTo;
-    const resolvedFrom =
-      (selectedFromId && modeSnapshots.find((s) => s.id === selectedFromId)) ||
-      (resolvedTo.id === defaultTo.id
-        ? defaultFrom
-        : modeSnapshots.find((s) => s.id !== resolvedTo.id) ?? resolvedTo);
+    const clickedIdx = selectedToId
+      ? modeSnapshots.findIndex((s) => s.id === selectedToId)
+      : 0;
+    const safeIdx = clickedIdx >= 0 ? clickedIdx : 0;
 
-    const custom =
-      resolvedTo.id !== defaultTo.id || resolvedFrom.id !== defaultFrom.id;
+    if (safeIdx === modeSnapshots.length - 1) {
+      // Oldest checkpoint clicked: pair with the next newer one (older -> newer).
+      return {
+        baselineSnap: modeSnapshots[safeIdx],
+        targetSnap: modeSnapshots[safeIdx - 1],
+      };
+    }
 
     return {
-      targetSnap: resolvedTo,
-      baselineSnap: resolvedFrom,
-      isCustomPair: custom,
+      targetSnap: modeSnapshots[safeIdx],
+      baselineSnap: modeSnapshots[safeIdx + 1],
     };
-  }, [modeSnapshots, selectedFromId, selectedToId]);
+  }, [modeSnapshots, selectedToId]);
 
   const streaks = useMemo(
     () => computeMemberStreaks(modeSnapshots),
@@ -132,7 +133,7 @@ export function MonthlyHistory({
   };
 
   const diff = useMemo(() => {
-    if (!targetSnap || !baselineSnap || modeSnapshots.length < 2) return null;
+    if (!targetSnap || !baselineSnap) return null;
 
     const prevMap = new Map(baselineSnap.memberBreakdown.map((m) => [m.name, m]));
     const memberDeltas = targetSnap.memberBreakdown.map((m) => {
@@ -169,7 +170,9 @@ export function MonthlyHistory({
     );
 
     const topBuyer =
-      memberDeltas.find((m) => m.gamesDelta > 0 || m.valueDelta > 0) ?? null;
+      memberDeltas.find(
+        (m) => m.gamesDelta > 0 || (m.gamesDelta === 0 && m.valueDelta > 0)
+      ) ?? null;
 
     let bestHotStreak: { name: string; count: number } | null = null;
     let worstDryStreak: { name: string; count: number } | null = null;
@@ -199,40 +202,12 @@ export function MonthlyHistory({
       worstDryStreak,
       memberDeltas,
     };
-  }, [targetSnap, baselineSnap, modeSnapshots.length, streaks]);
-
-  // Chronological timeline (oldest -> newest) for the visual bar strip.
-  const chronologicalSnapshots = useMemo(
-    () => [...modeSnapshots].reverse(),
-    [modeSnapshots]
-  );
-
-  const maxTimelineGames = useMemo(
-    () => Math.max(1, ...modeSnapshots.map((s) => s.uniqueGamesCount)),
-    [modeSnapshots]
-  );
+  }, [targetSnap, baselineSnap, streaks]);
 
   const handleModeSwitch = (nextMode: SnapshotPeriodMode) => {
     setMode(nextMode);
     setCustomPeriodKey(null);
-    setSelectedFromId(null);
     setSelectedToId(null);
-  };
-
-  const resetPair = () => {
-    setSelectedFromId(null);
-    setSelectedToId(null);
-  };
-
-  const handleSelectTarget = (snapId: string) => {
-    setSelectedToId(snapId);
-    // If user picks the same snapshot as current baseline, auto-pick another baseline.
-    if (baselineSnap?.id === snapId) {
-      const idx = modeSnapshots.findIndex((s) => s.id === snapId);
-      const fallback =
-        modeSnapshots[idx + 1] ?? modeSnapshots.find((s) => s.id !== snapId);
-      if (fallback) setSelectedFromId(fallback.id);
-    }
   };
 
   const handleRecord = async () => {
@@ -288,9 +263,9 @@ export function MonthlyHistory({
                 </div>
               </div>
               <p className="mt-1 text-xs text-bt-muted">
-                Compare any two saved checkpoints, track{" "}
-                {mode === "weekly" ? "week-over-week" : "month-over-month"}{" "}
-                purchases, and monitor buying vs. dry-spell streaks.
+                Track {mode === "weekly" ? "week-over-week" : "month-over-month"}{" "}
+                purchases, regional value added, and buying vs. dry-spell
+                streaks. Click any checkpoint below to inspect it.
               </p>
             </div>
           </div>
@@ -382,53 +357,6 @@ export function MonthlyHistory({
         </div>
       ) : (
         <>
-          {/* Interactive Snapshot Comparison Bar */}
-          {modeSnapshots.length >= 2 && targetSnap && baselineSnap && (
-            <div className="border border-bt-border bg-bt-surface px-4 py-3 flex flex-wrap items-center justify-between gap-3">
-              <div className="flex flex-wrap items-center gap-2.5">
-                <span className="font-condensed text-[11px] font-bold uppercase tracking-widest text-bt-muted">
-                  Comparing
-                </span>
-                <select
-                  aria-label="Baseline checkpoint"
-                  value={baselineSnap.id}
-                  onChange={(e) => setSelectedFromId(e.target.value)}
-                  className="cursor-pointer border border-bt-border bg-bt-bg px-2.5 py-1.5 font-mono text-xs text-white focus:border-bt-red focus:outline-none"
-                >
-                  {modeSnapshots.map((s) => (
-                    <option key={s.id} value={s.id}>
-                      {s.snapshotMonth} ({s.uniqueGamesCount} games)
-                    </option>
-                  ))}
-                </select>
-                <ArrowRight className="h-3.5 w-3.5 text-bt-red" aria-hidden="true" />
-                <select
-                  aria-label="Target checkpoint"
-                  value={targetSnap.id}
-                  onChange={(e) => handleSelectTarget(e.target.value)}
-                  className="cursor-pointer border border-bt-red/70 bg-bt-bg px-2.5 py-1.5 font-mono text-xs font-bold text-white focus:border-bt-red focus:outline-none"
-                >
-                  {modeSnapshots.map((s) => (
-                    <option key={s.id} value={s.id}>
-                      {s.snapshotMonth} ({s.uniqueGamesCount} games)
-                    </option>
-                  ))}
-                </select>
-              </div>
-
-              {isCustomPair && (
-                <button
-                  type="button"
-                  onClick={resetPair}
-                  className="cursor-pointer inline-flex items-center gap-1.5 border border-bt-border bg-bt-bg px-2.5 py-1 font-mono text-[10px] uppercase tracking-wider text-bt-muted hover:text-white hover:border-bt-red/60 transition-colors"
-                >
-                  <RotateCcw className="h-3 w-3" />
-                  Latest vs Prev
-                </button>
-              )}
-            </div>
-          )}
-
           {/* Single-Snapshot Baseline Notice */}
           {modeSnapshots.length === 1 && targetSnap && (
             <div className="border border-bt-border bg-bt-surface p-5 flex flex-wrap items-center justify-between gap-4">
@@ -568,67 +496,6 @@ export function MonthlyHistory({
                 </div>
               </div>
 
-              {/* Checkpoint Timeline Strip */}
-              {chronologicalSnapshots.length >= 2 && (
-                <div className="border border-bt-border bg-bt-surface p-4">
-                  <div className="flex items-center justify-between gap-2 mb-3">
-                    <span className="font-condensed text-xs font-bold uppercase tracking-[0.2em] text-bt-muted">
-                      Catalog Timeline · Click a bar to inspect
-                    </span>
-                    <span className="font-mono text-[10px] text-bt-dim">
-                      {chronologicalSnapshots.length}{" "}
-                      {mode === "weekly" ? "weeks" : "months"}
-                    </span>
-                  </div>
-                  <div className="flex items-end gap-2 h-24 pt-2">
-                    {chronologicalSnapshots.map((snap) => {
-                      const heightPct = Math.max(
-                        18,
-                        Math.round(
-                          (snap.uniqueGamesCount / maxTimelineGames) * 100
-                        )
-                      );
-                      const isTo = snap.id === targetSnap?.id;
-                      const isFrom = snap.id === baselineSnap?.id;
-                      return (
-                        <button
-                          key={snap.id}
-                          type="button"
-                          onClick={() => handleSelectTarget(snap.id)}
-                          title={`${snap.snapshotMonth}: ${snap.uniqueGamesCount} games · ${formatAbsMoney(snap.uniqueCatalogValue, snap.region)}`}
-                          className="group flex-1 min-w-[44px] h-full flex flex-col justify-end items-center gap-1 cursor-pointer focus:outline-none"
-                        >
-                          <span className="font-mono text-[10px] tabular-nums text-bt-muted group-hover:text-white transition-colors">
-                            {snap.uniqueGamesCount}
-                          </span>
-                          <div
-                            className={`w-full transition-all ${
-                              isTo
-                                ? "bg-bt-red"
-                                : isFrom
-                                ? "bg-amber-400/80"
-                                : "bg-bt-border group-hover:bg-emerald-400/70"
-                            }`}
-                            style={{ height: `${heightPct}%` }}
-                          />
-                          <span
-                            className={`font-mono text-[10px] tabular-nums ${
-                              isTo
-                                ? "text-bt-red font-bold"
-                                : isFrom
-                                ? "text-amber-300 font-bold"
-                                : "text-bt-dim group-hover:text-white"
-                            }`}
-                          >
-                            {snap.snapshotMonth}
-                          </span>
-                        </button>
-                      );
-                    })}
-                  </div>
-                </div>
-              )}
-
               {/* Vivid Member Period Diff & Streak Table */}
               <div className="p5-frame bg-bt-border">
                 <div className="bg-bt-surface overflow-hidden">
@@ -758,19 +625,17 @@ export function MonthlyHistory({
                           </div>
 
                           {/* Dual indicator: baseline share + period buy momentum */}
-                          <div className="mt-2 space-y-1">
-                            <div className="h-1.5 w-full bg-bt-bg overflow-hidden relative">
+                          <div className="mt-2 h-1.5 w-full bg-bt-bg overflow-hidden relative">
+                            <div
+                              className="h-full bg-bt-border/80 transition-all"
+                              style={{ width: `${shareBarWidth}%` }}
+                            />
+                            {deltaBarWidth > 0 && (
                               <div
-                                className="h-full bg-bt-border/80 transition-all"
-                                style={{ width: `${shareBarWidth}%` }}
+                                className="absolute inset-y-0 left-0 bg-gradient-to-r from-bt-red via-amber-400 to-emerald-400 transition-all"
+                                style={{ width: `${deltaBarWidth}%` }}
                               />
-                              {deltaBarWidth > 0 && (
-                                <div
-                                  className="absolute inset-y-0 left-0 bg-gradient-to-r from-bt-red via-amber-400 to-emerald-400 transition-all"
-                                  style={{ width: `${deltaBarWidth}%` }}
-                                />
-                              )}
-                            </div>
+                            )}
                           </div>
                         </div>
                       );
@@ -781,7 +646,7 @@ export function MonthlyHistory({
             </div>
           )}
 
-          {/* Recorded Checkpoints List (Interactive Selector Cards) */}
+          {/* Recorded Checkpoints List (Click any card to inspect it) */}
           <div className="p5-frame bg-bt-border">
             <div className="bg-bt-surface p-5 space-y-4">
               <div className="flex flex-wrap items-center justify-between gap-2 border-b border-bt-border pb-3">
@@ -793,7 +658,7 @@ export function MonthlyHistory({
                   </h3>
                 </div>
                 <span className="font-mono text-[10px] uppercase tracking-widest text-bt-muted">
-                  Auto-captured daily at 04:15 UTC+1
+                  Click a checkpoint to inspect · Auto-captured daily 04:15 UTC+1
                 </span>
               </div>
 
@@ -811,9 +676,11 @@ export function MonthlyHistory({
                     const isTo = snap.id === targetSnap?.id;
                     const isFrom = snap.id === baselineSnap?.id;
                     return (
-                      <div
+                      <button
                         key={snap.id}
-                        className={`border p-4 space-y-2.5 transition-colors ${
+                        type="button"
+                        onClick={() => setSelectedToId(snap.id)}
+                        className={`cursor-pointer text-left border p-4 space-y-2 transition-colors ${
                           isTo
                             ? "border-bt-red bg-bt-red/10"
                             : isFrom
@@ -828,12 +695,12 @@ export function MonthlyHistory({
                             </span>
                             {isTo && (
                               <span className="bg-bt-red px-1.5 py-0.5 font-mono text-[9px] font-bold uppercase tracking-wider text-white">
-                                TO
+                                ACTIVE
                               </span>
                             )}
-                            {isFrom && modeSnapshots.length >= 2 && (
+                            {isFrom && (
                               <span className="bg-amber-500/20 border border-amber-400/50 px-1.5 py-0.5 font-mono text-[9px] font-bold uppercase tracking-wider text-amber-300">
-                                FROM
+                                PREV
                               </span>
                             )}
                           </div>
@@ -849,32 +716,10 @@ export function MonthlyHistory({
                             {formatAbsMoney(snap.uniqueCatalogValue, snap.region)}
                           </span>
                         </div>
-                        <div className="flex items-center justify-between gap-2 pt-1 border-t border-bt-border/50">
-                          <span className="font-mono text-[10px] text-bt-dim">
-                            {snap.memberBreakdown.length} members tracked
-                          </span>
-                          {modeSnapshots.length >= 2 && (
-                            <div className="flex items-center gap-1.5">
-                              <button
-                                type="button"
-                                onClick={() => setSelectedFromId(snap.id)}
-                                disabled={isFrom}
-                                className="cursor-pointer px-2 py-0.5 border border-bt-border bg-bt-surface font-mono text-[10px] uppercase tracking-wider text-bt-muted hover:text-amber-300 hover:border-amber-400/60 disabled:opacity-40 disabled:cursor-default transition-colors"
-                              >
-                                Set From
-                              </button>
-                              <button
-                                type="button"
-                                onClick={() => handleSelectTarget(snap.id)}
-                                disabled={isTo}
-                                className="cursor-pointer px-2 py-0.5 border border-bt-border bg-bt-surface font-mono text-[10px] uppercase tracking-wider text-bt-muted hover:text-white hover:border-bt-red/70 disabled:opacity-40 disabled:cursor-default transition-colors"
-                              >
-                                Set To
-                              </button>
-                            </div>
-                          )}
+                        <div className="font-mono text-[10px] text-bt-dim">
+                          {snap.memberBreakdown.length} members tracked
                         </div>
-                      </div>
+                      </button>
                     );
                   })}
                 </div>
