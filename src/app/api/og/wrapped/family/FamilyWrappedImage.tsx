@@ -166,18 +166,19 @@ function FamilyGameRow({
   compact?: boolean;
 }) {
   const accent = rank === 1 ? C.rose : rank === 2 ? C.violetSoft : C.cyan;
-  const thumbW = compact ? 74 : 96;
-  const thumbH = compact ? 35 : 45;
+  const thumbW = compact ? 88 : 96;
+  const thumbH = compact ? 41 : 45;
   return (
     <div
       style={{
+        flex: compact ? 1 : undefined,
         display: "flex",
         alignItems: "center",
-        gap: compact ? 10 : 14,
+        gap: compact ? 12 : 14,
         backgroundColor: rank === 1 ? C.glassStrong : C.glassSoft,
         border: `1px solid ${rank === 1 ? "rgba(244,63,94,0.4)" : C.border}`,
         borderRadius: 10,
-        padding: compact ? "7px 10px" : "10px 14px",
+        padding: compact ? "8px 12px" : "10px 14px",
       }}
     >
       <div
@@ -258,9 +259,26 @@ export function FamilyWrappedImage({
   format = "landscape",
 }: FamilyWrappedImageProps) {
   const regionInfo = STEAM_REGIONS[data.region] ?? STEAM_REGIONS.ma;
-  const topGames = data.spotlightGames.slice(0, format === "story" ? 5 : 4);
+  const topGames = data.spotlightGames.slice(0, 5);
   const mvp = data.mvpContributor;
   const rarest = data.achievements?.rarestAchievement ?? null;
+  const lowestMember =
+    data.memberStandings.length >= 2
+      ? data.memberStandings[data.memberStandings.length - 1]
+      : null;
+  const splitTotal = Math.max(
+    1,
+    data.valueSplit.activeYearValue +
+      data.valueSplit.dormantPlayedValue +
+      data.valueSplit.unplayedValue
+  );
+  const activeValPct = Math.round(
+    (data.valueSplit.activeYearValue / splitTotal) * 100
+  );
+  const dormantValPct = Math.round(
+    (data.valueSplit.dormantPlayedValue / splitTotal) * 100
+  );
+  const unplayedValPct = Math.max(0, 100 - activeValPct - dormantValPct);
 
   const bgGradient =
     "radial-gradient(circle at 12% 18%, rgba(124, 58, 237, 0.42) 0%, transparent 48%), radial-gradient(circle at 88% 82%, rgba(244, 63, 94, 0.36) 0%, transparent 50%), radial-gradient(circle at 75% 12%, rgba(52, 211, 153, 0.22) 0%, transparent 42%), linear-gradient(135deg, #090814 0%, #110C24 55%, #160A18 100%)";
@@ -621,17 +639,26 @@ export function FamilyWrappedImage({
       {/* Left Panel: Squad Collectible */}
       <div
         style={{
-          width: 410,
+          width: 420,
           display: "flex",
           flexDirection: "column",
           justifyContent: "space-between",
           backgroundColor: C.glassStrong,
           border: `1px solid ${C.border}`,
           borderRadius: 18,
-          padding: "24px 24px 20px",
+          padding: "22px 22px 18px",
+          gap: 12,
         }}
       >
-        <div style={{ display: "flex", flexDirection: "column", gap: 16 }}>
+        <div
+          style={{
+            flex: 1,
+            display: "flex",
+            flexDirection: "column",
+            justifyContent: "space-between",
+            gap: 12,
+          }}
+        >
           <div
             style={{
               display: "flex",
@@ -666,7 +693,7 @@ export function FamilyWrappedImage({
             </div>
           </div>
 
-          <div style={{ display: "flex", flexDirection: "column", gap: 4 }}>
+          <div style={{ display: "flex", flexDirection: "column", gap: 3 }}>
             <div
               style={{
                 display: "flex",
@@ -685,7 +712,7 @@ export function FamilyWrappedImage({
               style={{
                 display: "flex",
                 fontFamily: DISPLAY,
-                fontSize: 42,
+                fontSize: 44,
                 lineHeight: 0.96,
                 color: C.text,
               }}
@@ -694,7 +721,7 @@ export function FamilyWrappedImage({
             </div>
           </div>
 
-          <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
+          <div style={{ display: "flex", gap: 8 }}>
             {data.memberAvatars.slice(0, 6).map((m, i) => {
               const av = avatars[i];
               return av ? (
@@ -702,13 +729,13 @@ export function FamilyWrappedImage({
                   key={m.name + i}
                   src={av}
                   alt={m.name}
-                  width={50}
-                  height={50}
+                  width={54}
+                  height={54}
                   style={{
-                    width: 50,
-                    height: 50,
-                    borderRadius: 10,
-                    border: `2px solid ${C.violetSoft}`,
+                    width: 54,
+                    height: 54,
+                    borderRadius: 11,
+                    border: `2px solid ${i === 0 ? C.amber : C.violetSoft}`,
                     objectFit: "cover",
                   }}
                 />
@@ -716,16 +743,16 @@ export function FamilyWrappedImage({
                 <div
                   key={m.name + i}
                   style={{
-                    width: 50,
-                    height: 50,
-                    borderRadius: 10,
+                    width: 54,
+                    height: 54,
+                    borderRadius: 11,
                     display: "flex",
                     alignItems: "center",
                     justifyContent: "center",
                     backgroundColor: C.glass,
-                    border: `2px solid ${C.violetSoft}`,
+                    border: `2px solid ${i === 0 ? C.amber : C.violetSoft}`,
                     fontFamily: DISPLAY,
-                    fontSize: 20,
+                    fontSize: 22,
                   }}
                 >
                   {monogram(m.name)}
@@ -742,8 +769,8 @@ export function FamilyWrappedImage({
                 backgroundColor: "rgba(245, 158, 11, 0.14)",
                 border: `1px solid rgba(245, 158, 11, 0.4)`,
                 borderRadius: 12,
-                padding: "14px 16px",
-                gap: 4,
+                padding: "12px 14px",
+                gap: 3,
               }}
             >
               <div
@@ -756,14 +783,14 @@ export function FamilyWrappedImage({
                   color: C.amber,
                 }}
               >
-                <span>SQUAD MVP CONTRIBUTOR</span>
+                <span>SQUAD MVP CARRY</span>
                 <span>{mvp.sharePercent}% OF POOL</span>
               </div>
               <div
                 style={{
                   display: "flex",
                   fontFamily: DISPLAY,
-                  fontSize: 30,
+                  fontSize: 28,
                   color: C.text,
                   lineHeight: 1,
                 }}
@@ -771,11 +798,157 @@ export function FamilyWrappedImage({
                 {clampText(mvp.name, 20)}
               </div>
               <div style={{ display: "flex", fontSize: 13, fontWeight: 600, color: C.muted }}>
-                {mvp.exclusiveGames} exclusive games •{" "}
-                {formatCardMoney(mvp.totalRawValue, data.region)} value
+                {mvp.exclusiveGames} exclusives •{" "}
+                {formatCardMoney(mvp.totalRawValue, data.region)} contributed
               </div>
             </div>
           )}
+
+          {/* Rarest Squad Trophy OR Squad Archetype Details */}
+          {rarest ? (
+            <div
+              style={{
+                display: "flex",
+                flexDirection: "column",
+                backgroundColor: "rgba(124, 58, 237, 0.2)",
+                border: `1px solid rgba(167, 139, 250, 0.45)`,
+                borderRadius: 12,
+                padding: "12px 14px",
+                gap: 3,
+              }}
+            >
+              <div
+                style={{
+                  display: "flex",
+                  justifyContent: "space-between",
+                  fontSize: 11,
+                  fontWeight: 700,
+                  letterSpacing: "0.14em",
+                  color: C.violetSoft,
+                }}
+              >
+                <span>RAREST {data.year} SQUAD TROPHY</span>
+                <span style={{ color: C.amber }}>{rarest.globalPercent}% GLOBAL</span>
+              </div>
+              <div
+                style={{
+                  display: "flex",
+                  fontSize: 18,
+                  fontWeight: 700,
+                  color: C.text,
+                }}
+              >
+                {clampText(rarest.name, 32)}
+              </div>
+              <div style={{ display: "flex", fontSize: 13, fontWeight: 600, color: C.muted }}>
+                {clampText(rarest.gameName, 22)} • Unlocked by{" "}
+                {clampText(rarest.unlockedBy, 14)}
+              </div>
+            </div>
+          ) : (
+            <div
+              style={{
+                display: "flex",
+                flexDirection: "column",
+                backgroundColor: "rgba(124, 58, 237, 0.2)",
+                border: `1px solid rgba(167, 139, 250, 0.45)`,
+                borderRadius: 12,
+                padding: "12px 14px",
+                gap: 3,
+              }}
+            >
+              <div
+                style={{
+                  display: "flex",
+                  fontSize: 11,
+                  fontWeight: 700,
+                  letterSpacing: "0.14em",
+                  color: C.violetSoft,
+                }}
+              >
+                SQUAD ARCHETYPE
+              </div>
+              <div
+                style={{
+                  display: "flex",
+                  fontFamily: DISPLAY,
+                  fontSize: 26,
+                  color: C.text,
+                  lineHeight: 1,
+                }}
+              >
+                {data.archetype.title}
+              </div>
+              <div style={{ display: "flex", fontSize: 13, fontWeight: 600, color: C.muted }}>
+                {clampText(data.archetype.subtitle, 56)}
+              </div>
+            </div>
+          )}
+
+          {/* Contribution Share Bar + Up Next to Buy */}
+          <div
+            style={{
+              display: "flex",
+              flexDirection: "column",
+              backgroundColor: C.glassSoft,
+              border: `1px solid ${C.border}`,
+              borderRadius: 12,
+              padding: "10px 14px",
+              gap: 6,
+            }}
+          >
+            <div
+              style={{
+                display: "flex",
+                justifyContent: "space-between",
+                fontSize: 11,
+                fontWeight: 700,
+                letterSpacing: "0.12em",
+                color: C.muted,
+              }}
+            >
+              <span>POOL FAIRNESS SPLIT</span>
+              {lowestMember ? (
+                <span style={{ color: C.rose }}>
+                  UP NEXT: {clampText(lowestMember.name.toUpperCase(), 13)} (
+                  {lowestMember.sharePercent}%)
+                </span>
+              ) : (
+                <span style={{ color: C.emerald }}>100% SHARE</span>
+              )}
+            </div>
+            <div
+              style={{
+                display: "flex",
+                width: "100%",
+                height: 8,
+                borderRadius: 999,
+                overflow: "hidden",
+                gap: 2,
+              }}
+            >
+              {data.memberStandings.slice(0, 6).map((m, idx) => {
+                const segColors = [
+                  C.amber,
+                  C.emerald,
+                  C.cyan,
+                  C.violetSoft,
+                  "#F472B6",
+                  C.rose,
+                ];
+                return (
+                  <div
+                    key={m.steamId64 || m.memberId || idx}
+                    style={{
+                      flex: Math.max(4, Math.round(m.sharePercent)),
+                      height: "100%",
+                      backgroundColor: segColors[idx % segColors.length],
+                    }}
+                  />
+                );
+              })}
+            </div>
+          </div>
         </div>
 
         <div
@@ -784,7 +957,7 @@ export function FamilyWrappedImage({
             justifyContent: "space-between",
             alignItems: "center",
             borderTop: `1px solid ${C.border}`,
-            paddingTop: 12,
+            paddingTop: 10,
             fontSize: 13,
             fontWeight: 700,
             letterSpacing: "0.12em",
@@ -792,21 +965,19 @@ export function FamilyWrappedImage({
           }}
         >
           <span>STEAMFT.COM/WRAPPED</span>
-          <span style={{ color: rarest ? C.amber : C.emerald }}>
-            {rarest
-              ? `RAREST: ${rarest.globalPercent}% (${clampText(rarest.unlockedBy, 12)})`
-              : `${formatCardMoney(data.overlapValue, data.region)} SAVED`}
+          <span style={{ color: C.emerald }}>
+            {formatCardMoney(data.overlapValue, data.region)} OVERLAP SAVED
           </span>
         </div>
       </div>
 
-      {/* Right Panel: Squad Stats + Top Games */}
-      <div style={{ flex: 1, display: "flex", flexDirection: "column", gap: 16 }}>
+      {/* Right Panel: Squad Stats + Top 5 Games + Pool Activity Bar */}
+      <div style={{ flex: 1, display: "flex", flexDirection: "column", gap: 14 }}>
         <div style={{ display: "flex", gap: 12 }}>
           <GlassStat
             label="SHARED POOL"
             value={String(data.uniqueCatalogGames)}
-            sub="unique games"
+            sub={`${data.unplayedPoolGames} unplayed backlog`}
             accent={C.rose}
           />
           <GlassStat
@@ -832,11 +1003,12 @@ export function FamilyWrappedImage({
             flex: 1,
             display: "flex",
             flexDirection: "column",
+            justifyContent: "space-between",
             backgroundColor: C.glass,
             border: `1px solid ${C.border}`,
             borderRadius: 18,
-            padding: "18px 20px",
-            gap: 12,
+            padding: "16px 20px",
+            gap: 10,
           }}
         >
           <div
@@ -866,10 +1038,21 @@ export function FamilyWrappedImage({
                 color: C.dim,
               }}
             >
-              COMBINED HOURS
+              {data.achievements
+                ? `${data.achievements.totalUnlockedInYear} SQUAD TROPHIES IN ${data.year} • HOURS`
+                : "COMBINED HOURS"}
             </div>
           </div>
-          <div style={{ display: "flex", flexDirection: "column", gap: 9 }}>
+
+          <div
+            style={{
+              flex: 1,
+              display: "flex",
+              flexDirection: "column",
+              justifyContent: "space-between",
+              gap: 8,
+            }}
+          >
             {topGames.map((g, i) => (
               <FamilyGameRow
                 key={g.appid}
@@ -880,6 +1063,69 @@ export function FamilyWrappedImage({
                 compact
               />
             ))}
+          </div>
+
+          {/* Bottom Pool Activity Value Bar */}
+          <div
+            style={{
+              display: "flex",
+              flexDirection: "column",
+              gap: 5,
+              borderTop: `1px solid ${C.border}`,
+              paddingTop: 10,
+            }}
+          >
+            <div
+              style={{
+                display: "flex",
+                width: "100%",
+                height: 6,
+                borderRadius: 999,
+                overflow: "hidden",
+                backgroundColor: "rgba(255,255,255,0.08)",
+              }}
+            >
+              <div
+                style={{
+                  width: `${activeValPct}%`,
+                  height: "100%",
+                  backgroundColor: C.emerald,
+                }}
+              />
+              <div
+                style={{
+                  width: `${dormantValPct}%`,
+                  height: "100%",
+                  backgroundColor: C.violetSoft,
+                }}
+              />
+              <div
+                style={{
+                  width: `${unplayedValPct}%`,
+                  height: "100%",
+                  backgroundColor: C.rose,
+                }}
+              />
+            </div>
+            <div
+              style={{
+                display: "flex",
+                justifyContent: "space-between",
+                fontSize: 11,
+                fontWeight: 700,
+                letterSpacing: "0.1em",
+              }}
+            >
+              <span style={{ color: C.emerald }}>
+                ACTIVE {data.year}: {formatCardMoney(data.valueSplit.activeYearValue, data.region)} ({activeValPct}%)
+              </span>
+              <span style={{ color: C.violetSoft }}>
+                DORMANT: {formatCardMoney(data.valueSplit.dormantPlayedValue, data.region)} ({dormantValPct}%)
+              </span>
+              <span style={{ color: C.rose }}>
+                UNPLAYED: {formatCardMoney(data.valueSplit.unplayedValue, data.region)} ({unplayedValPct}%)
+              </span>
+            </div>
           </div>
         </div>
       </div>

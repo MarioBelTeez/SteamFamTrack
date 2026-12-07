@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import { SteamSessionUser } from "@/components/MemberEditorModal";
+import { readAcquisitionSource } from "@/lib/attribution";
 import {
   FamilyAnalysis,
   FamilyMemberInput,
@@ -62,6 +63,7 @@ export function SaveFamilyModal({
           members,
           waitlist,
           initialAnalysis: analysis ?? undefined,
+          source: readAcquisitionSource(),
         }),
       });
       const data = await res.json();

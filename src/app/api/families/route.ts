@@ -1,5 +1,9 @@
 import { NextRequest, NextResponse } from "next/server";
 import {
+  classifyReferrerHost,
+  sanitizeAcquisitionSource,
+} from "@/lib/attribution";
+import {
   getSteamUserFromRequest,
   loadFamilyRecord,
   resolveMembersWithSteamIds,
@@ -19,6 +23,7 @@ interface CreateFamilyBody {
   members?: FamilyMemberInput[];
   waitlist?: FamilyMemberInput[];
   initialAnalysis?: FamilyAnalysis;
+  source?: string;
 }
 
 const ACTIVE_MEMBER_CONFLICT_MSG =
@@ -83,6 +88,28 @@ export async function POST(req: NextRequest) {
 
     const slug = generateSlug(name);
 
+    let createdSource = sanitizeAcquisitionSource(body.source);
+    if (!createdSource) {
+      const refHeader = req.headers.get("referer");
+      if (refHeader) {
+        try {
+          createdSource = classifyReferrerHost(new URL(refHeader).hostname);
+        } catch {
+          // Ignore malformed referer
+        }
+      }
+    }
+    if (!createdSource) createdSource = "direct";
+
+    const rawCountry = (
+      req.headers.get("x-vercel-ip-country") ||
+      req.headers.get("cf-ipcountry") ||
+      ""
+    )
+      .trim()
+      .toUpperCase();
+    const createdCountry = /^[A-Z]{2}$/.test(rawCountry) ? rawCountry : null;
+
     const { data: family, error: famErr } = await db
       .from("families")
       .insert({
@@ -91,6 +118,8 @@ export async function POST(req: NextRequest) {
         region,
         owner_steam_id64: user.steamId64,
         edit_key_hash: null,
+        created_source: createdSource,
+        created_country: createdCountry,
       })
       .select("id")
       .single();

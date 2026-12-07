@@ -81,7 +81,7 @@ export async function GET(req: NextRequest) {
     }
   }
 
-  const artSliceCount = format === "story" ? 5 : 4;
+  const artSliceCount = 5;
   const [art, avatars, fonts] = await Promise.all([
     fetchArtMap(data.spotlightGames.slice(0, artSliceCount)),
     Promise.all(

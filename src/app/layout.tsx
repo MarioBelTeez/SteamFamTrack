@@ -7,6 +7,7 @@ import {
 } from "next/font/google";
 import "./globals.css";
 import { buildThemeInitScript } from "@/lib/themes";
+import { buildAttributionInitScript } from "@/lib/attribution";
 import { buildStructuredDataJsonLd } from "@/lib/seo-faq";
 import { Analytics } from "@vercel/analytics/next";
 
@@ -89,6 +90,9 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
       <head>
         <script
           dangerouslySetInnerHTML={{ __html: buildThemeInitScript() }}
+        />
+        <script
+          dangerouslySetInnerHTML={{ __html: buildAttributionInitScript() }}
         />
         <script
           type="application/ld+json"

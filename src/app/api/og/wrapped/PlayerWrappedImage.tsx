@@ -257,7 +257,20 @@ export function PlayerWrappedImage({
 }: PlayerWrappedImageProps) {
   const regionInfo = STEAM_REGIONS[data.region] ?? STEAM_REGIONS.ma;
   const rarest = data.achievements?.rarestAchievement ?? null;
-  const topGames = data.spotlightGames.slice(0, format === "story" ? 5 : 4);
+  const topGames = data.spotlightGames.slice(0, 5);
+  const splitTotal = Math.max(
+    1,
+    data.valueSplit.activeYearValue +
+      data.valueSplit.dormantPlayedValue +
+      data.valueSplit.unplayedValue
+  );
+  const activeValPct = Math.round(
+    (data.valueSplit.activeYearValue / splitTotal) * 100
+  );
+  const dormantValPct = Math.round(
+    (data.valueSplit.dormantPlayedValue / splitTotal) * 100
+  );
+  const unplayedValPct = Math.max(0, 100 - activeValPct - dormantValPct);
 
   const bgGradient =
     "radial-gradient(circle at 12% 18%, rgba(124, 58, 237, 0.42) 0%, transparent 48%), radial-gradient(circle at 88% 82%, rgba(244, 63, 94, 0.36) 0%, transparent 50%), radial-gradient(circle at 75% 12%, rgba(56, 189, 248, 0.22) 0%, transparent 42%), linear-gradient(135deg, #090814 0%, #110C24 55%, #160A18 100%)";
@@ -926,7 +939,15 @@ export function PlayerWrappedImage({
               HOURS PLAYED
             </div>
           </div>
-          <div style={{ display: "flex", flexDirection: "column", gap: 9 }}>
+          <div
+            style={{
+              flex: 1,
+              display: "flex",
+              flexDirection: "column",
+              justifyContent: "space-between",
+              gap: 8,
+            }}
+          >
             {topGames.map((g, i) => (
               <GameRow
                 key={g.appid}
@@ -937,6 +958,50 @@ export function PlayerWrappedImage({
                 compact
               />
             ))}
+          </div>
+
+          <div
+            style={{
+              display: "flex",
+              flexDirection: "column",
+              gap: 5,
+              borderTop: `1px solid ${C.border}`,
+              paddingTop: 10,
+            }}
+          >
+            <div
+              style={{
+                display: "flex",
+                width: "100%",
+                height: 6,
+                borderRadius: 999,
+                overflow: "hidden",
+                backgroundColor: "rgba(255,255,255,0.08)",
+              }}
+            >
+              <div style={{ width: `${activeValPct}%`, height: "100%", backgroundColor: C.emerald }} />
+              <div style={{ width: `${dormantValPct}%`, height: "100%", backgroundColor: C.violetSoft }} />
+              <div style={{ width: `${unplayedValPct}%`, height: "100%", backgroundColor: C.rose }} />
+            </div>
+            <div
+              style={{
+                display: "flex",
+                justifyContent: "space-between",
+                fontSize: 11,
+                fontWeight: 700,
+                letterSpacing: "0.1em",
+              }}
+            >
+              <span style={{ color: C.emerald }}>
+                ACTIVE {data.year}: {formatCardMoney(data.valueSplit.activeYearValue, data.region)} ({activeValPct}%)
+              </span>
+              <span style={{ color: C.violetSoft }}>
+                DORMANT: {formatCardMoney(data.valueSplit.dormantPlayedValue, data.region)} ({dormantValPct}%)
+              </span>
+              <span style={{ color: C.rose }}>
+                UNPLAYED: {formatCardMoney(data.valueSplit.unplayedValue, data.region)} ({unplayedValPct}%)
+              </span>
+            </div>
           </div>
         </div>
       </div>
