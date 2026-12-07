@@ -849,41 +849,67 @@ export function FamilyDashboard({
                 aria-hidden="true"
                 className="h-9 w-9 shrink-0"
               >
-                <polygon
-                  points="2,2 50,2 62,14 62,62 2,62"
-                  fill="var(--bt-bg)"
-                  stroke="var(--bt-red)"
-                  strokeWidth="3"
-                />
-                <polygon points="48,2 62,16 62,2 48,2" fill="var(--bt-red)" />
+                <defs>
+                  <linearGradient
+                    id="sft-nav-ring"
+                    x1="8"
+                    y1="8"
+                    x2="56"
+                    y2="56"
+                    gradientUnits="userSpaceOnUse"
+                  >
+                    <stop offset="0%" stopColor="#2AA8FF" />
+                    <stop offset="52%" stopColor="#2AA8FF" />
+                    <stop offset="100%" stopColor="#E5002D" />
+                  </linearGradient>
+                </defs>
+                <circle cx="32" cy="32" r="30.5" fill="#0B1320" />
                 <circle
-                  cx="40"
-                  cy="22"
-                  r="7"
-                  stroke="var(--bt-red)"
+                  cx="32"
+                  cy="32"
+                  r="29"
+                  stroke="url(#sft-nav-ring)"
+                  strokeWidth="2.6"
+                />
+                <circle
+                  cx="38.5"
+                  cy="23.5"
+                  r="6"
+                  fill="#0B1320"
+                  stroke="#1E9EFF"
                   strokeWidth="3.2"
                 />
                 <path
-                  d="M31 35.5C33.5 32.5 36.8 31 40 31C46.6 31 52 36.2 52 43V45H35"
-                  stroke="var(--bt-red)"
+                  d="M29.5 39.5C30.8 35 34.2 32.5 38.5 32.5C43.6 32.5 47.5 36.2 47.5 41.2V42.5H33.5"
+                  fill="#0B1320"
+                  stroke="#1E9EFF"
                   strokeWidth="3.2"
                   strokeLinecap="round"
                   strokeLinejoin="round"
                 />
                 <circle
-                  cx="24"
-                  cy="27"
-                  r="7.5"
-                  fill="var(--bt-bg)"
-                  stroke="var(--bt-ink)"
+                  cx="26"
+                  cy="26.5"
+                  r="6.5"
+                  fill="#0B1320"
+                  stroke="#FFFFFF"
                   strokeWidth="3.4"
                 />
                 <path
-                  d="M11 49V46C11 38.8 16.8 34.5 24 34.5C31.2 34.5 37 38.8 37 46V49H11Z"
-                  fill="var(--bt-bg)"
-                  stroke="var(--bt-ink)"
+                  d="M16 44.5V42.8C16 37.2 20.4 33.8 26 33.8C31.6 33.8 36 37.2 36 42.8V44.5H16Z"
+                  fill="#0B1320"
+                  stroke="#FFFFFF"
                   strokeWidth="3.4"
                   strokeLinejoin="round"
+                />
+                <line
+                  x1="21"
+                  y1="50.5"
+                  x2="43"
+                  y2="50.5"
+                  stroke="#E5002D"
+                  strokeWidth="3.4"
+                  strokeLinecap="round"
                 />
               </svg>
             </Link>
