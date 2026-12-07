@@ -11,13 +11,21 @@ import {
   resolveSteamId64,
 } from "./steam";
 import { getSteamFamDb } from "./supabase";
-import type { SavedFamilyData, SteamRegion } from "./types";
+import type { MemberLibrary, SavedFamilyData, SteamRegion } from "./types";
 import {
   computeFamilyWrapped,
   computePlayerWrapped,
+  isTouchedInYear,
+  summarizeFamilyAchievements,
+  summarizePlayerAchievements,
+  WRAPPED_YEAR,
+  type FamilyWrappedAchievements,
   type FamilyWrappedData,
+  type PlayerWrappedAchievements,
   type PlayerWrappedData,
   type PlayerWrappedFamilySpotlight,
+  type RawFamilyGameAchievementInput,
+  type RawGameAchievementInput,
   verifyWrappedFamilyToken,
 } from "./wrapped";
 
@@ -86,6 +94,115 @@ async function lookupPlayerFamilySpotlight(
   }
 }
 
+async function fetchGameAchievementsForWrapped(
+  steamId64: string,
+  appid: number,
+  gameName: string,
+  apiKey: string
+): Promise<RawGameAchievementInput | null> {
+  try {
+    const playerUrl = `https://api.steampowered.com/ISteamUserStats/GetPlayerAchievements/v1/?key=${encodeURIComponent(
+      apiKey
+    )}&steamid=${encodeURIComponent(steamId64)}&appid=${appid}&l=english`;
+    const globalUrl = `https://api.steampowered.com/ISteamUserStats/GetGlobalAchievementPercentagesForApp/v2/?gameid=${appid}`;
+
+    const [playerRes, globalRes] = await Promise.all([
+      fetch(playerUrl, { signal: AbortSignal.timeout(4500) }),
+      fetch(globalUrl, { signal: AbortSignal.timeout(4500) }),
+    ]);
+
+    if (!playerRes.ok) return null;
+    const playerJson = (await playerRes.json()) as {
+      playerstats?: {
+        success?: boolean;
+        achievements?: Array<{
+          apiname?: string;
+          achieved?: number;
+          unlocktime?: number;
+          name?: string;
+          description?: string;
+        }>;
+      };
+    };
+
+    const rawList = playerJson?.playerstats?.achievements;
+    if (!playerJson?.playerstats?.success || !Array.isArray(rawList) || !rawList.length) {
+      return null;
+    }
+
+    const globalPercentages: Record<string, number> = {};
+    if (globalRes.ok) {
+      const globalJson = (await globalRes.json()) as {
+        achievementpercentages?: {
+          achievements?: Array<{ name?: string; percent?: number | string }>;
+        };
+      };
+      for (const item of globalJson?.achievementpercentages?.achievements ?? []) {
+        if (item.name) {
+          const pct = Number(item.percent);
+          if (Number.isFinite(pct)) {
+            globalPercentages[item.name] = pct;
+          }
+        }
+      }
+    }
+
+    return {
+      appid,
+      gameName,
+      achievements: rawList
+        .filter((a): a is typeof a & { apiname: string } => Boolean(a.apiname))
+        .map((a) => ({
+          apiname: a.apiname,
+          achieved: Number(a.achieved) === 1 ? 1 : 0,
+          unlocktime: Number(a.unlocktime) || 0,
+          name: a.name,
+          description: a.description,
+        })),
+      globalPercentages,
+    };
+  } catch {
+    return null;
+  }
+}
+
+async function fetchPlayerAchievementSummary(
+  steamId64: string,
+  games: Array<{
+    appid: number;
+    name: string;
+    playtimeMinutes?: number;
+    lastPlayedUnix?: number;
+  }>,
+  apiKey: string,
+  year: number = WRAPPED_YEAR
+): Promise<PlayerWrappedAchievements | null> {
+  const touched = games
+    .filter((g) => isTouchedInYear(g.lastPlayedUnix, year))
+    .sort((a, b) => (b.playtimeMinutes ?? 0) - (a.playtimeMinutes ?? 0));
+  const fallback = games
+    .filter((g) => !isTouchedInYear(g.lastPlayedUnix, year) && (g.playtimeMinutes ?? 0) > 0)
+    .sort((a, b) => (b.playtimeMinutes ?? 0) - (a.playtimeMinutes ?? 0));
+
+  const targets = [...touched, ...fallback].slice(0, 8);
+  if (!targets.length) return null;
+
+  const settled = await Promise.allSettled(
+    targets.map((g) =>
+      fetchGameAchievementsForWrapped(steamId64, g.appid, g.name, apiKey)
+    )
+  );
+
+  const inputs: RawGameAchievementInput[] = [];
+  for (const res of settled) {
+    if (res.status === "fulfilled" && res.value) {
+      inputs.push(res.value);
+    }
+  }
+
+  return summarizePlayerAchievements(inputs, year);
+}
+
 export async function fetchPlayerWrappedData(
   input: string,
   region: SteamRegion,
@@ -117,7 +234,21 @@ export async function fetchPlayerWrappedData(
     );
   }
 
-  return computePlayerWrapped(lib, region, steamLevel, familySpotlight);
+  const achievements = await fetchPlayerAchievementSummary(
+    steamId64,
+    lib.games,
+    apiKey,
+    WRAPPED_YEAR
+  );
+
+  return computePlayerWrapped(
+    lib,
+    region,
+    steamLevel,
+    familySpotlight,
+    WRAPPED_YEAR,
+    achievements
+  );
 }
 
 export function canAccessWrappedFamily(
@@ -171,6 +302,67 @@ export async function loadAuthorizedWrappedFamily(
   return { ok: true, family };
 }
 
+async function fetchFamilyAchievementSummary(
+  libraries: MemberLibrary[],
+  apiKey: string,
+  year: number = WRAPPED_YEAR
+): Promise<FamilyWrappedAchievements | null> {
+  const tasks: Array<{
+    steamId64: string;
+    memberName: string;
+    appid: number;
+    gameName: string;
+  }> = [];
+
+  for (const lib of libraries) {
+    const memberName = lib.member.name || lib.personaName;
+    const touched = lib.games
+      .filter((g) => isTouchedInYear(g.lastPlayedUnix, year))
+      .sort((a, b) => (b.playtimeMinutes ?? 0) - (a.playtimeMinutes ?? 0));
+    const fallback = lib.games
+      .filter(
+        (g) =>
+          !isTouchedInYear(g.lastPlayedUnix, year) &&
+          (g.playtimeMinutes ?? 0) > 0
+      )
+      .sort((a, b) => (b.playtimeMinutes ?? 0) - (a.playtimeMinutes ?? 0));
+
+    for (const g of [...touched, ...fallback].slice(0, 2)) {
+      tasks.push({
+        steamId64: lib.steamId64,
+        memberName,
+        appid: g.appid,
+        gameName: g.name,
+      });
+    }
+  }
+
+  const capped = tasks.slice(0, 10);
+  if (!capped.length) return null;
+
+  const settled = await Promise.allSettled(
+    capped.map(async (t) => {
+      const raw = await fetchGameAchievementsForWrapped(
+        t.steamId64,
+        t.appid,
+        t.gameName,
+        apiKey
+      );
+      if (!raw) return null;
+      return { ...raw, memberName: t.memberName } satisfies RawFamilyGameAchievementInput;
+    })
+  );
+
+  const inputs: RawFamilyGameAchievementInput[] = [];
+  for (const res of settled) {
+    if (res.status === "fulfilled" && res.value) {
+      inputs.push(res.value);
+    }
+  }
+
+  return summarizeFamilyAchievements(inputs, year);
+}
+
 export async function buildFamilyWrappedFromRecord(
   family: SavedFamilyData,
   regionOverride: SteamRegion | null,
@@ -194,12 +386,104 @@ export async function buildFamilyWrappedFromRecord(
     );
   }
 
-  const analysis = analyzeFamily(libraries, region, false);
+  const [analysis, achievements] = await Promise.all([
+    Promise.resolve(analyzeFamily(libraries, region, false)),
+    fetchFamilyAchievementSummary(libraries, apiKey, WRAPPED_YEAR),
+  ]);
+
   return computeFamilyWrapped({
     slug: family.slug,
     familyName: family.name,
     region,
     libraries,
     analysis,
+    achievements,
   });
+}
+
+export async function fetchAdHocFamilyWrappedData(params: {
+  memberInputs: string[];
+  familyName?: string | null;
+  region: SteamRegion;
+  apiKey: string;
+}): Promise<{
+  wrapped: FamilyWrappedData;
+  warnings: Array<{ steamInput: string; reason: string }>;
+}> {
+  const cleaned = Array.from(
+    new Set(
+      params.memberInputs
+        .map((m) => m.trim())
+        .filter((m) => m.length > 0)
+    )
+  ).slice(0, 6);
+
+  if (cleaned.length < 2) {
+    throw new Error(
+      "Add at least 2 Steam profiles (up to 6) to generate a Steam Family Wrapped."
+    );
+  }
+
+  const memberRecords = cleaned.map((steamUrlOrId, idx) => ({
+    id: `adhoc-${idx}`,
+    name: "",
+    steamUrlOrId,
+  }));
+
+  const { libraries, warnings } = await fetchMemberLibrariesLive(
+    memberRecords,
+    params.region,
+    params.apiKey
+  );
+
+  // Deduplicate by resolved SteamID64 (in case someone pasted both vanity URL and SteamID64)
+  const seenSteam = new Set<string>();
+  const uniqueLibs: MemberLibrary[] = [];
+  for (const lib of libraries) {
+    if (seenSteam.has(lib.steamId64)) continue;
+    seenSteam.add(lib.steamId64);
+    uniqueLibs.push({
+      ...lib,
+      member: {
+        ...lib.member,
+        name: lib.member.name || lib.personaName,
+      },
+    });
+  }
+
+  if (uniqueLibs.length < 2) {
+    const firstWarn = warnings[0]?.reason;
+    throw new Error(
+      firstWarn
+        ? `Need at least 2 public Steam libraries (${uniqueLibs.length} loaded). ${firstWarn}`
+        : "Need at least 2 distinct public Steam profiles (ensure Game details are set to Public)."
+    );
+  }
+
+  const [analysis, achievements] = await Promise.all([
+    Promise.resolve(analyzeFamily(uniqueLibs, params.region, false)),
+    fetchFamilyAchievementSummary(uniqueLibs, params.apiKey, WRAPPED_YEAR),
+  ]);
+
+  const customName = (params.familyName || "").trim().slice(0, 42);
+  const resolvedName =
+    customName || `${uniqueLibs[0].personaName}'s Family`;
+
+  const wrapped = computeFamilyWrapped({
+    slug: "adhoc",
+    adHocSteamIds: uniqueLibs.map((l) => l.steamId64),
+    familyName: resolvedName,
+    region: params.region,
+    libraries: uniqueLibs,
+    analysis,
+    achievements,
+  });
+
+  return {
+    wrapped,
+    warnings: warnings.map((w) => ({
+      steamInput: w.steamInput,
+      reason: w.reason,
+    })),
+  };
 }

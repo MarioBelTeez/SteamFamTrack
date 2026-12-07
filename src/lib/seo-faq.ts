@@ -32,7 +32,7 @@ export const STEAM_FAMILY_FAQ: SeoFaqItem[] = [
   {
     question: "What is Steam Family Wrapped 2026?",
     answer:
-      "SteamFT Wrapped is a free, shareable 2026 card for a single player (any public Steam library) or a saved SteamFT family. It shows games last played in 2026, lifetime playtime and library value. Steam does not provide per-year hours, so playtime is always a lifetime total.",
+      "While Steam Replay covers individual players, SteamFT Wrapped is a free, shareable 2026 Year in Review for your 2 to 6 player Steam Family squad (with no login required — just paste your squad's public Steam profiles or pick a saved family). It reveals who carried the shared pool vs freeloaders, duplicate overlap money saved, co-played 2026 games, rarest 2026 squad achievement, and exports 16:9 and 9:16 Story cards.",
   },
   {
     question: "Can we see which games several family members have on their wishlists?",

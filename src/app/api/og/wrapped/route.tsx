@@ -17,6 +17,9 @@ export async function GET(req: NextRequest) {
   const params = req.nextUrl.searchParams;
   const query = (params.get("query") || params.get("steamId64") || "").trim();
   const region = parseProfileRegion(params.get("region"));
+  const format = params.get("format") === "story" ? "story" : "landscape";
+  const width = format === "story" ? 1080 : CARD_WIDTH;
+  const height = format === "story" ? 1920 : CARD_HEIGHT;
 
   if (!apiKey || !query) {
     return new Response("Missing query or STEAM_API_KEY", { status: 400 });
@@ -39,10 +42,10 @@ export async function GET(req: NextRequest) {
   ]);
 
   return new ImageResponse(
-    <PlayerWrappedImage data={data} avatar={avatar} art={art} />,
+    <PlayerWrappedImage data={data} avatar={avatar} art={art} format={format} />,
     {
-      width: CARD_WIDTH,
-      height: CARD_HEIGHT,
+      width,
+      height,
       fonts,
       headers: {
         "Cache-Control":

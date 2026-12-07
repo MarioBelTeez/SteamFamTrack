@@ -10,6 +10,8 @@ const {
   computePlayerWrapped,
   isTouchedInYear,
   signWrappedFamilyToken,
+  summarizeFamilyAchievements,
+  summarizePlayerAchievements,
   verifyWrappedFamilyToken,
 } = (await import(`./wrapped${".ts"}`)) as typeof import("./wrapped");
 
@@ -140,7 +142,13 @@ describe("computeFamilyWrapped", () => {
 
     assert.equal(wrapped.memberCount, 2);
     assert.equal(wrapped.gamesTouchedInYear, 1);
+    assert.equal(wrapped.sharedObsessionsCount, 1);
     assert.equal(wrapped.mvpContributor?.name, "Mario");
+    assert.equal(wrapped.memberStandings[0]?.roleBadge, "THE CARRY");
+    assert.equal(wrapped.archetype.code, "ONE_CARRY_DYNASTY");
+    assert.equal(wrapped.valueSplit.activeYearValue, 59.99);
+    assert.equal(wrapped.valueSplit.dormantPlayedValue, 59.99);
+    assert.equal(wrapped.valueSplit.unplayedValue, 0);
     assert.equal(wrapped.spotlightGames[0].appid, 1245620);
     assert.equal(wrapped.spotlightGames[0].touchedInYearCount, 2);
     assert.equal(wrapped.combinedLifetimeHours, 250);
@@ -162,5 +170,81 @@ describe("wrapped family HMAC token", () => {
 
     const expired = signWrappedFamilyToken("squad-1234", secret, -1000);
     assert.equal(verifyWrappedFamilyToken(expired, "squad-1234", secret), false);
+  });
+});
+
+describe("summarizePlayerAchievements & valueSplit", () => {
+  it("computes monthly unlocks, rarest 2026 achievement, and perfected games", () => {
+    const mar2026 = Math.floor(Date.UTC(2026, 2, 15, 12, 0, 0) / 1000);
+    const nov2026 = Math.floor(Date.UTC(2026, 10, 20, 12, 0, 0) / 1000);
+    const dec2025 = Math.floor(Date.UTC(2025, 11, 10, 12, 0, 0) / 1000);
+
+    const summary = summarizePlayerAchievements(
+      [
+        {
+          appid: 1245620,
+          gameName: "ELDEN RING",
+          achievements: [
+            { apiname: "A1", achieved: 1, unlocktime: mar2026, name: "Shardbearer" },
+            { apiname: "A2", achieved: 1, unlocktime: nov2026, name: "Elden Lord" },
+          ],
+          globalPercentages: { A1: 24.5, A2: 1.44 },
+        },
+        {
+          appid: 413150,
+          gameName: "Stardew Valley",
+          achievements: [
+            { apiname: "S1", achieved: 1, unlocktime: dec2025, name: "Old Trophy" },
+            { apiname: "S2", achieved: 0, unlocktime: 0, name: "Locked" },
+          ],
+          globalPercentages: { S1: 0.5, S2: 10 },
+        },
+      ],
+      2026
+    );
+
+    assert.ok(summary);
+    assert.equal(summary.scannedGames, 2);
+    assert.equal(summary.totalUnlockedInYear, 2);
+    assert.equal(summary.perfectedGames, 1);
+    assert.equal(summary.monthlyUnlocks[2], 1);
+    assert.equal(summary.monthlyUnlocks[10], 1);
+    assert.equal(summary.rarestAchievement?.name, "Elden Lord");
+    assert.equal(summary.rarestAchievement?.globalPercent, 1.4);
+  });
+
+  it("attributes rarest squad 2026 achievement to the unlocking family member", () => {
+    const jul2026 = Math.floor(Date.UTC(2026, 6, 10, 12, 0, 0) / 1000);
+    const oct2026 = Math.floor(Date.UTC(2026, 9, 5, 12, 0, 0) / 1000);
+
+    const squad = summarizeFamilyAchievements(
+      [
+        {
+          memberName: "Mario",
+          appid: 1245620,
+          gameName: "ELDEN RING",
+          achievements: [
+            { apiname: "A1", achieved: 1, unlocktime: jul2026, name: "Shardbearer" },
+          ],
+          globalPercentages: { A1: 18.2 },
+        },
+        {
+          memberName: "Raf",
+          appid: 553850,
+          gameName: "HELLDIVERS 2",
+          achievements: [
+            { apiname: "H1", achieved: 1, unlocktime: oct2026, name: "Gone in 360 Seconds!" },
+          ],
+          globalPercentages: { H1: 0.9 },
+        },
+      ],
+      2026
+    );
+
+    assert.ok(squad);
+    assert.equal(squad.totalUnlockedInYear, 2);
+    assert.equal(squad.rarestAchievement?.name, "Gone in 360 Seconds!");
+    assert.equal(squad.rarestAchievement?.unlockedBy, "Raf");
+    assert.equal(squad.rarestAchievement?.globalPercent, 0.9);
   });
 });

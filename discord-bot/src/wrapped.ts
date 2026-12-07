@@ -119,7 +119,12 @@ export async function handleWrapped(
     familyFilter: string | null
   ) => Promise<SavedFamilyData | string>
 ): Promise<void> {
-  const mode = (interaction.options.getString("mode") || "player").toLowerCase();
+  const explicitMode = interaction.options.getString("mode")?.toLowerCase();
+  const hasSoloOpt = Boolean(
+    interaction.options.getUser("user") ||
+      interaction.options.getString("steam")?.trim()
+  );
+  const mode = explicitMode || (hasSoloOpt ? "player" : "family");
   const rawRegion = interaction.options.getString("region");
   const explicitRegion =
     rawRegion && isProfileRegion(rawRegion) ? rawRegion : null;

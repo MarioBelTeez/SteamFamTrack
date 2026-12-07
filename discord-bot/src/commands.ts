@@ -157,18 +157,18 @@ export const commands = [
   new SlashCommandBuilder()
     .setName("wrapped")
     .setDescription(
-      "Generate a 2026 Steam Wrapped card for a player or your saved Steam Family"
+      "Generate a 2026 Steam Family Wrapped card for your squad (or a solo quick card)"
     )
     .setIntegrationTypes(integrationTypes)
     .setContexts(contexts)
     .addStringOption((opt) =>
       opt
         .setName("mode")
-        .setDescription("Player card (anyone on Steam) or Family card (your saved squad)")
+        .setDescription("Family Wrapped (default) or Solo Quick Card")
         .setRequired(false)
         .addChoices(
-          { name: "Player Wrapped (default)", value: "player" },
-          { name: "Family Wrapped (saved squad)", value: "family" }
+          { name: "Family Wrapped (default)", value: "family" },
+          { name: "Solo Quick Card", value: "player" }
         )
     )
     .addUserOption((opt) =>

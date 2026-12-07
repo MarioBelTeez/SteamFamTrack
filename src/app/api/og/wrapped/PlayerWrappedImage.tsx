@@ -9,25 +9,30 @@ import { STEAM_REGIONS } from "@/lib/types";
 import type { PlayerWrappedData, PlayerWrappedGame } from "@/lib/wrapped";
 
 const C = {
-  bg: "#08060B",
-  panel: "#120B10",
-  panelAlt: "#180F16",
-  border: "#32202A",
-  crimson: "#E8002D",
-  amber: "#F59E0B",
+  bg: "#090814",
+  glass: "rgba(18, 16, 36, 0.82)",
+  glassStrong: "rgba(24, 20, 48, 0.92)",
+  glassSoft: "rgba(255, 255, 255, 0.05)",
+  border: "rgba(255, 255, 255, 0.14)",
+  violet: "#7C3AED",
+  violetSoft: "#A78BFA",
+  rose: "#F43F5E",
+  cyan: "#38BDF8",
   emerald: "#34D399",
-  blue: "#38BDF8",
-  text: "#F4F4F5",
-  muted: "#A1A1AA",
-  dim: "#71717A",
+  amber: "#F59E0B",
+  text: "#F8FAFC",
+  muted: "#CBD5E1",
+  dim: "#94A3B8",
 };
 
 const DISPLAY = "Bebas Neue";
+const BODY = "Barlow Condensed";
 
 export interface PlayerWrappedImageProps {
   data: PlayerWrappedData;
   avatar: string | null;
   art: Map<number, string | null>;
+  format?: "landscape" | "story";
 }
 
 function GameArt({
@@ -54,6 +59,7 @@ function GameArt({
           width,
           height,
           objectFit: "cover",
+          borderRadius: 6,
           border: `1px solid ${C.border}`,
         }}
       />
@@ -67,11 +73,12 @@ function GameArt({
         display: "flex",
         alignItems: "center",
         justifyContent: "center",
-        backgroundImage: `linear-gradient(135deg, ${C.panelAlt} 0%, #26121C 100%)`,
+        borderRadius: 6,
+        backgroundImage: `linear-gradient(135deg, rgba(124,58,237,0.35) 0%, rgba(244,63,94,0.35) 100%)`,
         border: `1px solid ${accent}`,
-        color: accent,
+        color: C.text,
         fontFamily: DISPLAY,
-        fontSize: Math.max(16, Math.round(height * 0.45)),
+        fontSize: Math.max(16, Math.round(height * 0.44)),
         letterSpacing: "0.06em",
       }}
     >
@@ -80,16 +87,18 @@ function GameArt({
   );
 }
 
-function StatTile({
+function GlassStat({
   label,
   value,
   sub,
   accent,
+  large = false,
 }: {
   label: string;
   value: string;
   sub: string;
   accent: string;
+  large?: boolean;
 }) {
   return (
     <div
@@ -98,19 +107,22 @@ function StatTile({
         display: "flex",
         flexDirection: "column",
         justifyContent: "space-between",
-        backgroundColor: C.panel,
+        backgroundColor: C.glass,
         border: `1px solid ${C.border}`,
         borderTop: `3px solid ${accent}`,
-        padding: "10px 16px",
+        borderRadius: 12,
+        padding: large ? "18px 20px" : "12px 14px",
+        gap: 4,
       }}
     >
       <div
         style={{
           display: "flex",
-          fontSize: 13,
+          fontSize: large ? 14 : 11,
           fontWeight: 700,
-          letterSpacing: "0.16em",
+          letterSpacing: "0.14em",
           color: C.muted,
+          textTransform: "uppercase",
         }}
       >
         {label}
@@ -119,9 +131,9 @@ function StatTile({
         style={{
           display: "flex",
           fontFamily: DISPLAY,
-          fontSize: 40,
-          lineHeight: 1,
-          color: "#FFFFFF",
+          fontSize: large ? 50 : 38,
+          lineHeight: 0.96,
+          color: C.text,
           letterSpacing: "0.02em",
         }}
       >
@@ -130,9 +142,9 @@ function StatTile({
       <div
         style={{
           display: "flex",
-          fontSize: 14,
-          fontWeight: 500,
-          color: C.dim,
+          fontSize: large ? 15 : 12,
+          fontWeight: 600,
+          color: accent,
         }}
       >
         {sub}
@@ -141,127 +153,97 @@ function StatTile({
   );
 }
 
-function HeroSpotlight({
+function GameRow({
   game,
-  data,
-  art,
+  rank,
+  artSrc,
+  region,
+  compact = false,
 }: {
-  game: PlayerWrappedGame | undefined;
-  data: PlayerWrappedData;
-  art: Map<number, string | null>;
+  game: PlayerWrappedGame;
+  rank: number;
+  artSrc: string | null | undefined;
+  region: PlayerWrappedData["region"];
+  compact?: boolean;
 }) {
-  if (!game) {
-    return (
-      <div
-        style={{
-          width: 430,
-          display: "flex",
-          alignItems: "center",
-          justifyContent: "center",
-          backgroundColor: C.panel,
-          border: `1px solid ${C.border}`,
-          color: C.dim,
-          fontSize: 20,
-        }}
-      >
-        No public games in library
-      </div>
-    );
-  }
-
+  const accent = rank === 1 ? C.rose : rank === 2 ? C.violetSoft : C.cyan;
+  const thumbW = compact ? 74 : 96;
+  const thumbH = compact ? 35 : 45;
   return (
     <div
       style={{
-        width: 430,
         display: "flex",
-        flexDirection: "column",
-        justifyContent: "space-between",
-        backgroundColor: C.panel,
-        border: `1px solid ${C.border}`,
-        padding: "14px 16px",
+        alignItems: "center",
+        gap: compact ? 10 : 14,
+        backgroundColor: rank === 1 ? C.glassStrong : C.glassSoft,
+        border: `1px solid ${rank === 1 ? "rgba(244,63,94,0.4)" : C.border}`,
+        borderRadius: 10,
+        padding: compact ? "7px 10px" : "10px 14px",
       }}
     >
-      <div style={{ display: "flex", flexDirection: "column", gap: 10 }}>
+      <div
+        style={{
+          width: compact ? 22 : 28,
+          display: "flex",
+          justifyContent: "center",
+          fontFamily: DISPLAY,
+          fontSize: compact ? 22 : 28,
+          color: accent,
+        }}
+      >
+        {String(rank).padStart(2, "0")}
+      </div>
+      <GameArt
+        src={artSrc}
+        name={game.name}
+        width={thumbW}
+        height={thumbH}
+        accent={accent}
+      />
+      <div
+        style={{
+          flex: 1,
+          display: "flex",
+          flexDirection: "column",
+          gap: 2,
+          overflow: "hidden",
+        }}
+      >
         <div
           style={{
             display: "flex",
-            alignItems: "center",
-            justifyContent: "space-between",
+            fontSize: compact ? 16 : 20,
+            fontWeight: 700,
+            color: C.text,
           }}
         >
-          <span
-            style={{
-              fontSize: 13,
-              fontWeight: 700,
-              letterSpacing: "0.18em",
-              color: C.amber,
-            }}
-          >
-            {game.touchedInYear
-              ? `#1 ${data.year} SPOTLIGHT`
-              : "#1 LIFETIME OBSESSION"}
-          </span>
-          <span
-            style={{
-              fontSize: 12,
-              fontWeight: 700,
-              letterSpacing: "0.14em",
-              padding: "2px 8px",
-              backgroundColor: game.touchedInYear ? "#291B05" : "#1A0E14",
-              border: `1px solid ${game.touchedInYear ? C.amber : C.crimson}`,
-              color: game.touchedInYear ? C.amber : C.muted,
-            }}
-          >
-            {game.touchedInYear ? `PLAYED IN ${data.year}` : "ALL-TIME TOP"}
-          </span>
+          {clampText(game.name, compact ? 28 : 34)}
         </div>
-
-        <GameArt
-          src={art.get(game.appid)}
-          name={game.name}
-          width={396}
-          height={176}
-          accent={C.amber}
-        />
-
         <div
           style={{
             display: "flex",
-            fontFamily: DISPLAY,
-            fontSize: 32,
-            lineHeight: 1.02,
-            color: "#FFFFFF",
-            letterSpacing: "0.02em",
+            gap: 8,
+            fontSize: compact ? 12 : 14,
+            fontWeight: 600,
+            color: C.muted,
           }}
         >
-          {clampText(game.name, 28)}
+          <span>{game.touchedInYear ? "BOOTED IN 2026" : "LIFETIME PICK"}</span>
+          <span style={{ color: C.dim }}>•</span>
+          <span>
+            {game.isFree ? "FREE" : formatCardMoney(game.rawPrice, region)}
+          </span>
         </div>
       </div>
-
       <div
         style={{
           display: "flex",
-          alignItems: "center",
-          justifyContent: "space-between",
-          borderTop: `1px solid ${C.border}`,
-          paddingTop: 8,
+          fontFamily: DISPLAY,
+          fontSize: compact ? 22 : 28,
+          color: C.text,
         }}
       >
-        <span
-          style={{
-            fontFamily: DISPLAY,
-            fontSize: 26,
-            color: C.amber,
-            letterSpacing: "0.03em",
-          }}
-        >
-          {`${formatCardHours(game.playtimeHours)} LIFETIME`}
-        </span>
-        <span style={{ fontSize: 15, fontWeight: 600, color: C.muted }}>
-          {game.isFree
-            ? "FREE TO PLAY"
-            : formatCardMoney(game.rawPrice, data.region)}
-        </span>
+        {formatCardHours(game.playtimeHours)}
       </div>
     </div>
   );
@@ -271,442 +253,692 @@ export function PlayerWrappedImage({
   data,
   avatar,
   art,
+  format = "landscape",
 }: PlayerWrappedImageProps) {
-  const regionCfg = STEAM_REGIONS[data.region];
-  const hero = data.spotlightGames[0];
-  const runnersUp = data.spotlightGames.slice(1, 5);
-  const unplayedPct =
-    data.totalGames > 0
-      ? Math.round((data.unplayedGames / data.totalGames) * 100)
-      : 0;
+  const regionInfo = STEAM_REGIONS[data.region] ?? STEAM_REGIONS.ma;
+  const rarest = data.achievements?.rarestAchievement ?? null;
+  const topGames = data.spotlightGames.slice(0, format === "story" ? 5 : 4);
 
-  return (
-    <div
-      style={{
-        width: "100%",
-        height: "100%",
-        display: "flex",
-        flexDirection: "column",
-        backgroundColor: C.bg,
-        color: "#FFFFFF",
-        fontFamily: "Barlow Condensed",
-        position: "relative",
-      }}
-    >
+  const bgGradient =
+    "radial-gradient(circle at 12% 18%, rgba(124, 58, 237, 0.42) 0%, transparent 48%), radial-gradient(circle at 88% 82%, rgba(244, 63, 94, 0.36) 0%, transparent 50%), radial-gradient(circle at 75% 12%, rgba(56, 189, 248, 0.22) 0%, transparent 42%), linear-gradient(135deg, #090814 0%, #110C24 55%, #160A18 100%)";
+
+  if (format === "story") {
+    return (
       <div
         style={{
-          position: "absolute",
-          left: 0,
-          top: 0,
-          bottom: 46,
-          width: 10,
-          backgroundColor: C.crimson,
-          display: "flex",
-        }}
-      />
-
-      <div
-        style={{
-          flex: 1,
+          width: 1080,
+          height: 1920,
           display: "flex",
           flexDirection: "column",
-          gap: 14,
-          padding: "24px 40px 14px 44px",
+          justifyContent: "space-between",
+          backgroundColor: C.bg,
+          backgroundImage: bgGradient,
+          color: C.text,
+          fontFamily: BODY,
+          padding: "56px 56px 48px",
+          gap: 28,
         }}
       >
-        {/* Header */}
+        {/* Top Brand Bar */}
         <div
           style={{
             display: "flex",
-            alignItems: "center",
             justifyContent: "space-between",
+            alignItems: "center",
           }}
         >
-          <div style={{ display: "flex", alignItems: "center", gap: 18 }}>
+          <div style={{ display: "flex", alignItems: "center", gap: 14 }}>
             <div
               style={{
-                width: 80,
-                height: 80,
                 display: "flex",
-                alignItems: "center",
-                justifyContent: "center",
-                border: `4px solid ${C.crimson}`,
-                backgroundColor: C.panelAlt,
+                padding: "6px 14px",
+                borderRadius: 999,
+                backgroundColor: C.rose,
+                color: "#FFFFFF",
                 fontFamily: DISPLAY,
-                fontSize: 36,
+                fontSize: 22,
+                letterSpacing: "0.08em",
               }}
             >
-              {avatar ? (
-                <img
-                  src={avatar}
-                  alt=""
-                  width={72}
-                  height={72}
-                  style={{ width: 72, height: 72 }}
-                />
-              ) : (
-                monogram(data.personaName)
-              )}
+              WRAPPED {data.year}
             </div>
+            <div
+              style={{
+                display: "flex",
+                fontSize: 18,
+                fontWeight: 700,
+                letterSpacing: "0.14em",
+                color: C.muted,
+              }}
+            >
+              STEAMFT.COM/WRAPPED
+            </div>
+          </div>
+          <div
+            style={{
+              display: "flex",
+              padding: "6px 14px",
+              borderRadius: 999,
+              border: `1px solid ${C.border}`,
+              backgroundColor: C.glass,
+              fontSize: 16,
+              fontWeight: 700,
+              letterSpacing: "0.1em",
+              color: C.cyan,
+            }}
+          >
+            {regionInfo.label}
+          </div>
+        </div>
 
-            <div style={{ display: "flex", flexDirection: "column", gap: 5 }}>
-              <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
-                <div
-                  style={{
-                    display: "flex",
-                    backgroundColor: C.crimson,
-                    padding: "2px 10px",
-                    fontSize: 14,
-                    fontWeight: 700,
-                    letterSpacing: "0.18em",
-                  }}
-                >
-                  {`STEAMFT // ${data.year} WRAPPED`}
-                </div>
-                {data.steamLevel !== null && (
-                  <div
-                    style={{
-                      display: "flex",
-                      border: `1px solid ${C.amber}`,
-                      backgroundColor: "#241805",
-                      color: C.amber,
-                      padding: "2px 9px",
-                      fontSize: 14,
-                      fontWeight: 700,
-                      letterSpacing: "0.14em",
-                    }}
-                  >
-                    {`LVL ${data.steamLevel}`}
-                  </div>
-                )}
-                <div
-                  style={{
-                    display: "flex",
-                    border: `1px solid ${C.border}`,
-                    backgroundColor: C.panel,
-                    color: C.muted,
-                    padding: "2px 9px",
-                    fontSize: 13,
-                    fontWeight: 600,
-                    letterSpacing: "0.14em",
-                  }}
-                >
-                  {regionCfg.code.toUpperCase()}
-                </div>
-              </div>
-
+        {/* Esports Collectible Identity Card */}
+        <div
+          style={{
+            display: "flex",
+            flexDirection: "column",
+            backgroundColor: C.glassStrong,
+            border: `1px solid ${C.border}`,
+            borderRadius: 20,
+            padding: "32px",
+            gap: 22,
+          }}
+        >
+          <div style={{ display: "flex", alignItems: "center", gap: 24 }}>
+            {avatar ? (
+              <img
+                src={avatar}
+                alt={data.personaName}
+                width={128}
+                height={128}
+                style={{
+                  width: 128,
+                  height: 128,
+                  borderRadius: 20,
+                  border: `3px solid ${C.violetSoft}`,
+                  objectFit: "cover",
+                }}
+              />
+            ) : (
               <div
                 style={{
+                  width: 128,
+                  height: 128,
+                  borderRadius: 20,
                   display: "flex",
+                  alignItems: "center",
+                  justifyContent: "center",
+                  backgroundColor: C.glass,
+                  border: `3px solid ${C.violetSoft}`,
                   fontFamily: DISPLAY,
-                  fontSize: 54,
-                  lineHeight: 1,
-                  letterSpacing: "0.02em",
+                  fontSize: 56,
+                  color: C.text,
                 }}
               >
-                {clampText(data.personaName, 22)}
+                {monogram(data.personaName)}
               </div>
-            </div>
-          </div>
-
-          {/* Right Archetype Callout */}
-          <div
-            style={{
-              display: "flex",
-              flexDirection: "column",
-              alignItems: "flex-end",
-              backgroundColor: C.panel,
-              border: `1px solid ${C.amber}`,
-              padding: "10px 18px",
-              gap: 3,
-            }}
-          >
-            <span
-              style={{
-                fontSize: 12,
-                fontWeight: 700,
-                letterSpacing: "0.2em",
-                color: C.amber,
-              }}
-            >
-              {`${data.year} PLAYER ARCHETYPE`}
-            </span>
-            <span
-              style={{
-                fontFamily: DISPLAY,
-                fontSize: 32,
-                lineHeight: 1,
-                color: "#FFFFFF",
-                letterSpacing: "0.04em",
-              }}
-            >
-              {data.archetype.title}
-            </span>
-            <span style={{ fontSize: 14, fontWeight: 500, color: C.muted }}>
-              {clampText(data.archetype.subtitle, 46)}
-            </span>
-          </div>
-        </div>
-
-        {/* 4-column Honest Stats Strip */}
-        <div style={{ display: "flex", gap: 14 }}>
-          <StatTile
-            label={`TOUCHED IN ${data.year}`}
-            value={
-              data.hasLastPlayedData ? String(data.gamesTouchedInYear) : "—"
-            }
-            sub={
-              data.hasLastPlayedData
-                ? `of ${data.totalGames} owned games booted`
-                : `Steam last-played dates private`
-            }
-            accent={C.amber}
-          />
-          <StatTile
-            label="SHAREABLE POOL"
-            value={formatCardMoney(data.shareableRawValue, data.region)}
-            sub={`${data.shareableGames} of ${data.totalGames} Family Share ready`}
-            accent={C.crimson}
-          />
-          <StatTile
-            label="LIFETIME HOURS"
-            value={formatCardHours(data.totalLifetimeHours)}
-            sub={`total across Steam library`}
-            accent={C.blue}
-          />
-          {data.familySpotlight ? (
-            <StatTile
-              label="STEAM FAMILY"
-              value={
-                data.familySpotlight.playerSharePercent !== null
-                  ? `${data.familySpotlight.playerSharePercent}% SHARE`
-                  : `${data.familySpotlight.memberCount} MEMBERS`
-              }
-              sub={clampText(
-                data.familySpotlight.uniqueFamilyGames > 0
-                  ? `${data.familySpotlight.familyName} · ${data.familySpotlight.uniqueFamilyGames} games`
-                  : `${data.familySpotlight.familyName} on SteamFT`,
-                30
-              )}
-              accent={C.emerald}
-            />
-          ) : (
-            <StatTile
-              label="SEALED BACKLOG"
-              value={`${data.unplayedGames}`}
-              sub={`${unplayedPct}% of library at 0.0h`}
-              accent={C.emerald}
-            />
-          )}
-        </div>
-
-        {/* Main Split: Hero #1 + Runners-Up */}
-        <div style={{ flex: 1, display: "flex", gap: 16 }}>
-          <HeroSpotlight game={hero} data={data} art={art} />
-
-          <div
-            style={{
-              flex: 1,
-              display: "flex",
-              flexDirection: "column",
-              backgroundColor: C.panel,
-              border: `1px solid ${C.border}`,
-              padding: "14px 18px",
-              gap: 10,
-            }}
-          >
-            <div
-              style={{
-                display: "flex",
-                alignItems: "center",
-                justifyContent: "space-between",
-              }}
-            >
-              <span
-                style={{
-                  fontSize: 13,
-                  fontWeight: 700,
-                  letterSpacing: "0.18em",
-                  color: C.muted,
-                }}
-              >
-                {data.hasLastPlayedData
-                  ? `TOP ${data.year} ROTATION & HEAVY HITTERS`
-                  : "TOP LIFETIME HEAVY HITTERS"}
-              </span>
-              {data.topValueGame && (
-                <span style={{ fontSize: 13, fontWeight: 600, color: C.dim }}>
-                  {`PRICIEST GEM: ${clampText(data.topValueGame.name, 18)} (${formatCardMoney(data.topValueGame.rawPrice, data.region)})`}
-                </span>
-              )}
-            </div>
-
+            )}
             <div
               style={{
                 flex: 1,
                 display: "flex",
                 flexDirection: "column",
-                justifyContent: "space-between",
-                gap: 8,
+                gap: 6,
               }}
             >
-              {runnersUp.length === 0 ? (
+              <div
+                style={{
+                  display: "flex",
+                  fontSize: 16,
+                  fontWeight: 700,
+                  letterSpacing: "0.14em",
+                  color: C.violetSoft,
+                }}
+              >
+                {data.steamLevel !== null ? `STEAM LEVEL ${data.steamLevel}` : "PLAYER EDITION"}
+              </div>
+              <div
+                style={{
+                  display: "flex",
+                  fontFamily: DISPLAY,
+                  fontSize: 64,
+                  lineHeight: 0.95,
+                  color: C.text,
+                }}
+              >
+                {clampText(data.personaName, 20)}
+              </div>
+              <div
+                style={{
+                  display: "flex",
+                  alignItems: "center",
+                  gap: 10,
+                }}
+              >
                 <div
                   style={{
-                    flex: 1,
                     display: "flex",
-                    alignItems: "center",
-                    justifyContent: "center",
-                    color: C.dim,
-                    fontSize: 18,
+                    padding: "4px 12px",
+                    borderRadius: 8,
+                    backgroundColor: "rgba(124, 58, 237, 0.28)",
+                    border: `1px solid ${C.violetSoft}`,
+                    fontFamily: DISPLAY,
+                    fontSize: 22,
+                    letterSpacing: "0.06em",
+                    color: C.text,
                   }}
                 >
-                  Add more public Steam games to fill your rotation
+                  {data.archetype.title}
                 </div>
-              ) : (
-                runnersUp.map((g, idx) => (
-                  <div
-                    key={g.appid}
-                    style={{
-                      display: "flex",
-                      alignItems: "center",
-                      justifyContent: "space-between",
-                      backgroundColor: C.panelAlt,
-                      border: `1px solid ${C.border}`,
-                      padding: "6px 12px",
-                    }}
-                  >
-                    <div
-                      style={{
-                        display: "flex",
-                        alignItems: "center",
-                        gap: 12,
-                      }}
-                    >
-                      <span
-                        style={{
-                          fontFamily: DISPLAY,
-                          fontSize: 24,
-                          color: C.crimson,
-                          width: 30,
-                        }}
-                      >
-                        {`0${idx + 2}`}
-                      </span>
-                      <GameArt
-                        src={art.get(g.appid)}
-                        name={g.name}
-                        width={114}
-                        height={53}
-                        accent={C.crimson}
-                      />
-                      <div
-                        style={{
-                          display: "flex",
-                          flexDirection: "column",
-                          gap: 2,
-                        }}
-                      >
-                        <span
-                          style={{
-                            fontSize: 20,
-                            fontWeight: 700,
-                            color: "#FFFFFF",
-                          }}
-                        >
-                          {clampText(g.name, 28)}
-                        </span>
-                        <div
-                          style={{
-                            display: "flex",
-                            alignItems: "center",
-                            gap: 8,
-                            fontSize: 13,
-                            color: C.muted,
-                          }}
-                        >
-                          <span>
-                            {g.touchedInYear
-                              ? `Played in ${data.year}`
-                              : "All-time favorite"}
-                          </span>
-                          <span>·</span>
-                          <span>
-                            {g.familySharingExcluded
-                              ? "No Family Share"
-                              : "Family Share"}
-                          </span>
-                        </div>
-                      </div>
-                    </div>
-
-                    <div
-                      style={{
-                        display: "flex",
-                        flexDirection: "column",
-                        alignItems: "flex-end",
-                      }}
-                    >
-                      <span
-                        style={{
-                          fontFamily: DISPLAY,
-                          fontSize: 24,
-                          color: "#FFFFFF",
-                        }}
-                      >
-                        {formatCardHours(g.playtimeHours)}
-                      </span>
-                      <span style={{ fontSize: 12, color: C.dim }}>
-                        {g.isFree
-                          ? "Free"
-                          : formatCardMoney(g.rawPrice, data.region)}
-                      </span>
-                    </div>
-                  </div>
-                ))
-              )}
+              </div>
             </div>
           </div>
-        </div>
-      </div>
-
-      {/* Watermark Footer */}
-      <div
-        style={{
-          height: 46,
-          display: "flex",
-          alignItems: "center",
-          justifyContent: "space-between",
-          padding: "0 40px",
-          backgroundColor: "#0E080C",
-          borderTop: `2px solid ${C.crimson}`,
-        }}
-      >
-        <div style={{ display: "flex", alignItems: "center", gap: 14 }}>
-          <span
+          <div
             style={{
+              display: "flex",
+              fontSize: 19,
+              fontWeight: 600,
+              color: C.muted,
+            }}
+          >
+            {data.archetype.subtitle}
+          </div>
+        </div>
+
+        {/* 2x2 Spotify-style Vibrant Glass Stats */}
+        <div style={{ display: "flex", flexDirection: "column", gap: 16 }}>
+          <div style={{ display: "flex", gap: 16 }}>
+            <GlassStat
+              large
+              label={`PLAYED IN ${data.year}`}
+              value={data.hasLastPlayedData ? String(data.gamesTouchedInYear) : "HIDDEN"}
+              sub={`of ${data.totalGames} owned games`}
+              accent={C.rose}
+            />
+            <GlassStat
+              large
+              label="LIFETIME HOURS"
+              value={formatCardHours(data.totalLifetimeHours)}
+              sub={`${data.unplayedGames} unplayed backlog`}
+              accent={C.cyan}
+            />
+          </div>
+          <div style={{ display: "flex", gap: 16 }}>
+            <GlassStat
+              large
+              label="LIBRARY VALUE"
+              value={formatCardMoney(data.totalRawValue, data.region)}
+              sub={`${formatCardMoney(data.shareableRawValue, data.region)} shareable`}
+              accent={C.emerald}
+            />
+            <GlassStat
+              large
+              label={rarest ? "RAREST 2026 TROPHY" : "SHAREABLE POOL"}
+              value={rarest ? `${rarest.globalPercent}%` : `${data.shareableGames}`}
+              sub={
+                rarest
+                  ? clampText(rarest.name, 26)
+                  : `of ${data.totalGames} titles eligible`
+              }
+              accent={C.amber}
+            />
+          </div>
+        </div>
+
+        {/* Top Games Stack */}
+        <div
+          style={{
+            flex: 1,
+            display: "flex",
+            flexDirection: "column",
+            backgroundColor: C.glass,
+            border: `1px solid ${C.border}`,
+            borderRadius: 20,
+            padding: "24px 26px",
+            gap: 14,
+          }}
+        >
+          <div
+            style={{
+              display: "flex",
+              justifyContent: "space-between",
+              alignItems: "center",
+            }}
+          >
+            <div
+              style={{
+                display: "flex",
+                fontFamily: DISPLAY,
+                fontSize: 28,
+                letterSpacing: "0.06em",
+                color: C.text,
+              }}
+            >
+              {data.hasLastPlayedData ? `TOP ${data.year} ROTATION` : "TOP LIFETIME ROTATION"}
+            </div>
+            <div
+              style={{
+                display: "flex",
+                fontSize: 15,
+                fontWeight: 700,
+                color: C.dim,
+                letterSpacing: "0.1em",
+              }}
+            >
+              LIFETIME HOURS
+            </div>
+          </div>
+          <div style={{ display: "flex", flexDirection: "column", gap: 12 }}>
+            {topGames.map((g, i) => (
+              <GameRow
+                key={g.appid}
+                game={g}
+                rank={i + 1}
+                artSrc={art.get(g.appid)}
+                region={data.region}
+              />
+            ))}
+          </div>
+        </div>
+
+        {/* Footer / Family Banner */}
+        <div
+          style={{
+            display: "flex",
+            justifyContent: "space-between",
+            alignItems: "center",
+            backgroundColor: C.glassStrong,
+            border: `1px solid ${C.border}`,
+            borderRadius: 16,
+            padding: "18px 24px",
+          }}
+        >
+          {data.familySpotlight ? (
+            <div style={{ display: "flex", alignItems: "center", gap: 14 }}>
+              <div
+                style={{
+                  display: "flex",
+                  padding: "4px 10px",
+                  borderRadius: 6,
+                  backgroundColor: "rgba(52, 211, 153, 0.18)",
+                  border: `1px solid ${C.emerald}`,
+                  fontSize: 14,
+                  fontWeight: 700,
+                  color: C.emerald,
+                }}
+              >
+                FAMILY SQUAD
+              </div>
+              <div style={{ display: "flex", fontSize: 19, fontWeight: 700, color: C.text }}>
+                {clampText(data.familySpotlight.familyName, 26)} ({data.familySpotlight.memberCount} members)
+              </div>
+            </div>
+          ) : (
+            <div style={{ display: "flex", fontSize: 18, fontWeight: 700, color: C.muted }}>
+              TRACK YOUR STEAM FAMILY AT STEAMFT.COM
+            </div>
+          )}
+          <div
+            style={{
+              display: "flex",
               fontFamily: DISPLAY,
-              fontSize: 30,
+              fontSize: 24,
               letterSpacing: "0.08em",
-              color: "#FFFFFF",
+              color: C.violetSoft,
             }}
           >
             STEAMFT.COM/WRAPPED
-          </span>
-          <span style={{ fontSize: 17, fontWeight: 500, color: C.muted }}>
-            Free 2026 Steam & Family Wrapped · library value, sharing & fairness
-          </span>
+          </div>
         </div>
-        <span
+      </div>
+    );
+  }
+
+  // 16:9 Landscape (1200 x 675) — Hybrid A+C 2-Panel
+  return (
+    <div
+      style={{
+        width: 1200,
+        height: 675,
+        display: "flex",
+        backgroundColor: C.bg,
+        backgroundImage: bgGradient,
+        color: C.text,
+        fontFamily: BODY,
+        padding: 28,
+        gap: 22,
+      }}
+    >
+      {/* Left Panel: Esports Collectible Card */}
+      <div
+        style={{
+          width: 410,
+          display: "flex",
+          flexDirection: "column",
+          justifyContent: "space-between",
+          backgroundColor: C.glassStrong,
+          border: `1px solid ${C.border}`,
+          borderRadius: 18,
+          padding: "24px 24px 20px",
+        }}
+      >
+        <div style={{ display: "flex", flexDirection: "column", gap: 16 }}>
+          <div
+            style={{
+              display: "flex",
+              justifyContent: "space-between",
+              alignItems: "center",
+            }}
+          >
+            <div
+              style={{
+                display: "flex",
+                padding: "4px 12px",
+                borderRadius: 999,
+                backgroundColor: C.rose,
+                color: "#FFFFFF",
+                fontFamily: DISPLAY,
+                fontSize: 18,
+                letterSpacing: "0.08em",
+              }}
+            >
+              WRAPPED {data.year}
+            </div>
+            <div
+              style={{
+                display: "flex",
+                fontSize: 13,
+                fontWeight: 700,
+                letterSpacing: "0.12em",
+                color: C.cyan,
+              }}
+            >
+              {regionInfo.label}
+            </div>
+          </div>
+
+          <div style={{ display: "flex", alignItems: "center", gap: 16 }}>
+            {avatar ? (
+              <img
+                src={avatar}
+                alt={data.personaName}
+                width={84}
+                height={84}
+                style={{
+                  width: 84,
+                  height: 84,
+                  borderRadius: 14,
+                  border: `2px solid ${C.violetSoft}`,
+                  objectFit: "cover",
+                }}
+              />
+            ) : (
+              <div
+                style={{
+                  width: 84,
+                  height: 84,
+                  borderRadius: 14,
+                  display: "flex",
+                  alignItems: "center",
+                  justifyContent: "center",
+                  backgroundColor: C.glass,
+                  border: `2px solid ${C.violetSoft}`,
+                  fontFamily: DISPLAY,
+                  fontSize: 38,
+                  color: C.text,
+                }}
+              >
+                {monogram(data.personaName)}
+              </div>
+            )}
+            <div style={{ flex: 1, display: "flex", flexDirection: "column", gap: 4 }}>
+              <div
+                style={{
+                  display: "flex",
+                  fontSize: 12,
+                  fontWeight: 700,
+                  letterSpacing: "0.14em",
+                  color: C.violetSoft,
+                }}
+              >
+                {data.steamLevel !== null ? `STEAM LEVEL ${data.steamLevel}` : "PLAYER EDITION"}
+              </div>
+              <div
+                style={{
+                  display: "flex",
+                  fontFamily: DISPLAY,
+                  fontSize: 40,
+                  lineHeight: 0.96,
+                  color: C.text,
+                }}
+              >
+                {clampText(data.personaName, 17)}
+              </div>
+            </div>
+          </div>
+
+          {/* Archetype Glass Block */}
+          <div
+            style={{
+              display: "flex",
+              flexDirection: "column",
+              backgroundColor: "rgba(124, 58, 237, 0.2)",
+              border: `1px solid rgba(167, 139, 250, 0.45)`,
+              borderRadius: 12,
+              padding: "14px 16px",
+              gap: 4,
+            }}
+          >
+            <div
+              style={{
+                display: "flex",
+                fontSize: 11,
+                fontWeight: 700,
+                letterSpacing: "0.14em",
+                color: C.violetSoft,
+              }}
+            >
+              2026 ARCHETYPE
+            </div>
+            <div
+              style={{
+                display: "flex",
+                fontFamily: DISPLAY,
+                fontSize: 30,
+                lineHeight: 1,
+                color: C.text,
+                letterSpacing: "0.04em",
+              }}
+            >
+              {data.archetype.title}
+            </div>
+            <div
+              style={{
+                display: "flex",
+                fontSize: 14,
+                fontWeight: 500,
+                color: C.muted,
+                lineHeight: 1.25,
+              }}
+            >
+              {clampText(data.archetype.subtitle, 80)}
+            </div>
+          </div>
+
+          {/* Rarest Achievement or Family Spotlight */}
+          {rarest ? (
+            <div
+              style={{
+                display: "flex",
+                flexDirection: "column",
+                backgroundColor: "rgba(245, 158, 11, 0.14)",
+                border: `1px solid rgba(245, 158, 11, 0.4)`,
+                borderRadius: 12,
+                padding: "12px 14px",
+                gap: 3,
+              }}
+            >
+              <div
+                style={{
+                  display: "flex",
+                  justifyContent: "space-between",
+                  fontSize: 11,
+                  fontWeight: 700,
+                  letterSpacing: "0.14em",
+                  color: C.amber,
+                }}
+              >
+                <span>RAREST 2026 ACHIEVEMENT</span>
+                <span>{rarest.globalPercent}% GLOBAL</span>
+              </div>
+              <div style={{ display: "flex", fontSize: 17, fontWeight: 700, color: C.text }}>
+                {clampText(rarest.name, 34)}
+              </div>
+              <div style={{ display: "flex", fontSize: 13, fontWeight: 600, color: C.muted }}>
+                {clampText(rarest.gameName, 36)}
+              </div>
+            </div>
+          ) : data.familySpotlight ? (
+            <div
+              style={{
+                display: "flex",
+                flexDirection: "column",
+                backgroundColor: "rgba(52, 211, 153, 0.12)",
+                border: `1px solid rgba(52, 211, 153, 0.35)`,
+                borderRadius: 12,
+                padding: "12px 14px",
+                gap: 3,
+              }}
+            >
+              <div
+                style={{
+                  display: "flex",
+                  fontSize: 11,
+                  fontWeight: 700,
+                  letterSpacing: "0.14em",
+                  color: C.emerald,
+                }}
+              >
+                STEAM FAMILY SQUAD
+              </div>
+              <div style={{ display: "flex", fontSize: 18, fontWeight: 700, color: C.text }}>
+                {clampText(data.familySpotlight.familyName, 26)}
+              </div>
+              <div style={{ display: "flex", fontSize: 13, fontWeight: 600, color: C.muted }}>
+                {data.familySpotlight.memberCount} members •{" "}
+                {data.familySpotlight.uniqueFamilyGames} shared games
+              </div>
+            </div>
+          ) : null}
+        </div>
+
+        {/* Left Footer Watermark */}
+        <div
           style={{
-            fontSize: 15,
+            display: "flex",
+            justifyContent: "space-between",
+            alignItems: "center",
+            borderTop: `1px solid ${C.border}`,
+            paddingTop: 12,
+            fontSize: 13,
             fontWeight: 700,
-            letterSpacing: "0.16em",
-            color: C.crimson,
+            letterSpacing: "0.12em",
+            color: C.dim,
           }}
         >
-          BELTEEZ STUDIO
-        </span>
+          <span>STEAMFT.COM/WRAPPED</span>
+          <span style={{ color: C.muted }}>
+            {data.achievements
+              ? `${data.achievements.totalUnlockedInYear} TROPHIES IN ${data.year}`
+              : "LIFETIME PLAYTIME"}
+          </span>
+        </div>
+      </div>
+
+      {/* Right Panel: Vibrant Stats + Top Games */}
+      <div
+        style={{
+          flex: 1,
+          display: "flex",
+          flexDirection: "column",
+          gap: 16,
+        }}
+      >
+        <div style={{ display: "flex", gap: 12 }}>
+          <GlassStat
+            label={`BOOTED IN ${data.year}`}
+            value={data.hasLastPlayedData ? String(data.gamesTouchedInYear) : "HIDDEN"}
+            sub={`of ${data.totalGames} games`}
+            accent={C.rose}
+          />
+          <GlassStat
+            label="LIFETIME HOURS"
+            value={formatCardHours(data.totalLifetimeHours)}
+            sub={`${data.unplayedGames} unplayed`}
+            accent={C.cyan}
+          />
+          <GlassStat
+            label="POOL VALUE"
+            value={formatCardMoney(data.totalRawValue, data.region)}
+            sub={`${formatCardMoney(data.shareableRawValue, data.region)} shareable`}
+            accent={C.emerald}
+          />
+        </div>
+
+        <div
+          style={{
+            flex: 1,
+            display: "flex",
+            flexDirection: "column",
+            backgroundColor: C.glass,
+            border: `1px solid ${C.border}`,
+            borderRadius: 18,
+            padding: "18px 20px",
+            gap: 12,
+          }}
+        >
+          <div
+            style={{
+              display: "flex",
+              justifyContent: "space-between",
+              alignItems: "center",
+            }}
+          >
+            <div
+              style={{
+                display: "flex",
+                fontFamily: DISPLAY,
+                fontSize: 24,
+                letterSpacing: "0.06em",
+                color: C.text,
+              }}
+            >
+              {data.hasLastPlayedData ? `TOP ${data.year} ROTATION` : "TOP LIFETIME ROTATION"}
+            </div>
+            <div
+              style={{
+                display: "flex",
+                fontSize: 12,
+                fontWeight: 700,
+                letterSpacing: "0.12em",
+                color: C.dim,
+              }}
+            >
+              HOURS PLAYED
+            </div>
+          </div>
+          <div style={{ display: "flex", flexDirection: "column", gap: 9 }}>
+            {topGames.map((g, i) => (
+              <GameRow
+                key={g.appid}
+                game={g}
+                rank={i + 1}
+                artSrc={art.get(g.appid)}
+                region={data.region}
+                compact
+              />
+            ))}
+          </div>
+        </div>
       </div>
     </div>
   );

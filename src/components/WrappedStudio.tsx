@@ -6,26 +6,35 @@ import { useSearchParams } from "next/navigation";
 import { RegionSelect } from "@/components/RegionSelect";
 import { SiteFooter } from "@/components/SiteFooter";
 import { HeaderThemeSwitcher } from "@/components/ThemePicker";
-import { formatCardHours, formatCardMoney } from "@/lib/profile-card";
+import {
+  StoryDeck,
+  type CardFormat,
+} from "@/components/wrapped/StoryDeck";
+import { formatCardMoney } from "@/lib/profile-card";
 import { STEAM_REGIONS, type SteamRegion } from "@/lib/types";
 import type { FamilyWrappedData, PlayerWrappedData } from "@/lib/wrapped";
 import {
+  AlertTriangle,
   ArrowLeft,
   ArrowUpRight,
-  Check,
-  Copy,
-  Download,
+  Bookmark,
   Loader2,
   LogIn,
+  Plus,
   Search,
   Sparkles,
+  Trash2,
   Trophy,
   User,
   Users,
   XCircle,
 } from "lucide-react";
 
-type WrappedMode = "player" | "family";
+type WrappedMode = "family" | "player";
+type FamilySource = "adhoc" | "saved";
+
+const REGION_STORAGE_KEY = "steamfam_preferred_region";
+const SQUAD_STORAGE_KEY = "steamfam_wrapped_squad";
 
 interface AuthMeUser {
   steamId64: string;
@@ -39,23 +48,90 @@ interface SavedFamilyShortcut {
   role: "active" | "waitlist";
 }
 
-export function WrappedStudio({ hasApiKey }: { hasApiKey: boolean }) {
+interface AdHocWarning {
+  steamInput: string;
+  reason: string;
+}
+
+export function WrappedStudio({ hasApiKey = true }: { hasApiKey?: boolean }) {
   const searchParams = useSearchParams();
 
-  const initialRegion: SteamRegion = (() => {
-    const raw = searchParams.get("region") as SteamRegion | null;
-    return raw && raw in STEAM_REGIONS ? raw : "ma";
-  })();
   const initialSlug = searchParams.get("slug") || "";
+  const initialMembersParam = searchParams.get("members") || "";
+  const initialSquadName = searchParams.get("name") || "";
   const initialSteam =
     searchParams.get("steam") || searchParams.get("query") || "";
+
   const initialMode: WrappedMode =
-    searchParams.get("mode") === "family" || Boolean(initialSlug)
-      ? "family"
-      : "player";
+    searchParams.get("mode") === "player" ||
+    (Boolean(initialSteam) && !initialSlug && !initialMembersParam)
+      ? "player"
+      : "family";
 
   const [mode, setMode] = useState<WrappedMode>(initialMode);
-  const [region, setRegion] = useState<SteamRegion>(initialRegion);
+  const [familySource, setFamilySource] = useState<FamilySource>(
+    initialSlug ? "saved" : "adhoc"
+  );
+  const [region, setRegion] = useState<SteamRegion>(() => {
+    const raw = searchParams.get("region") as SteamRegion | null;
+    if (raw && raw in STEAM_REGIONS) return raw;
+    if (typeof window !== "undefined") {
+      try {
+        const stored = window.localStorage.getItem(REGION_STORAGE_KEY);
+        if (stored && stored in STEAM_REGIONS) return stored as SteamRegion;
+      } catch {
+        // Ignore
+      }
+    }
+    return "ma";
+  });
+
+  const [squadName, setSquadName] = useState<string>(() => {
+    if (initialSquadName) return initialSquadName;
+    if (!initialMembersParam && !initialSlug && typeof window !== "undefined") {
+      try {
+        const raw = window.localStorage.getItem(SQUAD_STORAGE_KEY);
+        if (raw) {
+          const parsed = JSON.parse(raw) as { squadName?: string };
+          if (typeof parsed.squadName === "string") return parsed.squadName;
+        }
+      } catch {
+        // Ignore
+      }
+    }
+    return "";
+  });
+
+  const [memberSlots, setMemberSlots] = useState<string[]>(() => {
+    if (initialMembersParam) {
+      const parsed = initialMembersParam
+        .split(/[\n,]+/)
+        .map((s) => s.trim())
+        .filter(Boolean)
+        .slice(0, 6);
+      while (parsed.length < 3) parsed.push("");
+      return parsed;
+    }
+    if (!initialSlug && typeof window !== "undefined") {
+      try {
+        const raw = window.localStorage.getItem(SQUAD_STORAGE_KEY);
+        if (raw) {
+          const parsed = JSON.parse(raw) as { members?: string[] };
+          if (Array.isArray(parsed.members) && parsed.members.length > 0) {
+            const slots = parsed.members
+              .map((s) => String(s || "").trim())
+              .slice(0, 6);
+            while (slots.length < 3) slots.push("");
+            return slots;
+          }
+        }
+      } catch {
+        // Ignore
+      }
+    }
+    return ["", "", ""];
+  });
+
   const [playerQuery, setPlayerQuery] = useState(initialSteam);
   const [selectedSlug, setSelectedSlug] = useState(initialSlug);
 
@@ -64,12 +140,14 @@ export function WrappedStudio({ hasApiKey }: { hasApiKey: boolean }) {
 
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [adHocWarnings, setAdHocWarnings] = useState<AdHocWarning[]>([]);
   const [playerData, setPlayerData] = useState<PlayerWrappedData | null>(null);
   const [familyData, setFamilyData] = useState<FamilyWrappedData | null>(null);
 
   const [downloading, setDownloading] = useState(false);
   const [copiedLink, setCopiedLink] = useState(false);
   const [imageLoading, setImageLoading] = useState(false);
+  const [cardFormat, setCardFormat] = useState<CardFormat>("landscape");
 
   const loadPlayer = useCallback(
     async (targetQuery: string, targetRegion: SteamRegion) => {
@@ -89,14 +167,12 @@ export function WrappedStudio({ hasApiKey }: { hasApiKey: boolean }) {
           error?: string;
         };
         if (!res.ok || !json.wrapped) {
-          throw new Error(json.error || "Failed to generate Player Wrapped.");
+          throw new Error(json.error || "Failed to generate Solo Wrapped.");
         }
         setPlayerData(json.wrapped);
       } catch (err) {
         setError(
-          err instanceof Error
-            ? err.message
-            : "Failed to generate Player Wrapped."
+          err instanceof Error ? err.message : "Failed to generate Solo Wrapped."
         );
       } finally {
         setLoading(false);
@@ -105,12 +181,13 @@ export function WrappedStudio({ hasApiKey }: { hasApiKey: boolean }) {
     []
   );
 
-  const loadFamily = useCallback(
+  const loadSavedFamily = useCallback(
     async (slug: string, targetRegion: SteamRegion) => {
       const s = slug.trim();
       if (!s) return;
       setLoading(true);
       setError(null);
+      setAdHocWarnings([]);
       setImageLoading(true);
       try {
         const res = await fetch(
@@ -139,15 +216,81 @@ export function WrappedStudio({ hasApiKey }: { hasApiKey: boolean }) {
     []
   );
 
-  // Hydrate logged-in user + saved families and trigger initial URL-requested fetch
+  const loadAdHocFamily = useCallback(
+    async (
+      inputs: string[],
+      nameInput: string,
+      targetRegion: SteamRegion
+    ) => {
+      const cleaned = inputs.map((m) => m.trim()).filter(Boolean);
+      if (cleaned.length < 2) {
+        setError("Paste at least 2 public Steam profiles (up to 6).");
+        return;
+      }
+      setLoading(true);
+      setError(null);
+      setAdHocWarnings([]);
+      setImageLoading(true);
+
+      try {
+        try {
+          window.localStorage.setItem(
+            SQUAD_STORAGE_KEY,
+            JSON.stringify({ squadName: nameInput.trim(), members: cleaned })
+          );
+        } catch {
+          // Ignore storage quota / private mode
+        }
+
+        const res = await fetch("/api/wrapped/family", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            members: cleaned,
+            familyName: nameInput.trim(),
+            region: targetRegion,
+          }),
+        });
+        const json = (await res.json().catch(() => ({}))) as {
+          wrapped?: FamilyWrappedData;
+          warnings?: AdHocWarning[];
+          error?: string;
+        };
+        if (!res.ok || !json.wrapped) {
+          throw new Error(json.error || "Failed to generate Family Wrapped.");
+        }
+        setFamilyData(json.wrapped);
+        setAdHocWarnings(Array.isArray(json.warnings) ? json.warnings : []);
+      } catch (err) {
+        setError(
+          err instanceof Error
+            ? err.message
+            : "Failed to generate Family Wrapped."
+        );
+      } finally {
+        setLoading(false);
+      }
+    },
+    []
+  );
+
+  // Hydrate logged-in user and trigger URL deep-links
   useEffect(() => {
     let cancelled = false;
+    const effectiveRegion = region;
+
     (async () => {
       if (hasApiKey) {
-        if (initialMode === "family" && initialSlug) {
-          void loadFamily(initialSlug, initialRegion);
+        if (initialMode === "family" && initialMembersParam) {
+          const members = initialMembersParam
+            .split(/[\n,]+/)
+            .map((s) => s.trim())
+            .filter(Boolean);
+          void loadAdHocFamily(members, initialSquadName, effectiveRegion);
+        } else if (initialMode === "family" && initialSlug) {
+          void loadSavedFamily(initialSlug, effectiveRegion);
         } else if (initialMode === "player" && initialSteam) {
-          void loadPlayer(initialSteam, initialRegion);
+          void loadPlayer(initialSteam, effectiveRegion);
         }
       }
 
@@ -163,14 +306,26 @@ export function WrappedStudio({ hasApiKey }: { hasApiKey: boolean }) {
         const famJson = (await famRes.json().catch(() => ({}))) as {
           families?: SavedFamilyShortcut[];
         };
-        if (meJson.user) setSteamUser(meJson.user);
-        if (Array.isArray(famJson.families)) {
+        if (meJson.user) {
+          setSteamUser(meJson.user);
+          // Pre-fill Seat #1 with signed-in user's SteamID64 if all ad-hoc slots are empty
+          setMemberSlots((prev) => {
+            if (prev.every((s) => !s.trim()) && meJson.user?.steamId64) {
+              return [meJson.user.steamId64, "", ""];
+            }
+            return prev;
+          });
+        }
+        if (Array.isArray(famJson.families) && famJson.families.length > 0) {
           setSavedFamilies(famJson.families);
-          if (!initialSlug && famJson.families.length > 0) {
+          if (!initialSlug) {
             const first = famJson.families[0].slug;
             setSelectedSlug(first);
-            if (initialMode === "family" && hasApiKey) {
-              void loadFamily(first, initialRegion);
+            if (!initialMembersParam && initialMode === "family") {
+              setFamilySource("saved");
+              if (hasApiKey) {
+                void loadSavedFamily(first, effectiveRegion);
+              }
             }
           }
         }
@@ -178,6 +333,7 @@ export function WrappedStudio({ hasApiKey }: { hasApiKey: boolean }) {
         // Non-fatal
       }
     })();
+
     return () => {
       cancelled = true;
     };
@@ -185,29 +341,112 @@ export function WrappedStudio({ hasApiKey }: { hasApiKey: boolean }) {
   }, []);
 
   const cardImageUrl = useMemo(() => {
+    if (mode === "family" && familyData) {
+      if (familyData.adHocSteamIds && familyData.adHocSteamIds.length >= 2) {
+        return `/api/og/wrapped/family?members=${encodeURIComponent(
+          familyData.adHocSteamIds.join(",")
+        )}&name=${encodeURIComponent(
+          familyData.familyName
+        )}&region=${encodeURIComponent(familyData.region)}&format=${cardFormat}`;
+      }
+      return `/api/og/wrapped/family?slug=${encodeURIComponent(
+        familyData.slug
+      )}&region=${encodeURIComponent(familyData.region)}&format=${cardFormat}`;
+    }
     if (mode === "player" && playerData) {
       return `/api/og/wrapped?query=${encodeURIComponent(
         playerData.steamId64
-      )}&region=${encodeURIComponent(playerData.region)}`;
-    }
-    if (mode === "family" && familyData) {
-      return `/api/og/wrapped/family?slug=${encodeURIComponent(
-        familyData.slug
-      )}&region=${encodeURIComponent(familyData.region)}`;
+      )}&region=${encodeURIComponent(playerData.region)}&format=${cardFormat}`;
     }
     return null;
+  }, [mode, playerData, familyData, cardFormat]);
+
+  const canShareLink = useMemo(() => {
+    if (mode === "player" && Boolean(playerData)) return true;
+    if (
+      mode === "family" &&
+      Boolean(familyData?.adHocSteamIds && familyData.adHocSteamIds.length >= 2)
+    ) {
+      return true;
+    }
+    return false;
   }, [mode, playerData, familyData]);
 
   const sharePageUrl = useMemo(() => {
     if (typeof window === "undefined") return "https://steamft.com/wrapped";
     const base = `${window.location.origin}/wrapped`;
+    if (
+      mode === "family" &&
+      familyData?.adHocSteamIds &&
+      familyData.adHocSteamIds.length >= 2
+    ) {
+      const qs = new URLSearchParams({
+        members: familyData.adHocSteamIds.join(","),
+        name: familyData.familyName,
+        region: familyData.region,
+      });
+      return `${base}?${qs.toString()}`;
+    }
     if (mode === "player" && playerData) {
-      return `${base}?steam=${encodeURIComponent(
+      return `${base}?mode=player&steam=${encodeURIComponent(
         playerData.steamId64
       )}&region=${encodeURIComponent(playerData.region)}`;
     }
     return base;
-  }, [mode, playerData]);
+  }, [mode, familyData, playerData]);
+
+  const handleSlotChange = (index: number, rawValue: string) => {
+    // Auto-split if user pastes a multi-line or comma-separated list of Steam profiles!
+    if (/[\n,]/.test(rawValue)) {
+      const tokens = rawValue
+        .split(/[\n,]+/)
+        .map((s) => s.trim())
+        .filter(Boolean);
+      if (tokens.length > 1) {
+        setMemberSlots((prev) => {
+          const next = [...prev];
+          let cursor = index;
+          for (const tok of tokens) {
+            if (cursor >= 6) break;
+            if (cursor < next.length) {
+              next[cursor] = tok;
+            } else {
+              next.push(tok);
+            }
+            cursor += 1;
+          }
+          return next.slice(0, 6);
+        });
+        return;
+      }
+    }
+
+    setMemberSlots((prev) => {
+      const next = [...prev];
+      next[index] = rawValue;
+      return next;
+    });
+  };
+
+  const handleAddSlot = () => {
+    setMemberSlots((prev) => (prev.length < 6 ? [...prev, ""] : prev));
+  };
+
+  const handleRemoveSlot = (index: number) => {
+    setMemberSlots((prev) =>
+      prev.length > 2 ? prev.filter((_, i) => i !== index) : prev
+    );
+  };
+
+  const handleAdHocSubmit = (e: FormEvent) => {
+    e.preventDefault();
+    void loadAdHocFamily(memberSlots, squadName, region);
+  };
+
+  const handleSavedFamilySubmit = (e: FormEvent) => {
+    e.preventDefault();
+    void loadSavedFamily(selectedSlug, region);
+  };
 
   const handlePlayerSubmit = (e: FormEvent) => {
     e.preventDefault();
@@ -216,10 +455,23 @@ export function WrappedStudio({ hasApiKey }: { hasApiKey: boolean }) {
 
   const handleRegionChange = (next: SteamRegion) => {
     setRegion(next);
-    if (mode === "player" && playerData) {
+    try {
+      window.localStorage.setItem(REGION_STORAGE_KEY, next);
+    } catch {
+      // Ignore
+    }
+    if (mode === "family" && familyData) {
+      if (familyData.adHocSteamIds && familyData.adHocSteamIds.length >= 2) {
+        void loadAdHocFamily(
+          familyData.adHocSteamIds,
+          familyData.familyName,
+          next
+        );
+      } else if (selectedSlug) {
+        void loadSavedFamily(selectedSlug, next);
+      }
+    } else if (mode === "player" && playerData) {
       void loadPlayer(playerData.steamId64, next);
-    } else if (mode === "family" && selectedSlug) {
-      void loadFamily(selectedSlug, next);
     }
   };
 
@@ -233,14 +485,15 @@ export function WrappedStudio({ hasApiKey }: { hasApiKey: boolean }) {
       const objUrl = URL.createObjectURL(blob);
       const a = document.createElement("a");
       a.href = objUrl;
+      const suffix = cardFormat === "story" ? "-story" : "";
       a.download =
-        mode === "player" && playerData
-          ? `steamft-wrapped-2026-${playerData.personaName
+        mode === "family" && familyData
+          ? `steamft-family-wrapped-2026-${familyData.familyName
               .toLowerCase()
-              .replace(/[^a-z0-9]+/g, "-")}.png`
-          : `steamft-family-wrapped-2026-${
-              familyData?.slug || "family"
-            }.png`;
+              .replace(/[^a-z0-9]+/g, "-")}${suffix}.png`
+          : `steamft-solo-wrapped-2026-${(playerData?.personaName || "player")
+              .toLowerCase()
+              .replace(/[^a-z0-9]+/g, "-")}${suffix}.png`;
       document.body.appendChild(a);
       a.click();
       a.remove();
@@ -264,6 +517,8 @@ export function WrappedStudio({ hasApiKey }: { hasApiKey: boolean }) {
     }
   };
 
+  const filledMemberCount = memberSlots.filter((s) => s.trim().length > 0).length;
+
   return (
     <div className="min-h-screen flex flex-col bg-bt-bg text-bt-text relative overflow-x-hidden">
       {/* Top Bar */}
@@ -280,10 +535,10 @@ export function WrappedStudio({ hasApiKey }: { hasApiKey: boolean }) {
             <span className="text-bt-border">/</span>
             <div className="flex items-center gap-2 min-w-0">
               <span className="px-2 py-0.5 bg-bt-red text-white font-mono text-[10px] font-bold uppercase tracking-[0.18em]">
-                2026 WRAPPED
+                2026 FAMILY WRAPPED
               </span>
               <span className="font-display text-xl sm:text-2xl tracking-wide text-white truncate">
-                STEAMFT YEAR IN REVIEW
+                STEAM FAMILY YEAR IN REVIEW
               </span>
             </div>
           </div>
@@ -320,29 +575,47 @@ export function WrappedStudio({ hasApiKey }: { hasApiKey: boolean }) {
       {/* Wide 2-Column Editorial Studio */}
       <main className="relative z-10 mx-auto w-full max-w-[1720px] flex-1 px-4 sm:px-6 lg:px-8 py-6 lg:py-10">
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 lg:gap-8 items-start">
-          {/* Left Column (5 cols): Controls + Honest Breakdown */}
+          {/* Left Column (5 cols): Family Builder + Secondary Solo Tab */}
           <section className="lg:col-span-5 space-y-5">
             <div className="space-y-2">
               <div className="inline-flex items-center gap-2 font-mono text-[11px] uppercase tracking-[0.2em] text-amber-400">
                 <Sparkles className="h-3.5 w-3.5" />
-                <span>PLAYER CARD + FULL STEAM FAMILY CARD</span>
+                <span>VALVE HAS SOLO REPLAY — THIS IS FOR YOUR SQUAD</span>
               </div>
               <h1 className="font-display text-4xl sm:text-5xl text-white tracking-wide leading-[0.95]">
-                YOUR 2026 STEAM &amp; FAMILY WRAPPED
+                2026 STEAM FAMILY WRAPPED
               </h1>
               <p className="text-sm text-bt-muted leading-relaxed">
-                Generate a watermarked 1200×675 share card from any public Steam
-                profile — or pull your saved Steam Family squad&apos;s combined
-                2026 rotation, pool value, and top contributor.
+                Paste 2–6 friends&apos; Steam profiles (zero login required) or
+                pick your saved SteamFT Family to expose who carried the shared
+                pool, how much overlap cash you saved, co-played 2026 games, and
+                your squad&apos;s rarest trophy.
               </p>
             </div>
 
-            {/* Mode Switcher */}
+            {/* Primary Family Tab + Subtle Secondary Solo Tab */}
             <div
               role="tablist"
               aria-label="Wrapped card mode"
-              className="grid grid-cols-2 gap-2 p-1 bg-bt-surface border border-bt-border"
+              className="flex items-center gap-2 p-1 bg-bt-surface border border-bt-border"
             >
+              <button
+                type="button"
+                role="tab"
+                aria-selected={mode === "family"}
+                onClick={() => {
+                  setMode("family");
+                  setError(null);
+                }}
+                className={`cursor-pointer flex-1 flex items-center justify-center gap-2 py-2.5 px-3 font-condensed text-sm font-bold uppercase tracking-wider transition-colors ${
+                  mode === "family"
+                    ? "bg-bt-red text-white"
+                    : "text-bt-muted hover:text-white hover:bg-bt-elevated"
+                }`}
+              >
+                <Users className="h-4 w-4" />
+                <span>Steam Family Wrapped (2–6)</span>
+              </button>
               <button
                 type="button"
                 role="tab"
@@ -351,363 +624,433 @@ export function WrappedStudio({ hasApiKey }: { hasApiKey: boolean }) {
                   setMode("player");
                   setError(null);
                 }}
-                className={`cursor-pointer flex items-center justify-center gap-2 py-2.5 px-3 font-condensed text-sm font-bold uppercase tracking-wider transition-colors ${
+                className={`cursor-pointer flex items-center justify-center gap-1.5 py-2.5 px-3 font-mono text-[11px] uppercase tracking-wider transition-colors ${
                   mode === "player"
-                    ? "bg-bt-red text-white"
-                    : "text-bt-muted hover:text-white hover:bg-bt-elevated"
+                    ? "bg-bt-elevated text-white border border-bt-border"
+                    : "text-bt-dim hover:text-bt-muted"
                 }`}
               >
-                <User className="h-4 w-4" />
-                <span>Player Wrapped</span>
-              </button>
-              <button
-                type="button"
-                role="tab"
-                aria-selected={mode === "family"}
-                onClick={() => {
-                  setMode("family");
-                  setError(null);
-                  if (
-                    hasApiKey &&
-                    !familyData &&
-                    !loading &&
-                    (selectedSlug || savedFamilies[0]?.slug)
-                  ) {
-                    const slugToLoad = selectedSlug || savedFamilies[0].slug;
-                    setSelectedSlug(slugToLoad);
-                    void loadFamily(slugToLoad, region);
-                  }
-                }}
-                className={`cursor-pointer flex items-center justify-center gap-2 py-2.5 px-3 font-condensed text-sm font-bold uppercase tracking-wider transition-colors ${
-                  mode === "family"
-                    ? "bg-bt-red text-white"
-                    : "text-bt-muted hover:text-white hover:bg-bt-elevated"
-                }`}
-              >
-                <Users className="h-4 w-4" />
-                <span>Family Wrapped</span>
+                <User className="h-3.5 w-3.5" />
+                <span>Solo Card</span>
               </button>
             </div>
 
-            {/* Generator Form Card */}
-            <div className="bg-bt-surface border border-bt-border p-5 space-y-4">
-              {!hasApiKey && (
-                <div className="border border-amber-500/40 bg-amber-500/10 p-3 font-mono text-xs text-amber-200">
-                  STEAM_API_KEY is not configured in this local environment. Live
-                  Steam lookups work on steamft.com.
-                </div>
-              )}
+            {/* Family Builder Box */}
+            {mode === "family" ? (
+              <div className="bg-bt-surface border border-bt-border p-5 space-y-4">
+                {!hasApiKey && (
+                  <div className="p-3 bg-amber-500/10 border border-amber-500/30 font-mono text-xs text-amber-300">
+                    STEAM_API_KEY is not configured in this local environment.
+                    Live Steam lookups work on steamft.com.
+                  </div>
+                )}
 
-              {mode === "player" ? (
-                <form onSubmit={handlePlayerSubmit} className="space-y-4">
-                  <div className="space-y-1.5">
+                {/* Source Switcher: Instant Paste vs Saved Family */}
+                {savedFamilies.length > 0 && (
+                  <div className="grid grid-cols-2 gap-1.5 p-1 bg-bt-bg border border-bt-border">
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setFamilySource("saved");
+                        setError(null);
+                      }}
+                      className={`cursor-pointer flex items-center justify-center gap-1.5 py-1.5 px-2.5 font-mono text-[11px] uppercase tracking-wider transition-colors ${
+                        familySource === "saved"
+                          ? "bg-bt-elevated text-white font-semibold"
+                          : "text-bt-muted hover:text-white"
+                      }`}
+                    >
+                      <Bookmark className="h-3.5 w-3.5 text-bt-red" />
+                      <span>Saved Family ({savedFamilies.length})</span>
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setFamilySource("adhoc");
+                        setError(null);
+                      }}
+                      className={`cursor-pointer flex items-center justify-center gap-1.5 py-1.5 px-2.5 font-mono text-[11px] uppercase tracking-wider transition-colors ${
+                        familySource === "adhoc"
+                          ? "bg-bt-elevated text-white font-semibold"
+                          : "text-bt-muted hover:text-white"
+                      }`}
+                    >
+                      <Users className="h-3.5 w-3.5 text-bt-red" />
+                      <span>Paste 2–6 Profiles</span>
+                    </button>
+                  </div>
+                )}
+
+                {familySource === "saved" && savedFamilies.length > 0 ? (
+                  <form onSubmit={handleSavedFamilySubmit} className="space-y-3">
                     <label
-                      htmlFor="wrapped-steam-input"
+                      htmlFor="wrapped-family-select"
                       className="block font-mono text-[11px] uppercase tracking-wider text-bt-muted"
                     >
-                      Steam Profile URL, Vanity ID, or SteamID64
+                      Select Your Saved SteamFT Family
                     </label>
-                    <div className="flex gap-2">
-                      <input
-                        id="wrapped-steam-input"
-                        type="text"
-                        value={playerQuery}
-                        onChange={(e) => setPlayerQuery(e.target.value)}
-                        placeholder="https://steamcommunity.com/id/yourname"
-                        className="flex-1 min-w-0 bg-bt-bg border border-bt-border focus:border-bt-red px-3 py-2.5 font-mono text-xs text-white placeholder:text-bt-dim outline-none"
-                      />
+                    <div className="flex flex-col sm:flex-row gap-2">
+                      <select
+                        id="wrapped-family-select"
+                        value={selectedSlug}
+                        onChange={(e) => setSelectedSlug(e.target.value)}
+                        className="flex-1 bg-bt-bg border border-bt-border px-3.5 py-2.5 font-mono text-sm text-white focus:outline-none focus:border-bt-red"
+                      >
+                        {savedFamilies.map((f) => (
+                          <option key={f.slug} value={f.slug}>
+                            {f.name} ({f.slug})
+                          </option>
+                        ))}
+                      </select>
                       <button
                         type="submit"
-                        disabled={loading || !playerQuery.trim() || !hasApiKey}
-                        className="cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed inline-flex items-center gap-2 px-4 py-2.5 bg-bt-red hover:bg-bt-red/90 text-white font-condensed font-bold uppercase tracking-wider text-sm transition-colors shrink-0"
+                        disabled={loading || !hasApiKey || !selectedSlug}
+                        className="cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed inline-flex items-center justify-center gap-2 px-5 py-2.5 bg-bt-red hover:bg-bt-red/90 font-condensed font-bold uppercase tracking-wider text-sm text-white transition-colors"
                       >
                         {loading ? (
                           <Loader2 className="h-4 w-4 animate-spin" />
                         ) : (
-                          <Search className="h-4 w-4" />
+                          <Sparkles className="h-4 w-4" />
                         )}
-                        <span>Generate</span>
+                        <span>Wrap Squad</span>
                       </button>
                     </div>
-                  </div>
-
-                  {steamUser && (
-                    <div className="flex flex-wrap items-center gap-2">
-                      <span className="font-mono text-[10px] uppercase tracking-wider text-bt-dim">
-                        Quick fill:
-                      </span>
-                      <button
-                        type="button"
-                        onClick={() => {
-                          setPlayerQuery(steamUser.steamId64);
-                          void loadPlayer(steamUser.steamId64, region);
-                        }}
-                        className="cursor-pointer inline-flex items-center gap-1.5 px-2.5 py-1 bg-bt-bg hover:bg-bt-elevated border border-bt-border hover:border-bt-red font-mono text-[11px] text-white transition-colors"
+                  </form>
+                ) : (
+                  <form onSubmit={handleAdHocSubmit} className="space-y-3.5">
+                    <div>
+                      <label
+                        htmlFor="wrapped-squad-name"
+                        className="block font-mono text-[11px] uppercase tracking-wider text-bt-muted mb-1.5"
                       >
-                        <Sparkles className="h-3 w-3 text-amber-400" />
-                        <span>My Steam ({steamUser.personaName})</span>
-                      </button>
-                    </div>
-                  )}
-                </form>
-              ) : (
-                <div className="space-y-4">
-                  {!steamUser ? (
-                    <div className="border border-bt-border bg-bt-bg p-4 space-y-3">
-                      <p className="text-xs text-bt-muted leading-relaxed">
-                        Saved Steam Families on SteamFT are private to their
-                        roster. Sign in with Steam to pick one of your families
-                        and render your squad&apos;s 2026 Wrapped card.
-                      </p>
-                      <a
-                        href="/api/auth/steam?returnTo=/wrapped?mode=family"
-                        className="inline-flex items-center gap-2 px-4 py-2 bg-bt-red text-white font-condensed font-bold uppercase tracking-wider text-xs"
-                      >
-                        <LogIn className="h-3.5 w-3.5" />
-                        <span>Sign in with Steam</span>
-                      </a>
-                    </div>
-                  ) : savedFamilies.length === 0 ? (
-                    <div className="border border-bt-border bg-bt-bg p-4 space-y-3">
-                      <p className="text-xs text-bt-muted leading-relaxed">
-                        No saved Steam Family found for{" "}
-                        <span className="text-white font-semibold">
-                          {steamUser.personaName}
-                        </span>{" "}
-                        yet. Build and save your family on the Launchpad first!
-                      </p>
-                      <Link
-                        href="/"
-                        className="inline-flex items-center gap-1.5 px-3.5 py-2 bg-bt-red text-white font-condensed font-bold uppercase tracking-wider text-xs"
-                      >
-                        <span>Create Your Steam Family</span>
-                        <ArrowUpRight className="h-3.5 w-3.5" />
-                      </Link>
-                    </div>
-                  ) : (
-                    <div className="space-y-2.5">
-                      <label className="block font-mono text-[11px] uppercase tracking-wider text-bt-muted">
-                        Select Your Saved Steam Family
+                        Squad / Family Name (Optional)
                       </label>
-                      <div className="grid grid-cols-1 gap-2">
-                        {savedFamilies.map((fam) => {
-                          const active = selectedSlug === fam.slug;
-                          return (
+                      <input
+                        id="wrapped-squad-name"
+                        type="text"
+                        maxLength={42}
+                        value={squadName}
+                        onChange={(e) => setSquadName(e.target.value)}
+                        placeholder="e.g. BelTeez Squad / The Council"
+                        className="w-full bg-bt-bg border border-bt-border px-3.5 py-2 font-mono text-sm text-white placeholder:text-bt-dim focus:outline-none focus:border-bt-red"
+                      />
+                    </div>
+
+                    <div className="space-y-2">
+                      <div className="flex items-center justify-between">
+                        <span className="font-mono text-[11px] uppercase tracking-wider text-bt-muted">
+                          Steam Profiles ({filledMemberCount}/6 seats • min 2)
+                        </span>
+                        <span className="font-mono text-[10px] text-bt-dim">
+                          URL, vanity ID, or SteamID64
+                        </span>
+                      </div>
+
+                      {memberSlots.map((val, idx) => (
+                        <div key={idx} className="flex items-center gap-2">
+                          <span className="w-6 text-center font-mono text-xs text-bt-dim">
+                            #{idx + 1}
+                          </span>
+                          <input
+                            type="text"
+                            value={val}
+                            onChange={(e) =>
+                              handleSlotChange(idx, e.target.value)
+                            }
+                            placeholder={
+                              idx === 0
+                                ? "steamcommunity.com/id/yourname (or paste comma list)"
+                                : `Member #${idx + 1} Steam URL / vanity / ID`
+                            }
+                            aria-label={`Steam Family member ${idx + 1}`}
+                            className="flex-1 bg-bt-bg border border-bt-border px-3 py-2 font-mono text-xs sm:text-sm text-white placeholder:text-bt-dim focus:outline-none focus:border-bt-red"
+                          />
+                          {memberSlots.length > 2 && (
                             <button
-                              key={fam.slug}
+                              type="button"
+                              onClick={() => handleRemoveSlot(idx)}
+                              aria-label={`Remove seat ${idx + 1}`}
+                              className="cursor-pointer p-2 text-bt-dim hover:text-rose-400 transition-colors"
+                            >
+                              <Trash2 className="h-4 w-4" />
+                            </button>
+                          )}
+                        </div>
+                      ))}
+
+                      <div className="flex flex-wrap items-center justify-between gap-2 pt-1">
+                        {memberSlots.length < 6 ? (
+                          <button
+                            type="button"
+                            onClick={handleAddSlot}
+                            className="cursor-pointer inline-flex items-center gap-1.5 font-mono text-xs text-bt-muted hover:text-white transition-colors"
+                          >
+                            <Plus className="h-3.5 w-3.5 text-bt-red" />
+                            <span>Add Seat ({memberSlots.length}/6)</span>
+                          </button>
+                        ) : (
+                          <span className="font-mono text-[11px] text-bt-dim">
+                            Max 6 Steam Family seats reached
+                          </span>
+                        )}
+
+                        {steamUser &&
+                          !memberSlots.some((s) =>
+                            s.includes(steamUser.steamId64)
+                          ) && (
+                            <button
                               type="button"
                               onClick={() => {
-                                setSelectedSlug(fam.slug);
-                                void loadFamily(fam.slug, region);
+                                setMemberSlots((prev) => {
+                                  const emptyIdx = prev.findIndex(
+                                    (s) => !s.trim()
+                                  );
+                                  if (emptyIdx >= 0) {
+                                    const next = [...prev];
+                                    next[emptyIdx] = steamUser.steamId64;
+                                    return next;
+                                  }
+                                  if (prev.length < 6) {
+                                    return [...prev, steamUser.steamId64];
+                                  }
+                                  return prev;
+                                });
                               }}
-                              className={`cursor-pointer flex items-center justify-between gap-2 px-3.5 py-2.5 border text-left transition-colors ${
-                                active
-                                  ? "bg-bt-elevated border-bt-red text-white"
-                                  : "bg-bt-bg border-bt-border hover:border-bt-red/60 text-bt-muted hover:text-white"
-                              }`}
+                              className="cursor-pointer font-mono text-[11px] text-bt-red hover:underline"
                             >
-                              <span className="font-condensed font-bold uppercase tracking-wider text-sm truncate">
-                                {fam.name}
-                              </span>
-                              <span className="font-mono text-[10px] uppercase tracking-widest text-bt-dim">
-                                {fam.role}
-                              </span>
+                              + Add my Steam ({steamUser.personaName})
                             </button>
-                          );
-                        })}
+                          )}
                       </div>
                     </div>
-                  )}
-                </div>
-              )}
 
-              <div className="pt-3 border-t border-bt-border/80 flex items-center justify-between gap-3">
-                <span className="font-mono text-[11px] uppercase tracking-wider text-bt-muted">
-                  Pricing Region
-                </span>
-                <RegionSelect value={region} onChange={handleRegionChange} />
-              </div>
+                    <button
+                      type="submit"
+                      disabled={
+                        loading || !hasApiKey || filledMemberCount < 2
+                      }
+                      className="cursor-pointer w-full disabled:opacity-50 disabled:cursor-not-allowed inline-flex items-center justify-center gap-2 px-5 py-3 bg-bt-red hover:bg-bt-red/90 font-condensed font-bold uppercase tracking-wider text-sm text-white transition-colors"
+                    >
+                      {loading ? (
+                        <Loader2 className="h-4 w-4 animate-spin" />
+                      ) : (
+                        <Sparkles className="h-4 w-4" />
+                      )}
+                      <span>Generate 2026 Family Wrapped</span>
+                    </button>
+                  </form>
+                )}
 
-              {error && (
-                <div className="border border-bt-red/60 bg-bt-red/10 p-3 flex items-start gap-2 text-xs text-red-200">
-                  <XCircle className="h-4 w-4 text-bt-red shrink-0 mt-0.5" />
-                  <span>{error}</span>
-                </div>
-              )}
-            </div>
-
-            {/* Honest Stats Note + Highlights */}
-            {mode === "player" && playerData && (
-              <div className="bg-bt-surface border border-bt-border p-4 space-y-3">
-                <div className="flex items-center justify-between gap-2 pb-2 border-b border-bt-border/80">
-                  <span className="font-mono text-[10px] uppercase tracking-[0.18em] text-amber-400">
-                    {playerData.year} ARCHETYPE
+                <div className="pt-2 border-t border-bt-border flex items-center justify-between gap-3">
+                  <span className="font-mono text-[11px] uppercase tracking-wider text-bt-muted">
+                    Pricing Region
                   </span>
-                  <span className="font-mono text-[10px] text-bt-muted">
-                    LVL {playerData.steamLevel ?? "—"}
-                  </span>
+                  <RegionSelect
+                    value={region}
+                    onChange={handleRegionChange}
+                  />
                 </div>
-                <div>
-                  <div className="font-display text-2xl text-white tracking-wide">
-                    {playerData.archetype.title}
+
+                {adHocWarnings.length > 0 && (
+                  <div className="p-3 bg-amber-500/10 border border-amber-500/30 space-y-1 font-mono text-xs text-amber-200">
+                    <div className="flex items-center gap-1.5 font-bold text-amber-300">
+                      <AlertTriangle className="h-3.5 w-3.5 shrink-0" />
+                      <span>
+                        Skipped {adHocWarnings.length} private/unresolvable
+                        profile(s):
+                      </span>
+                    </div>
+                    {adHocWarnings.map((w, i) => (
+                      <div key={i} className="text-[11px] text-amber-200/90">
+                        • {w.steamInput}: {w.reason}
+                      </div>
+                    ))}
                   </div>
-                  <p className="text-xs text-bt-muted mt-0.5">
-                    {playerData.archetype.subtitle}
-                  </p>
+                )}
+
+                {error && (
+                  <div className="flex items-start gap-2 p-3 bg-red-500/10 border border-red-500/40 text-red-200 text-xs font-mono">
+                    <XCircle className="h-4 w-4 text-bt-red shrink-0 mt-0.5" />
+                    <span>{error}</span>
+                  </div>
+                )}
+              </div>
+            ) : (
+              /* Secondary Solo Quick Card Tab */
+              <div className="bg-bt-surface border border-bt-border p-5 space-y-4">
+                <div className="p-3 bg-bt-bg border border-bt-border font-mono text-[11px] text-bt-muted leading-relaxed">
+                  Quick solo card for a single public Steam library. Have at
+                  least one friend&apos;s Steam URL? Switch back to{" "}
+                  <button
+                    type="button"
+                    onClick={() => setMode("family")}
+                    className="cursor-pointer text-white underline hover:text-bt-red"
+                  >
+                    Steam Family Wrapped
+                  </button>{" "}
+                  for the full squad MVP &amp; overlap breakdown.
                 </div>
-                <p className="font-mono text-[11px] text-bt-dim leading-relaxed border-t border-bt-border/70 pt-2.5">
-                  Steam&apos;s public API reports lifetime hours and each
-                  game&apos;s last-played date — never per-year hours. Wrapped
-                  counts titles booted in {playerData.year} honestly alongside
-                  your lifetime library value.
-                </p>
+
+                <form onSubmit={handlePlayerSubmit} className="space-y-3">
+                  <label
+                    htmlFor="wrapped-steam-input"
+                    className="block font-mono text-[11px] uppercase tracking-wider text-bt-muted"
+                  >
+                    Steam Profile URL, Vanity ID, or SteamID64
+                  </label>
+                  <div className="flex flex-col sm:flex-row gap-2">
+                    <input
+                      id="wrapped-steam-input"
+                      type="text"
+                      value={playerQuery}
+                      onChange={(e) => setPlayerQuery(e.target.value)}
+                      placeholder="e.g. MarioBelTeez or 7656119..."
+                      className="flex-1 bg-bt-bg border border-bt-border px-3.5 py-2.5 font-mono text-sm text-white placeholder:text-bt-dim focus:outline-none focus:border-bt-red"
+                    />
+                    <button
+                      type="submit"
+                      disabled={loading || !hasApiKey || !playerQuery.trim()}
+                      className="cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed inline-flex items-center justify-center gap-2 px-5 py-2.5 bg-bt-red hover:bg-bt-red/90 font-condensed font-bold uppercase tracking-wider text-sm text-white transition-colors"
+                    >
+                      {loading ? (
+                        <Loader2 className="h-4 w-4 animate-spin" />
+                      ) : (
+                        <Search className="h-4 w-4" />
+                      )}
+                      <span>Generate</span>
+                    </button>
+                  </div>
+                </form>
+
+                <div className="pt-2 border-t border-bt-border flex items-center justify-between gap-3">
+                  <span className="font-mono text-[11px] uppercase tracking-wider text-bt-muted">
+                    Pricing Region
+                  </span>
+                  <RegionSelect
+                    value={region}
+                    onChange={handleRegionChange}
+                  />
+                </div>
+
+                {error && (
+                  <div className="flex items-start gap-2 p-3 bg-red-500/10 border border-red-500/40 text-red-200 text-xs font-mono">
+                    <XCircle className="h-4 w-4 text-bt-red shrink-0 mt-0.5" />
+                    <span>{error}</span>
+                  </div>
+                )}
               </div>
             )}
 
-            {mode === "family" && familyData && familyData.mvpContributor && (
-              <div className="bg-bt-surface border border-bt-border p-4 space-y-2.5">
-                <div className="flex items-center justify-between gap-2 pb-2 border-b border-bt-border/80">
-                  <span className="inline-flex items-center gap-1.5 font-mono text-[10px] uppercase tracking-[0.18em] text-emerald-400">
-                    <Trophy className="h-3.5 w-3.5" />
-                    <span>SQUAD MVP CONTRIBUTOR</span>
+            {/* Summary Callout under Builder when Family Wrapped is loaded */}
+            {mode === "family" && familyData && (
+              <div className="bg-bt-surface border border-bt-border p-5 space-y-3">
+                <div className="flex items-center justify-between">
+                  <span className="font-mono text-[10px] uppercase tracking-[0.2em] text-amber-400">
+                    {familyData.archetype.title}
                   </span>
-                  <span className="font-mono text-xs text-white font-bold">
-                    {familyData.mvpContributor.sharePercent}% SHARE
-                  </span>
-                </div>
-                <div className="flex items-center justify-between gap-2">
-                  <span className="font-display text-2xl text-white">
-                    {familyData.mvpContributor.name}
-                  </span>
-                  <span className="font-mono text-xs text-bt-muted">
-                    {formatCardMoney(
-                      familyData.mvpContributor.totalRawValue,
-                      familyData.region
-                    )}{" "}
-                    · {familyData.mvpContributor.exclusiveGames} exclusives
+                  <span className="font-mono text-[10px] uppercase tracking-wider text-bt-dim">
+                    {familyData.memberCount} ACTIVE MEMBERS
                   </span>
                 </div>
-                <div className="font-mono text-[11px] text-bt-dim pt-1">
-                  Combined squad playtime:{" "}
-                  <span className="text-white">
-                    {formatCardHours(familyData.combinedLifetimeHours)}
+                {familyData.mvpContributor && (
+                  <div className="flex items-center gap-2 text-amber-400 font-condensed text-base font-bold uppercase tracking-wider">
+                    <Trophy className="h-4 w-4" />
+                    <span>
+                      MVP Carry: {familyData.mvpContributor.name} (
+                      {familyData.mvpContributor.sharePercent}% of pool)
+                    </span>
+                  </div>
+                )}
+                <p className="text-xs text-bt-muted leading-relaxed">
+                  Pooling unlocked{" "}
+                  <span className="text-white font-semibold">
+                    {familyData.uniqueCatalogGames} unique shareable games
                   </span>{" "}
-                  across {familyData.memberCount} members.
-                </div>
+                  worth{" "}
+                  <span className="text-emerald-400 font-semibold">
+                    {formatCardMoney(
+                      familyData.uniqueCatalogValue,
+                      familyData.region
+                    )}
+                  </span>{" "}
+                  ({formatCardMoney(familyData.overlapValue, familyData.region)}{" "}
+                  duplicate overlap saved).
+                </p>
               </div>
             )}
           </section>
 
-          {/* Right Column (7 cols): Live 1200x675 Shareable Card Stage */}
+          {/* Right Column (7 cols): 6-Slide Story Deck + Hybrid A+C Card Stage */}
           <section className="lg:col-span-7 space-y-4">
-            <div className="bg-bt-surface border border-bt-border p-4 sm:p-6 space-y-4">
-              <div className="flex flex-wrap items-center justify-between gap-3">
+            {(mode === "family" && familyData) ||
+            (mode === "player" && playerData) ? (
+              <StoryDeck
+                key={`${mode}-${familyData?.slug ?? ""}-${(
+                  familyData?.adHocSteamIds ?? []
+                ).join("_")}-${playerData?.steamId64 ?? ""}`}
+                mode={mode}
+                playerData={playerData}
+                familyData={familyData}
+                cardFormat={cardFormat}
+                onCardFormatChange={(fmt) => {
+                  setCardFormat(fmt);
+                  setImageLoading(true);
+                }}
+                cardImageUrl={cardImageUrl}
+                canShareLink={canShareLink}
+                imageLoading={imageLoading}
+                onImageLoad={() => setImageLoading(false)}
+                onImageError={() => setImageLoading(false)}
+                downloading={downloading}
+                onDownloadPng={() => void handleDownloadPng()}
+                copiedLink={copiedLink}
+                onCopyShareLink={() => void handleCopyShareLink()}
+              />
+            ) : (
+              <div className="bg-bt-surface border border-bt-border p-4 sm:p-6 space-y-4">
                 <div>
                   <div className="font-mono text-[10px] uppercase tracking-[0.2em] text-bt-muted">
-                    SHAREABLE CARD PREVIEW // 1200 × 675 PNG
+                    6-SLIDE FAMILY STORY DECK // HYBRID A+C CARD (16:9 &amp; 9:16)
                   </div>
                   <h2 className="font-condensed text-lg font-bold uppercase tracking-wider text-white">
-                    {mode === "player"
-                      ? playerData
-                        ? `${playerData.personaName} — 2026 Player Wrapped`
-                        : "Enter a public Steam profile to render your card"
-                      : familyData
-                        ? `${familyData.familyName} — 2026 Family Wrapped`
-                        : "Select a saved Steam Family to render your squad card"}
+                    {mode === "family"
+                      ? "Paste 2–6 Steam profiles on the left to launch your Family Replay"
+                      : "Enter a public Steam profile to render a quick solo card"}
                   </h2>
                 </div>
 
-                {cardImageUrl && (
-                  <div className="flex flex-wrap items-center gap-2">
-                    <button
-                      type="button"
-                      onClick={() => void handleDownloadPng()}
-                      disabled={downloading}
-                      className="cursor-pointer disabled:opacity-50 inline-flex items-center gap-1.5 px-3.5 py-2 bg-bt-red hover:bg-bt-red/90 text-white font-condensed font-bold uppercase tracking-wider text-xs transition-colors"
-                    >
-                      {downloading ? (
-                        <Loader2 className="h-3.5 w-3.5 animate-spin" />
-                      ) : (
-                        <Download className="h-3.5 w-3.5" />
-                      )}
-                      <span>Download PNG</span>
-                    </button>
-
-                    {mode === "player" && playerData && (
-                      <button
-                        type="button"
-                        onClick={() => void handleCopyShareLink()}
-                        className="cursor-pointer inline-flex items-center gap-1.5 px-3.5 py-2 bg-bt-bg hover:bg-bt-elevated border border-bt-border hover:border-bt-red text-white font-condensed font-bold uppercase tracking-wider text-xs transition-colors"
-                      >
-                        {copiedLink ? (
-                          <>
-                            <Check className="h-3.5 w-3.5 text-emerald-400" />
-                            <span>Copied Link</span>
-                          </>
-                        ) : (
-                          <>
-                            <Copy className="h-3.5 w-3.5 text-bt-red" />
-                            <span>Copy Share URL</span>
-                          </>
-                        )}
-                      </button>
-                    )}
-                  </div>
-                )}
-              </div>
-
-              {/* 16:9 Card Frame */}
-              <div className="relative w-full aspect-[1200/675] bg-bt-bg border border-bt-border overflow-hidden flex items-center justify-center">
-                {cardImageUrl ? (
-                  <>
-                    {imageLoading && (
-                      <div className="absolute inset-0 z-10 bg-bt-bg/80 flex flex-col items-center justify-center gap-2.5 text-bt-muted">
-                        <Loader2 className="h-7 w-7 animate-spin text-bt-red" />
-                        <span className="font-mono text-xs uppercase tracking-wider">
-                          Rendering high-res 2026 Wrapped PNG...
-                        </span>
-                      </div>
-                    )}
-                    {/* eslint-disable-next-line @next/next/no-img-element */}
-                    <img
-                      key={cardImageUrl}
-                      src={cardImageUrl}
-                      alt="SteamFT 2026 Wrapped Card"
-                      onLoad={() => setImageLoading(false)}
-                      onError={() => setImageLoading(false)}
-                      className="w-full h-full object-contain"
-                    />
-                  </>
-                ) : (
-                  <div className="p-8 text-center max-w-md space-y-3">
-                    <Sparkles className="h-8 w-8 text-bt-red mx-auto" />
-                    <div className="font-display text-2xl text-white tracking-wide">
-                      READY TO RENDER YOUR 2026 CARD
+                <div className="relative w-full aspect-[1200/675] bg-bt-bg border border-bt-border overflow-hidden flex items-center justify-center bg-[radial-gradient(circle_at_15%_20%,rgba(124,58,237,0.24),transparent_45%),radial-gradient(circle_at_85%_80%,rgba(244,63,94,0.2),transparent_45%)]">
+                  <div className="p-8 text-center max-w-lg space-y-3">
+                    <Users className="h-9 w-9 text-bt-red mx-auto" />
+                    <div className="font-display text-2xl sm:text-3xl text-white tracking-wide">
+                      {mode === "family"
+                        ? "WHO CARRIED YOUR STEAM FAMILY IN 2026?"
+                        : "READY TO RENDER SOLO CARD"}
                     </div>
                     <p className="font-mono text-xs text-bt-muted leading-relaxed">
-                      {mode === "player"
-                        ? "Paste any Steam URL, custom vanity ID, or 17-digit SteamID64 on the left (Game details must be Public)."
-                        : "Sign in with Steam and select one of your saved families on the left to generate your squad card."}
+                      {mode === "family"
+                        ? "6 interactive slides: Squad Archetype, Co-Played 2026 Obsessions, Rarest Squad Trophy + Monthly Unlocks, Pool Overlap Savings, Carry vs Freeloader Ledger, and 16:9 / 9:16 PNG cards."
+                        : "Paste any public Steam URL, vanity ID, or 17-digit SteamID64 on the left."}
                     </p>
                   </div>
-                )}
-              </div>
+                </div>
 
-              <div className="flex flex-wrap items-center justify-between gap-2 pt-1 font-mono text-[11px] text-bt-dim">
-                <span>
-                  Every downloaded card carries the{" "}
-                  <span className="text-white">STEAMFT.COM/WRAPPED</span>{" "}
-                  watermark — ready for Discord, Reddit, or X.
-                </span>
-                <Link
-                  href="/"
-                  className="inline-flex items-center gap-1 text-bt-red hover:underline"
-                >
-                  <span>Analyze a full 6-player Steam Family</span>
-                  <ArrowUpRight className="h-3 w-3" />
-                </Link>
+                <div className="flex flex-wrap items-center justify-between gap-2 pt-1 font-mono text-[11px] text-bt-dim">
+                  <span>
+                    Every downloaded card carries the{" "}
+                    <span className="text-white">STEAMFT.COM/WRAPPED</span>{" "}
+                    watermark — ready for Discord, Reddit, Stories, or X.
+                  </span>
+                  <Link
+                    href="/"
+                    className="inline-flex items-center gap-1 text-bt-red hover:underline"
+                  >
+                    <span>Open full Wishlist &amp; Roulette Analyzer</span>
+                    <ArrowUpRight className="h-3 w-3" />
+                  </Link>
+                </div>
               </div>
-            </div>
+            )}
           </section>
         </div>
       </main>

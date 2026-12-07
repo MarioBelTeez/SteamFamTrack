@@ -9,25 +9,30 @@ import { STEAM_REGIONS } from "@/lib/types";
 import type { FamilyWrappedData, FamilyWrappedGame } from "@/lib/wrapped";
 
 const C = {
-  bg: "#08060B",
-  panel: "#120B10",
-  panelAlt: "#180F16",
-  border: "#32202A",
-  crimson: "#E8002D",
-  amber: "#F59E0B",
+  bg: "#090814",
+  glass: "rgba(18, 16, 36, 0.82)",
+  glassStrong: "rgba(24, 20, 48, 0.92)",
+  glassSoft: "rgba(255, 255, 255, 0.05)",
+  border: "rgba(255, 255, 255, 0.14)",
+  violet: "#7C3AED",
+  violetSoft: "#A78BFA",
+  rose: "#F43F5E",
+  cyan: "#38BDF8",
   emerald: "#34D399",
-  blue: "#38BDF8",
-  text: "#F4F4F5",
-  muted: "#A1A1AA",
-  dim: "#71717A",
+  amber: "#F59E0B",
+  text: "#F8FAFC",
+  muted: "#CBD5E1",
+  dim: "#94A3B8",
 };
 
 const DISPLAY = "Bebas Neue";
+const BODY = "Barlow Condensed";
 
 export interface FamilyWrappedImageProps {
   data: FamilyWrappedData;
   avatars: Array<string | null>;
   art: Map<number, string | null>;
+  format?: "landscape" | "story";
 }
 
 function GameArt({
@@ -35,11 +40,13 @@ function GameArt({
   name,
   width,
   height,
+  accent,
 }: {
   src: string | null | undefined;
   name: string;
   width: number;
   height: number;
+  accent: string;
 }) {
   if (src) {
     return (
@@ -52,6 +59,7 @@ function GameArt({
           width,
           height,
           objectFit: "cover",
+          borderRadius: 6,
           border: `1px solid ${C.border}`,
         }}
       />
@@ -65,11 +73,13 @@ function GameArt({
         display: "flex",
         alignItems: "center",
         justifyContent: "center",
-        backgroundImage: `linear-gradient(135deg, ${C.panelAlt} 0%, #26121C 100%)`,
-        border: `1px solid ${C.crimson}`,
-        color: C.crimson,
+        borderRadius: 6,
+        backgroundImage: `linear-gradient(135deg, rgba(124,58,237,0.35) 0%, rgba(244,63,94,0.35) 100%)`,
+        border: `1px solid ${accent}`,
+        color: C.text,
         fontFamily: DISPLAY,
-        fontSize: 28,
+        fontSize: Math.max(16, Math.round(height * 0.44)),
+        letterSpacing: "0.06em",
       }}
     >
       {monogram(name)}
@@ -77,16 +87,18 @@ function GameArt({
   );
 }
 
-function StatTile({
+function GlassStat({
   label,
   value,
   sub,
   accent,
+  large = false,
 }: {
   label: string;
   value: string;
   sub: string;
   accent: string;
+  large?: boolean;
 }) {
   return (
     <div
@@ -95,116 +107,145 @@ function StatTile({
         display: "flex",
         flexDirection: "column",
         justifyContent: "space-between",
-        backgroundColor: C.panel,
+        backgroundColor: C.glass,
         border: `1px solid ${C.border}`,
         borderTop: `3px solid ${accent}`,
-        padding: "10px 16px",
+        borderRadius: 12,
+        padding: large ? "18px 20px" : "12px 14px",
+        gap: 4,
       }}
     >
-      <span
+      <div
         style={{
-          fontSize: 13,
+          display: "flex",
+          fontSize: large ? 14 : 11,
           fontWeight: 700,
-          letterSpacing: "0.16em",
+          letterSpacing: "0.14em",
           color: C.muted,
         }}
       >
         {label}
-      </span>
-      <span
+      </div>
+      <div
         style={{
+          display: "flex",
           fontFamily: DISPLAY,
-          fontSize: 38,
-          lineHeight: 1,
-          color: "#FFFFFF",
+          fontSize: large ? 50 : 38,
+          lineHeight: 0.96,
+          color: C.text,
           letterSpacing: "0.02em",
         }}
       >
         {value}
-      </span>
-      <span style={{ fontSize: 14, fontWeight: 500, color: C.dim }}>{sub}</span>
+      </div>
+      <div
+        style={{
+          display: "flex",
+          fontSize: large ? 15 : 12,
+          fontWeight: 600,
+          color: accent,
+        }}
+      >
+        {sub}
+      </div>
     </div>
   );
 }
 
-function SquadGameTile({
+function FamilyGameRow({
   game,
   rank,
-  data,
-  art,
+  artSrc,
+  region,
+  compact = false,
 }: {
   game: FamilyWrappedGame;
   rank: number;
-  data: FamilyWrappedData;
-  art: Map<number, string | null>;
+  artSrc: string | null | undefined;
+  region: FamilyWrappedData["region"];
+  compact?: boolean;
 }) {
+  const accent = rank === 1 ? C.rose : rank === 2 ? C.violetSoft : C.cyan;
+  const thumbW = compact ? 74 : 96;
+  const thumbH = compact ? 35 : 45;
   return (
     <div
       style={{
-        flex: 1,
         display: "flex",
         alignItems: "center",
-        justifyContent: "space-between",
-        backgroundColor: C.panelAlt,
-        border: `1px solid ${C.border}`,
-        padding: "12px 16px",
-        gap: 14,
+        gap: compact ? 10 : 14,
+        backgroundColor: rank === 1 ? C.glassStrong : C.glassSoft,
+        border: `1px solid ${rank === 1 ? "rgba(244,63,94,0.4)" : C.border}`,
+        borderRadius: 10,
+        padding: compact ? "7px 10px" : "10px 14px",
       }}
     >
-      <div style={{ display: "flex", alignItems: "center", gap: 14 }}>
-        <span
+      <div
+        style={{
+          width: compact ? 22 : 28,
+          display: "flex",
+          justifyContent: "center",
+          fontFamily: DISPLAY,
+          fontSize: compact ? 22 : 28,
+          color: accent,
+        }}
+      >
+        {String(rank).padStart(2, "0")}
+      </div>
+      <GameArt
+        src={artSrc}
+        name={game.name}
+        width={thumbW}
+        height={thumbH}
+        accent={accent}
+      />
+      <div
+        style={{
+          flex: 1,
+          display: "flex",
+          flexDirection: "column",
+          gap: 2,
+        }}
+      >
+        <div
           style={{
-            fontFamily: DISPLAY,
-            fontSize: 32,
-            color: rank === 1 ? C.amber : C.crimson,
-            width: 34,
+            display: "flex",
+            fontSize: compact ? 16 : 20,
+            fontWeight: 700,
+            color: C.text,
           }}
         >
-          {`0${rank}`}
-        </span>
-        <GameArt
-          src={art.get(game.appid)}
-          name={game.name}
-          width={160}
-          height={75}
-        />
-        <div style={{ display: "flex", flexDirection: "column", gap: 4 }}>
-          <span
-            style={{
-              fontFamily: DISPLAY,
-              fontSize: 28,
-              lineHeight: 1.05,
-              color: "#FFFFFF",
-              letterSpacing: "0.02em",
-            }}
-          >
-            {clampText(game.name, 22)}
-          </span>
-          <div
-            style={{
-              display: "flex",
-              alignItems: "center",
-              gap: 8,
-              fontSize: 14,
-              color: C.muted,
-            }}
-          >
-            {game.touchedInYearCount > 0 ? (
-              <span style={{ color: C.amber, fontWeight: 700 }}>
-                {`${game.touchedInYearCount}/${data.memberCount} played in ${data.year}`}
-              </span>
-            ) : (
-              <span>{`${game.ownerCount} copies in pool`}</span>
-            )}
-          </div>
-          <span style={{ fontSize: 14, color: C.dim }}>
-            {`${formatCardHours(game.combinedLifetimeHours)} squad lifetime · ${
-              game.rawPrice > 0
-                ? formatCardMoney(game.rawPrice, data.region)
-                : "Free"
-            }`}
-          </span>
+          {clampText(game.name, compact ? 28 : 34)}
         </div>
+        <div
+          style={{
+            display: "flex",
+            gap: 8,
+            fontSize: compact ? 12 : 14,
+            fontWeight: 600,
+            color: C.muted,
+          }}
+        >
+          <span>
+            {game.touchedInYearCount >= 2
+              ? `${game.touchedInYearCount} SQUAD PLAYED IN 2026`
+              : game.touchedInYearCount === 1
+                ? "BOOTED IN 2026"
+                : `${game.ownerCount} OWNERS`}
+          </span>
+          <span style={{ color: C.dim }}>•</span>
+          <span>{formatCardMoney(game.rawPrice, region)}</span>
+        </div>
+      </div>
+      <div
+        style={{
+          display: "flex",
+          fontFamily: DISPLAY,
+          fontSize: compact ? 22 : 28,
+          color: C.text,
+        }}
+      >
+        {formatCardHours(game.combinedLifetimeHours)}
       </div>
     </div>
   );
@@ -214,278 +255,633 @@ export function FamilyWrappedImage({
   data,
   avatars,
   art,
+  format = "landscape",
 }: FamilyWrappedImageProps) {
-  const regionCfg = STEAM_REGIONS[data.region];
+  const regionInfo = STEAM_REGIONS[data.region] ?? STEAM_REGIONS.ma;
+  const topGames = data.spotlightGames.slice(0, format === "story" ? 5 : 4);
   const mvp = data.mvpContributor;
-  const row1 = data.spotlightGames.slice(0, 2);
-  const row2 = data.spotlightGames.slice(2, 4);
+  const rarest = data.achievements?.rarestAchievement ?? null;
 
-  return (
-    <div
-      style={{
-        width: "100%",
-        height: "100%",
-        display: "flex",
-        flexDirection: "column",
-        backgroundColor: C.bg,
-        color: "#FFFFFF",
-        fontFamily: "Barlow Condensed",
-        position: "relative",
-      }}
-    >
+  const bgGradient =
+    "radial-gradient(circle at 12% 18%, rgba(124, 58, 237, 0.42) 0%, transparent 48%), radial-gradient(circle at 88% 82%, rgba(244, 63, 94, 0.36) 0%, transparent 50%), radial-gradient(circle at 75% 12%, rgba(52, 211, 153, 0.22) 0%, transparent 42%), linear-gradient(135deg, #090814 0%, #110C24 55%, #160A18 100%)";
+
+  if (format === "story") {
+    return (
       <div
         style={{
-          position: "absolute",
-          left: 0,
-          top: 0,
-          bottom: 46,
-          width: 10,
-          backgroundColor: C.crimson,
-          display: "flex",
-        }}
-      />
-
-      <div
-        style={{
-          flex: 1,
+          width: 1080,
+          height: 1920,
           display: "flex",
           flexDirection: "column",
-          gap: 14,
-          padding: "24px 40px 14px 44px",
+          justifyContent: "space-between",
+          backgroundColor: C.bg,
+          backgroundImage: bgGradient,
+          color: C.text,
+          fontFamily: BODY,
+          padding: "56px 56px 48px",
+          gap: 26,
         }}
       >
-        {/* Header */}
+        {/* Top Bar */}
         <div
           style={{
             display: "flex",
-            alignItems: "center",
             justifyContent: "space-between",
+            alignItems: "center",
           }}
         >
-          <div style={{ display: "flex", flexDirection: "column", gap: 6 }}>
-            <div style={{ display: "flex", alignItems: "center", gap: 10 }}>
-              <div
-                style={{
-                  display: "flex",
-                  backgroundColor: C.crimson,
-                  padding: "3px 12px",
-                  fontSize: 14,
-                  fontWeight: 700,
-                  letterSpacing: "0.18em",
-                }}
-              >
-                {`STEAMFT // ${data.year} FAMILY WRAPPED`}
-              </div>
-              <div
-                style={{
-                  display: "flex",
-                  border: `1px solid ${C.amber}`,
-                  backgroundColor: "#241805",
-                  color: C.amber,
-                  padding: "3px 10px",
-                  fontSize: 14,
-                  fontWeight: 700,
-                  letterSpacing: "0.14em",
-                }}
-              >
-                {`${data.memberCount} ACTIVE MEMBERS · ${regionCfg.code.toUpperCase()}`}
-              </div>
-            </div>
-
+          <div style={{ display: "flex", alignItems: "center", gap: 14 }}>
             <div
               style={{
                 display: "flex",
+                padding: "6px 14px",
+                borderRadius: 999,
+                backgroundColor: C.rose,
+                color: "#FFFFFF",
                 fontFamily: DISPLAY,
-                fontSize: 58,
-                lineHeight: 1,
-                letterSpacing: "0.02em",
+                fontSize: 22,
+                letterSpacing: "0.08em",
               }}
             >
-              {clampText(data.familyName, 26)}
+              FAMILY WRAPPED {data.year}
+            </div>
+            <div
+              style={{
+                display: "flex",
+                fontSize: 18,
+                fontWeight: 700,
+                letterSpacing: "0.14em",
+                color: C.muted,
+              }}
+            >
+              STEAMFT.COM/WRAPPED
             </div>
           </div>
+          <div
+            style={{
+              display: "flex",
+              padding: "6px 14px",
+              borderRadius: 999,
+              border: `1px solid ${C.border}`,
+              backgroundColor: C.glass,
+              fontSize: 16,
+              fontWeight: 700,
+              letterSpacing: "0.1em",
+              color: C.cyan,
+            }}
+          >
+            {regionInfo.label}
+          </div>
+        </div>
 
-          {/* Member Avatars Strip */}
-          <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
-            {data.memberAvatars.map((m, idx) => {
-              const src = avatars[idx];
-              return (
-                <div
-                  key={`${m.name}-${idx}`}
+        {/* Squad Collectible Card */}
+        <div
+          style={{
+            display: "flex",
+            flexDirection: "column",
+            backgroundColor: C.glassStrong,
+            border: `1px solid ${C.border}`,
+            borderRadius: 20,
+            padding: "32px",
+            gap: 20,
+          }}
+        >
+          <div
+            style={{
+              display: "flex",
+              fontSize: 16,
+              fontWeight: 700,
+              letterSpacing: "0.14em",
+              color: C.violetSoft,
+            }}
+          >
+            {data.memberCount} ACTIVE SQUAD MEMBERS
+          </div>
+          <div
+            style={{
+              display: "flex",
+              fontFamily: DISPLAY,
+              fontSize: 64,
+              lineHeight: 0.95,
+              color: C.text,
+            }}
+          >
+            {clampText(data.familyName, 22)}
+          </div>
+          <div style={{ display: "flex", gap: 12, alignItems: "center" }}>
+            {data.memberAvatars.slice(0, 6).map((m, i) => {
+              const av = avatars[i];
+              return av ? (
+                <img
+                  key={m.name + i}
+                  src={av}
+                  alt={m.name}
+                  width={68}
+                  height={68}
                   style={{
-                    width: 62,
-                    height: 62,
+                    width: 68,
+                    height: 68,
+                    borderRadius: 14,
+                    border: `2px solid ${C.violetSoft}`,
+                    objectFit: "cover",
+                  }}
+                />
+              ) : (
+                <div
+                  key={m.name + i}
+                  style={{
+                    width: 68,
+                    height: 68,
+                    borderRadius: 14,
                     display: "flex",
                     alignItems: "center",
                     justifyContent: "center",
-                    border: `3px solid ${idx === 0 ? C.amber : C.crimson}`,
-                    backgroundColor: C.panelAlt,
+                    backgroundColor: C.glass,
+                    border: `2px solid ${C.violetSoft}`,
                     fontFamily: DISPLAY,
-                    fontSize: 26,
+                    fontSize: 28,
                   }}
                 >
-                  {src ? (
-                    <img
-                      src={src}
-                      alt=""
-                      width={56}
-                      height={56}
-                      style={{ width: 56, height: 56 }}
-                    />
-                  ) : (
-                    monogram(m.name)
-                  )}
+                  {monogram(m.name)}
                 </div>
               );
             })}
           </div>
+          <div style={{ display: "flex", alignItems: "center", gap: 10 }}>
+            <div
+              style={{
+                display: "flex",
+                padding: "4px 12px",
+                borderRadius: 8,
+                backgroundColor: "rgba(124, 58, 237, 0.28)",
+                border: `1px solid ${C.violetSoft}`,
+                fontFamily: DISPLAY,
+                fontSize: 22,
+                letterSpacing: "0.06em",
+                color: C.text,
+              }}
+            >
+              {data.archetype.title}
+            </div>
+            <div style={{ display: "flex", fontSize: 17, fontWeight: 600, color: C.muted }}>
+              {clampText(data.archetype.subtitle, 48)}
+            </div>
+          </div>
+          {mvp && (
+            <div
+              style={{
+                display: "flex",
+                justifyContent: "space-between",
+                alignItems: "center",
+                backgroundColor: "rgba(245, 158, 11, 0.14)",
+                border: `1px solid rgba(245, 158, 11, 0.4)`,
+                borderRadius: 12,
+                padding: "14px 18px",
+              }}
+            >
+              <div style={{ display: "flex", flexDirection: "column", gap: 2 }}>
+                <div
+                  style={{
+                    display: "flex",
+                    fontSize: 13,
+                    fontWeight: 700,
+                    letterSpacing: "0.14em",
+                    color: C.amber,
+                  }}
+                >
+                  SQUAD MVP CONTRIBUTOR
+                </div>
+                <div style={{ display: "flex", fontSize: 24, fontWeight: 700, color: C.text }}>
+                  {clampText(mvp.name, 22)}
+                </div>
+              </div>
+              <div
+                style={{
+                  display: "flex",
+                  fontFamily: DISPLAY,
+                  fontSize: 38,
+                  color: C.amber,
+                }}
+              >
+                {mvp.sharePercent}% POOL
+              </div>
+            </div>
+          )}
         </div>
 
-        {/* 4-column Squad Stats */}
-        <div style={{ display: "flex", gap: 14 }}>
-          <StatTile
-            label="SHARED FAMILY POOL"
-            value={formatCardMoney(data.uniqueCatalogValue, data.region)}
-            sub={`${data.uniqueCatalogGames} unique shareable games`}
-            accent={C.crimson}
-          />
-          <StatTile
-            label={`BOOTED IN ${data.year}`}
-            value={
-              data.hasLastPlayedData ? String(data.gamesTouchedInYear) : "—"
-            }
-            sub={
-              data.hasLastPlayedData
-                ? `unique titles played by the squad`
-                : `last-played dates hidden`
-            }
-            accent={C.amber}
-          />
-          <StatTile
-            label="SQUAD LIFETIME"
-            value={formatCardHours(data.combinedLifetimeHours)}
-            sub={`combined hours across ${data.memberCount} libraries`}
-            accent={C.blue}
-          />
-          <StatTile
-            label="THE SUGAR PARENT"
-            value={mvp ? clampText(mvp.name, 13) : "—"}
-            sub={
-              mvp
-                ? `${mvp.sharePercent}% share · ${formatCardMoney(mvp.totalRawValue, data.region)}`
-                : "Top contributor"
-            }
-            accent={C.emerald}
-          />
+        {/* 2x2 Glass Stats */}
+        <div style={{ display: "flex", flexDirection: "column", gap: 16 }}>
+          <div style={{ display: "flex", gap: 16 }}>
+            <GlassStat
+              large
+              label="SHARED CATALOG"
+              value={String(data.uniqueCatalogGames)}
+              sub="unique shareable games"
+              accent={C.rose}
+            />
+            <GlassStat
+              large
+              label="CATALOG VALUE"
+              value={formatCardMoney(data.uniqueCatalogValue, data.region)}
+              sub={`${formatCardMoney(data.overlapValue, data.region)} overlap saved`}
+              accent={C.emerald}
+            />
+          </div>
+          <div style={{ display: "flex", gap: 16 }}>
+            <GlassStat
+              large
+              label={`BOOTED IN ${data.year}`}
+              value={data.hasLastPlayedData ? String(data.gamesTouchedInYear) : "HIDDEN"}
+              sub={
+                data.sharedObsessionsCount > 0
+                  ? `${data.sharedObsessionsCount} co-played by 2+ members`
+                  : "unique titles played"
+              }
+              accent={C.violetSoft}
+            />
+            <GlassStat
+              large
+              label={rarest ? "RAREST 2026 TROPHY" : "SQUAD HOURS"}
+              value={
+                rarest
+                  ? `${rarest.globalPercent}%`
+                  : formatCardHours(data.combinedLifetimeHours)
+              }
+              sub={
+                rarest
+                  ? `${clampText(rarest.unlockedBy, 12)}: ${clampText(rarest.name, 18)}`
+                  : "combined lifetime"
+              }
+              accent={rarest ? C.amber : C.cyan}
+            />
+          </div>
         </div>
 
-        {/* Squad Rotation 2x2 */}
+        {/* Top Family Games */}
         <div
           style={{
             flex: 1,
             display: "flex",
             flexDirection: "column",
-            backgroundColor: C.panel,
+            backgroundColor: C.glass,
             border: `1px solid ${C.border}`,
-            padding: "14px 18px",
+            borderRadius: 20,
+            padding: "24px 26px",
+            gap: 14,
+          }}
+        >
+          <div
+            style={{
+              display: "flex",
+              justifyContent: "space-between",
+              alignItems: "center",
+            }}
+          >
+            <div
+              style={{
+                display: "flex",
+                fontFamily: DISPLAY,
+                fontSize: 28,
+                letterSpacing: "0.06em",
+                color: C.text,
+              }}
+            >
+              SQUAD TOP ROTATION
+            </div>
+            <div
+              style={{
+                display: "flex",
+                fontSize: 15,
+                fontWeight: 700,
+                color: C.dim,
+                letterSpacing: "0.1em",
+              }}
+            >
+              COMBINED HOURS
+            </div>
+          </div>
+          <div style={{ display: "flex", flexDirection: "column", gap: 12 }}>
+            {topGames.map((g, i) => (
+              <FamilyGameRow
+                key={g.appid}
+                game={g}
+                rank={i + 1}
+                artSrc={art.get(g.appid)}
+                region={data.region}
+              />
+            ))}
+          </div>
+        </div>
+
+        <div
+          style={{
+            display: "flex",
+            justifyContent: "space-between",
+            alignItems: "center",
+            backgroundColor: C.glassStrong,
+            border: `1px solid ${C.border}`,
+            borderRadius: 16,
+            padding: "18px 24px",
+          }}
+        >
+          <div style={{ display: "flex", fontSize: 18, fontWeight: 700, color: C.muted }}>
+            STEAM FAMILY TRACKER
+          </div>
+          <div
+            style={{
+              display: "flex",
+              fontFamily: DISPLAY,
+              fontSize: 24,
+              letterSpacing: "0.08em",
+              color: C.violetSoft,
+            }}
+          >
+            STEAMFT.COM/WRAPPED
+          </div>
+        </div>
+      </div>
+    );
+  }
+
+  // 16:9 Landscape (1200 x 675) — Hybrid A+C 2-Panel
+  return (
+    <div
+      style={{
+        width: 1200,
+        height: 675,
+        display: "flex",
+        backgroundColor: C.bg,
+        backgroundImage: bgGradient,
+        color: C.text,
+        fontFamily: BODY,
+        padding: 28,
+        gap: 22,
+      }}
+    >
+      {/* Left Panel: Squad Collectible */}
+      <div
+        style={{
+          width: 410,
+          display: "flex",
+          flexDirection: "column",
+          justifyContent: "space-between",
+          backgroundColor: C.glassStrong,
+          border: `1px solid ${C.border}`,
+          borderRadius: 18,
+          padding: "24px 24px 20px",
+        }}
+      >
+        <div style={{ display: "flex", flexDirection: "column", gap: 16 }}>
+          <div
+            style={{
+              display: "flex",
+              justifyContent: "space-between",
+              alignItems: "center",
+            }}
+          >
+            <div
+              style={{
+                display: "flex",
+                padding: "4px 12px",
+                borderRadius: 999,
+                backgroundColor: C.rose,
+                color: "#FFFFFF",
+                fontFamily: DISPLAY,
+                fontSize: 18,
+                letterSpacing: "0.08em",
+              }}
+            >
+              FAMILY WRAPPED {data.year}
+            </div>
+            <div
+              style={{
+                display: "flex",
+                fontSize: 13,
+                fontWeight: 700,
+                letterSpacing: "0.12em",
+                color: C.cyan,
+              }}
+            >
+              {regionInfo.label}
+            </div>
+          </div>
+
+          <div style={{ display: "flex", flexDirection: "column", gap: 4 }}>
+            <div
+              style={{
+                display: "flex",
+                justifyContent: "space-between",
+                alignItems: "center",
+                fontSize: 12,
+                fontWeight: 700,
+                letterSpacing: "0.14em",
+                color: C.violetSoft,
+              }}
+            >
+              <span>{data.memberCount} ACTIVE MEMBERS</span>
+              <span style={{ color: C.emerald }}>{data.archetype.title}</span>
+            </div>
+            <div
+              style={{
+                display: "flex",
+                fontFamily: DISPLAY,
+                fontSize: 42,
+                lineHeight: 0.96,
+                color: C.text,
+              }}
+            >
+              {clampText(data.familyName, 19)}
+            </div>
+          </div>
+
+          <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
+            {data.memberAvatars.slice(0, 6).map((m, i) => {
+              const av = avatars[i];
+              return av ? (
+                <img
+                  key={m.name + i}
+                  src={av}
+                  alt={m.name}
+                  width={50}
+                  height={50}
+                  style={{
+                    width: 50,
+                    height: 50,
+                    borderRadius: 10,
+                    border: `2px solid ${C.violetSoft}`,
+                    objectFit: "cover",
+                  }}
+                />
+              ) : (
+                <div
+                  key={m.name + i}
+                  style={{
+                    width: 50,
+                    height: 50,
+                    borderRadius: 10,
+                    display: "flex",
+                    alignItems: "center",
+                    justifyContent: "center",
+                    backgroundColor: C.glass,
+                    border: `2px solid ${C.violetSoft}`,
+                    fontFamily: DISPLAY,
+                    fontSize: 20,
+                  }}
+                >
+                  {monogram(m.name)}
+                </div>
+              );
+            })}
+          </div>
+
+          {mvp && (
+            <div
+              style={{
+                display: "flex",
+                flexDirection: "column",
+                backgroundColor: "rgba(245, 158, 11, 0.14)",
+                border: `1px solid rgba(245, 158, 11, 0.4)`,
+                borderRadius: 12,
+                padding: "14px 16px",
+                gap: 4,
+              }}
+            >
+              <div
+                style={{
+                  display: "flex",
+                  justifyContent: "space-between",
+                  fontSize: 11,
+                  fontWeight: 700,
+                  letterSpacing: "0.14em",
+                  color: C.amber,
+                }}
+              >
+                <span>SQUAD MVP CONTRIBUTOR</span>
+                <span>{mvp.sharePercent}% OF POOL</span>
+              </div>
+              <div
+                style={{
+                  display: "flex",
+                  fontFamily: DISPLAY,
+                  fontSize: 30,
+                  color: C.text,
+                  lineHeight: 1,
+                }}
+              >
+                {clampText(mvp.name, 20)}
+              </div>
+              <div style={{ display: "flex", fontSize: 13, fontWeight: 600, color: C.muted }}>
+                {mvp.exclusiveGames} exclusive games •{" "}
+                {formatCardMoney(mvp.totalRawValue, data.region)} value
+              </div>
+            </div>
+          )}
+        </div>
+
+        <div
+          style={{
+            display: "flex",
+            justifyContent: "space-between",
+            alignItems: "center",
+            borderTop: `1px solid ${C.border}`,
+            paddingTop: 12,
+            fontSize: 13,
+            fontWeight: 700,
+            letterSpacing: "0.12em",
+            color: C.dim,
+          }}
+        >
+          <span>STEAMFT.COM/WRAPPED</span>
+          <span style={{ color: rarest ? C.amber : C.emerald }}>
+            {rarest
+              ? `RAREST: ${rarest.globalPercent}% (${clampText(rarest.unlockedBy, 12)})`
+              : `${formatCardMoney(data.overlapValue, data.region)} SAVED`}
+          </span>
+        </div>
+      </div>
+
+      {/* Right Panel: Squad Stats + Top Games */}
+      <div style={{ flex: 1, display: "flex", flexDirection: "column", gap: 16 }}>
+        <div style={{ display: "flex", gap: 12 }}>
+          <GlassStat
+            label="SHARED POOL"
+            value={String(data.uniqueCatalogGames)}
+            sub="unique games"
+            accent={C.rose}
+          />
+          <GlassStat
+            label="POOL VALUE"
+            value={formatCardMoney(data.uniqueCatalogValue, data.region)}
+            sub={`${formatCardMoney(data.overlapValue, data.region)} overlap`}
+            accent={C.emerald}
+          />
+          <GlassStat
+            label="SQUAD HOURS"
+            value={formatCardHours(data.combinedLifetimeHours)}
+            sub={
+              data.hasLastPlayedData
+                ? `${data.gamesTouchedInYear} booted in ${data.year}`
+                : "combined lifetime"
+            }
+            accent={C.cyan}
+          />
+        </div>
+
+        <div
+          style={{
+            flex: 1,
+            display: "flex",
+            flexDirection: "column",
+            backgroundColor: C.glass,
+            border: `1px solid ${C.border}`,
+            borderRadius: 18,
+            padding: "18px 20px",
             gap: 12,
           }}
         >
           <div
             style={{
               display: "flex",
-              alignItems: "center",
               justifyContent: "space-between",
+              alignItems: "center",
             }}
           >
-            <span
+            <div
               style={{
-                fontSize: 13,
-                fontWeight: 700,
-                letterSpacing: "0.18em",
-                color: C.muted,
+                display: "flex",
+                fontFamily: DISPLAY,
+                fontSize: 24,
+                letterSpacing: "0.06em",
+                color: C.text,
               }}
             >
-              {`SQUAD ${data.year} ROTATION & MOST PLAYED POOL GAMES`}
-            </span>
-            <span style={{ fontSize: 13, fontWeight: 600, color: C.dim }}>
-              {`COMBINED COPIES VALUE: ${formatCardMoney(data.sumCopiesValue, data.region)}`}
-            </span>
-          </div>
-
-          <div
-            style={{
-              flex: 1,
-              display: "flex",
-              flexDirection: "column",
-              gap: 12,
-            }}
-          >
-            <div style={{ flex: 1, display: "flex", gap: 14 }}>
-              {row1.map((g, i) => (
-                <SquadGameTile
-                  key={g.appid}
-                  game={g}
-                  rank={i + 1}
-                  data={data}
-                  art={art}
-                />
-              ))}
+              SQUAD TOP ROTATION
             </div>
-            {row2.length > 0 && (
-              <div style={{ flex: 1, display: "flex", gap: 14 }}>
-                {row2.map((g, i) => (
-                  <SquadGameTile
-                    key={g.appid}
-                    game={g}
-                    rank={i + 3}
-                    data={data}
-                    art={art}
-                  />
-                ))}
-              </div>
-            )}
+            <div
+              style={{
+                display: "flex",
+                fontSize: 12,
+                fontWeight: 700,
+                letterSpacing: "0.12em",
+                color: C.dim,
+              }}
+            >
+              COMBINED HOURS
+            </div>
+          </div>
+          <div style={{ display: "flex", flexDirection: "column", gap: 9 }}>
+            {topGames.map((g, i) => (
+              <FamilyGameRow
+                key={g.appid}
+                game={g}
+                rank={i + 1}
+                artSrc={art.get(g.appid)}
+                region={data.region}
+                compact
+              />
+            ))}
           </div>
         </div>
-      </div>
-
-      {/* Watermark Footer */}
-      <div
-        style={{
-          height: 46,
-          display: "flex",
-          alignItems: "center",
-          justifyContent: "space-between",
-          padding: "0 40px",
-          backgroundColor: "#0E080C",
-          borderTop: `2px solid ${C.crimson}`,
-        }}
-      >
-        <div style={{ display: "flex", alignItems: "center", gap: 14 }}>
-          <span
-            style={{
-              fontFamily: DISPLAY,
-              fontSize: 30,
-              letterSpacing: "0.08em",
-              color: "#FFFFFF",
-            }}
-          >
-            STEAMFT.COM/WRAPPED
-          </span>
-          <span style={{ fontSize: 17, fontWeight: 500, color: C.muted }}>
-            Free Steam Family tracker · 2026 Wrapped, contribution shares & fairness
-          </span>
-        </div>
-        <span
-          style={{
-            fontSize: 15,
-            fontWeight: 700,
-            letterSpacing: "0.16em",
-            color: C.crimson,
-          }}
-        >
-          BELTEEZ STUDIO
-        </span>
       </div>
     </div>
   );
