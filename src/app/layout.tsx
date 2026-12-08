@@ -88,6 +88,8 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
       className={`${bebasNeue.variable} ${barlowCondensed.variable} ${dmMono.variable} ${inter.variable} h-full dark`}
     >
       <head>
+        {/* Impact (affiliate network) site check; it reads `value`, not `content`. */}
+        <meta name="impact-site-verification" {...{ value: "c8811da1-9f6f-4575-b12f-3bf4f0023e16" }} />
         <script
           dangerouslySetInnerHTML={{ __html: buildThemeInitScript() }}
         />
