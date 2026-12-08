@@ -1,7 +1,9 @@
+import { readFile } from "node:fs/promises";
+import path from "node:path";
 import { ImageResponse } from "next/og";
 
 export const alt =
-  "SteamFamTrack — Steam Family Contribution Board, Overlap Heatmap, and Swap Simulator";
+  "SteamFT: who's slacking? See who adds games to your Steam Family and who never does";
 
 export const size = {
   width: 1200,
@@ -10,7 +12,65 @@ export const size = {
 
 export const contentType = "image/png";
 
-export default function OpenGraphImage() {
+const RED = "#FF2D4A";
+const BLUE = "#2AA8FF";
+const GOLD = "#FFC83D";
+const NAVY = "#0B1320";
+
+type Mood = "happy" | "ok" | "meh" | "sleep";
+
+// A made-up family: the joke is the last bar.
+const CREW: { name: string; games: number; height: number; mood: Mood }[] = [
+  { name: "Mario", games: 142, height: 282, mood: "happy" },
+  { name: "Smoky", games: 118, height: 240, mood: "ok" },
+  { name: "Noor", games: 96, height: 202, mood: "ok" },
+  { name: "Leo", games: 71, height: 160, mood: "meh" },
+  { name: "Mia", games: 54, height: 130, mood: "meh" },
+  { name: "Kevin", games: 0, height: 10, mood: "sleep" },
+];
+
+const FACES: Record<Mood, string> = {
+  happy: '<path d="M17 26q4-6 8 0M35 26q4-6 8 0M18 37q12 13 24 0"/>',
+  ok: '<path d="M21 24v2M39 24v2M20 39q10 7 20 0"/>',
+  meh: '<path d="M21 24v2M39 24v2M21 40h18"/>',
+  sleep: '<path d="M15 27h11M34 27h11"/><circle cx="30" cy="42" r="4"/>',
+};
+
+function svg(width: number, height: number, body: string) {
+  const markup = `<svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="${height}" viewBox="0 0 ${width} ${height}" fill="none">${body}</svg>`;
+  return `data:image/svg+xml;base64,${Buffer.from(markup).toString("base64")}`;
+}
+
+const CROSSHAIR = svg(
+  100,
+  100,
+  `<g stroke="${RED}" stroke-width="9" stroke-linecap="round"><circle cx="50" cy="50" r="31"/><path d="M50 4v30M50 66v30M4 50h30M66 50h30"/></g><circle cx="50" cy="50" r="6" fill="${RED}"/>`,
+);
+
+const CROWN = svg(
+  64,
+  48,
+  `<path d="M6 40 2 8l18 14L32 2l12 20 18-14-4 32z" fill="${GOLD}" stroke="${GOLD}" stroke-width="3" stroke-linejoin="round"/><rect x="6" y="42" width="52" height="6" rx="3" fill="${GOLD}"/>`,
+);
+
+function face(mood: Mood, color: string) {
+  return svg(
+    60,
+    60,
+    `<circle cx="30" cy="30" r="28" fill="${color}"/><g stroke="${NAVY}" stroke-width="4" stroke-linecap="round" stroke-linejoin="round">${FACES[mood]}</g>`,
+  );
+}
+
+/* eslint-disable @next/next/no-img-element, jsx-a11y/alt-text */
+
+export default async function OpenGraphImage() {
+  const root = process.cwd();
+  const [mark, bold, medium] = await Promise.all([
+    readFile(path.join(root, "src/app/apple-icon.png")),
+    readFile(path.join(root, "assets/fonts/BarlowCondensed-Bold.ttf")),
+    readFile(path.join(root, "assets/fonts/BarlowCondensed-Medium.ttf")),
+  ]);
+
   return new ImageResponse(
     (
       <div
@@ -18,270 +78,97 @@ export default function OpenGraphImage() {
           width: "100%",
           height: "100%",
           display: "flex",
-          flexDirection: "column",
-          justifyContent: "space-between",
-          backgroundColor: "#08060A",
-          color: "#FFFFFF",
           position: "relative",
-          padding: "56px 68px",
-          overflow: "hidden",
-          fontFamily: "sans-serif",
+          fontFamily: "Barlow Condensed",
+          color: "#FFFFFF",
+          backgroundColor: NAVY,
+          backgroundImage: "radial-gradient(circle at 85% 90%, #4A1230 0%, #0B1320 42%)",
         }}
       >
-        {/* Left crimson vertical accent bar */}
-        <div
-          style={{
-            position: "absolute",
-            left: 0,
-            top: 0,
-            bottom: 0,
-            width: "14px",
-            backgroundColor: "#E8002D",
-            display: "flex",
-          }}
-        />
+        <div style={{ display: "flex", position: "absolute", left: 64, top: 52, alignItems: "center", gap: 16 }}>
+          <img src={`data:image/png;base64,${mark.toString("base64")}`} width={64} height={64} style={{ borderRadius: 32 }} />
+          <div style={{ display: "flex", fontSize: 38, fontWeight: 700 }}>SteamFT</div>
+        </div>
 
-        {/* Diagonal Persona-style crimson corner slash */}
-        <svg
-          width="460"
-          height="630"
-          viewBox="0 0 460 630"
-          style={{
-            position: "absolute",
-            right: 0,
-            top: 0,
-          }}
-        >
-          <polygon points="220,0 460,0 460,630 60,630" fill="#14080E" />
-          <polygon points="220,0 242,0 82,630 60,630" fill="#E8002D" />
-          <polygon points="360,0 460,0 460,150" fill="#E8002D" />
-        </svg>
-
-        {/* Top Row: Brand badge + status pill */}
-        <div
-          style={{
-            display: "flex",
-            alignItems: "center",
-            justifyContent: "space-between",
-            position: "relative",
-          }}
-        >
-          <div
-            style={{
-              display: "flex",
-              alignItems: "center",
-              gap: "18px",
-            }}
-          >
-            {/* Icon matching src/app/icon.svg (SteamFT Discord bot mark) */}
-            <svg width="58" height="58" viewBox="0 0 64 64" fill="none">
-              <circle
-                cx="32"
-                cy="32"
-                r="29"
-                fill="#0B1320"
-                stroke="#2AA8FF"
-                strokeWidth="2.8"
-              />
-              <circle
-                cx="38.5"
-                cy="23.5"
-                r="6"
-                fill="#0B1320"
-                stroke="#1E9EFF"
-                strokeWidth="3.2"
-              />
-              <path
-                d="M29.5 39.5C30.8 35 34.2 32.5 38.5 32.5C43.6 32.5 47.5 36.2 47.5 41.2V42.5H33.5"
-                fill="#0B1320"
-                stroke="#1E9EFF"
-                strokeWidth="3.2"
-                strokeLinecap="round"
-                strokeLinejoin="round"
-              />
-              <circle
-                cx="26"
-                cy="26.5"
-                r="6.5"
-                fill="#0B1320"
-                stroke="#FFFFFF"
-                strokeWidth="3.4"
-              />
-              <path
-                d="M16 44.5V42.8C16 37.2 20.4 33.8 26 33.8C31.6 33.8 36 37.2 36 42.8V44.5H16Z"
-                fill="#0B1320"
-                stroke="#FFFFFF"
-                strokeWidth="3.4"
-                strokeLinejoin="round"
-              />
-              <line
-                x1="21"
-                y1="50.5"
-                x2="43"
-                y2="50.5"
-                stroke="#E5002D"
-                strokeWidth="3.4"
-                strokeLinecap="round"
-              />
-            </svg>
-
-            <div
-              style={{
-                display: "flex",
-                backgroundColor: "#E8002D",
-                color: "#FFFFFF",
-                padding: "8px 18px",
-                fontSize: "18px",
-                fontWeight: 700,
-                letterSpacing: "0.18em",
-              }}
-            >
-              BELTEEZ STUDIO // FAMILY ANALYZER
+        <div style={{ display: "flex", flexDirection: "column", position: "absolute", left: 58, top: 154, transform: "rotate(-4deg)" }}>
+          <div style={{ display: "flex", fontSize: 124, fontWeight: 700, lineHeight: 1, letterSpacing: 4, marginBottom: 2, textShadow: `7px 7px 0 ${RED}` }}>
+            WHO’S
+          </div>
+          {/* A dotless i, with a crosshair where the dot goes */}
+          <div style={{ display: "flex", fontSize: 172, fontWeight: 700, lineHeight: 1, textShadow: `9px 9px 0 ${RED}` }}>
+            <div style={{ display: "flex" }}>slack</div>
+            <div style={{ display: "flex", position: "relative" }}>
+              <div style={{ display: "flex" }}>ı</div>
+              <img src={CROSSHAIR} width={76} height={76} style={{ position: "absolute", top: -14, left: "50%", marginLeft: -38 }} />
             </div>
+            <div style={{ display: "flex" }}>ng?</div>
           </div>
         </div>
 
-        {/* Center Hero Title + Subtitle */}
-        <div
-          style={{
-            display: "flex",
-            flexDirection: "column",
-            gap: "20px",
-            position: "relative",
-            maxWidth: "960px",
-          }}
-        >
-          <div
-            style={{
-              display: "flex",
-              alignItems: "center",
-              gap: "12px",
-            }}
-          >
-            <div
-              style={{
-                width: "48px",
-                height: "4px",
-                backgroundColor: "#E8002D",
-                display: "flex",
-              }}
-            />
-            <span
-              style={{
-                color: "#E8002D",
-                fontSize: "20px",
-                fontWeight: 700,
-                letterSpacing: "0.22em",
-              }}
-            >
-              STEAM FAMILY INTELLIGENCE
-            </span>
+        <div style={{ display: "flex", flexDirection: "column", alignItems: "flex-start", position: "absolute", left: 64, top: 492 }}>
+          <div style={{ display: "flex", background: RED, padding: "4px 18px 8px", fontSize: 40, fontWeight: 700, letterSpacing: 1, transform: "rotate(-2deg)" }}>
+            SOMEONE NEVER BUYS ANYTHING.
           </div>
-
-          <div
-            style={{
-              display: "flex",
-              fontSize: "96px",
-              fontWeight: 800,
-              lineHeight: 0.95,
-              letterSpacing: "0.04em",
-              color: "#FFFFFF",
-            }}
-          >
-            STEAMFAMTRACK
-          </div>
-
-          <div
-            style={{
-              display: "flex",
-              fontSize: "24px",
-              fontWeight: 700,
-              letterSpacing: "0.14em",
-              color: "#E4E4E7",
-              marginTop: "4px",
-            }}
-          >
-            STEAM FAMILY CONTRIBUTION BOARD • OVERLAP HEATMAP • SWAP SIMULATOR
+          <div style={{ display: "flex", fontSize: 40, fontWeight: 700, color: BLUE, marginTop: 14, letterSpacing: 3 }}>
+            FIND OUT WHO.
           </div>
         </div>
 
-        {/* Bottom Feature Strip */}
-        <div
-          style={{
-            display: "flex",
-            alignItems: "center",
-            justifyContent: "space-between",
-            borderTop: "2px solid #27272A",
-            paddingTop: "24px",
-            position: "relative",
-          }}
-        >
-          <div
-            style={{
-              display: "flex",
-              gap: "20px",
-            }}
-          >
-            <div
-              style={{
-                display: "flex",
-                border: "2px solid #E8002D",
-                backgroundColor: "#14080E",
-                padding: "8px 16px",
-                fontSize: "16px",
-                fontWeight: 700,
-                letterSpacing: "0.12em",
-                color: "#FFFFFF",
-              }}
-            >
-              6-SLOT ROSTER
-            </div>
-            <div
-              style={{
-                display: "flex",
-                border: "2px solid #27272A",
-                backgroundColor: "#111015",
-                padding: "8px 16px",
-                fontSize: "16px",
-                fontWeight: 700,
-                letterSpacing: "0.12em",
-                color: "#D4D4D8",
-              }}
-            >
-              365D COOLDOWN TRACKER
-            </div>
-            <div
-              style={{
-                display: "flex",
-                border: "2px solid #27272A",
-                backgroundColor: "#111015",
-                padding: "8px 16px",
-                fontSize: "16px",
-                fontWeight: 700,
-                letterSpacing: "0.12em",
-                color: "#D4D4D8",
-              }}
-            >
-              WAITLIST IMPACT DIFF
-            </div>
+        <div style={{ display: "flex", flexDirection: "column", alignItems: "center", position: "absolute", right: 48, top: 60, width: 444 }}>
+          <div style={{ display: "flex", fontSize: 34, fontWeight: 700, letterSpacing: 2, whiteSpace: "nowrap" }}>
+            GAMES ADDED TO THE FAMILY
           </div>
+          <div style={{ display: "flex", width: 444, height: 4, borderRadius: 2, marginTop: 10, background: "#25486E" }} />
+        </div>
 
-          <div
-            style={{
-              display: "flex",
-              fontSize: "18px",
-              fontWeight: 700,
-              letterSpacing: "0.14em",
-              color: "#A1A1AA",
-            }}
-          >
-            STEAMFT.COM
-          </div>
+        <div style={{ display: "flex", position: "absolute", right: 48, bottom: 44, alignItems: "flex-end", gap: 12 }}>
+          {CREW.map(({ name, games, height, mood }) => {
+            const slacker = mood === "sleep";
+            const top = name === CREW[0].name;
+            return (
+              <div key={name} style={{ display: "flex", flexDirection: "column", alignItems: "center", width: 64 }}>
+                {top ? <img src={CROWN} width={52} height={39} style={{ marginBottom: 4 }} /> : null}
+                <img
+                  src={face(mood, slacker ? RED : top ? GOLD : "#D6E6F7")}
+                  width={56}
+                  height={56}
+                  style={{ marginBottom: 10, transform: slacker ? "rotate(-18deg)" : "rotate(0deg)" }}
+                />
+                <div
+                  style={{
+                    display: "flex",
+                    justifyContent: "center",
+                    width: 58,
+                    height,
+                    borderRadius: 12,
+                    paddingTop: 10,
+                    fontSize: 30,
+                    fontWeight: 700,
+                    color: NAVY,
+                    background: slacker ? RED : "linear-gradient(180deg, #4FBBFF 0%, #1B6FB8 100%)",
+                  }}
+                >
+                  {slacker ? "" : String(games)}
+                </div>
+                <div style={{ display: "flex", fontSize: 28, marginTop: 10, fontWeight: slacker ? 700 : 500, color: slacker ? RED : "#A9C1DC" }}>
+                  {name}
+                </div>
+              </div>
+            );
+          })}
+        </div>
+
+        <div style={{ display: "flex", justifyContent: "center", position: "absolute", right: 48, top: 420, width: 64, whiteSpace: "nowrap", fontSize: 36, fontWeight: 700, color: RED, transform: "rotate(-9deg)" }}>
+          bro…
         </div>
       </div>
     ),
     {
       ...size,
+      fonts: [
+        { name: "Barlow Condensed", data: bold, weight: 700, style: "normal" },
+        { name: "Barlow Condensed", data: medium, weight: 500, style: "normal" },
+      ],
     },
   );
 }
