@@ -7,11 +7,13 @@ on:
 jobs:
   announce:
     runs-on: ubuntu-latest
-    if: ${{ secrets.DISCORD_UPDATES_WEBHOOK != '' }}
+    # `secrets` is not allowed in a job-level `if`, so it goes through env.
+    env:
+      WEBHOOK_URL: ${{ secrets.DISCORD_UPDATES_WEBHOOK }}
     steps:
       - name: Post release notes to #steamft-updates
+        if: env.WEBHOOK_URL != ''
         env:
-          WEBHOOK_URL: ${{ secrets.DISCORD_UPDATES_WEBHOOK }}
           TAG_NAME: ${{ github.event.release.tag_name }}
           RELEASE_NAME: ${{ github.event.release.name }}
           RELEASE_URL: ${{ github.event.release.html_url }}
