@@ -470,6 +470,18 @@ async function fetchMemberWishlistItems(
   return items;
 }
 
+/** Wishlist app IDs for LFG. Returns null when Steam refuses the request. */
+export async function fetchWishlistAppids(
+  steamId64: string
+): Promise<number[] | null> {
+  try {
+    const items = await fetchMemberWishlistItems(steamId64);
+    return items.map((item) => item.appid);
+  } catch {
+    return null;
+  }
+}
+
 export async function getFamilyWishlists(opts: {
   members: Array<{ memberId: string; name: string; steamId64: string }>;
   region: SteamRegion;

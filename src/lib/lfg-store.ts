@@ -1,0 +1,228 @@
+import type { SteamFamDb } from "./family-access";
+import type { LfgSeeking, OpenSeat } from "./lfg";
+
+export type LfgStatus = "active" | "paused" | "dm_blocked";
+export type LfgPausedReason = "user" | "matched" | "private" | null;
+
+export interface LfgProfileRow {
+  id: string;
+  kind: "solo" | "family";
+  steamId64: string | null;
+  familyId: string | null;
+  discordUserId: string;
+  country: string;
+  seeking: LfgSeeking | null;
+  openSeats: OpenSeat[] | null;
+  status: LfgStatus;
+  pausedReason: LfgPausedReason;
+  welcomeDmAt: string | null;
+}
+
+const PROFILE_COLUMNS =
+  "id, kind, steam_id64, family_id, discord_user_id, country, seeking, open_seats, status, paused_reason, welcome_dm_at";
+
+function toRow(r: Record<string, unknown>): LfgProfileRow {
+  return {
+    id: String(r.id),
+    kind: r.kind === "family" ? "family" : "solo",
+    steamId64: typeof r.steam_id64 === "string" ? r.steam_id64 : null,
+    familyId: typeof r.family_id === "string" ? r.family_id : null,
+    discordUserId: String(r.discord_user_id),
+    country: String(r.country),
+    seeking: (r.seeking as LfgSeeking | null) ?? null,
+    openSeats: Array.isArray(r.open_seats) ? (r.open_seats as OpenSeat[]) : null,
+    status: (r.status as LfgStatus) ?? "active",
+    pausedReason: (r.paused_reason as LfgPausedReason) ?? null,
+    welcomeDmAt: typeof r.welcome_dm_at === "string" ? r.welcome_dm_at : null,
+  };
+}
+
+function fail(action: string, message: string): never {
+  throw new Error(`Failed to ${action}: ${message}`);
+}
+
+export async function getSoloProfile(
+  db: SteamFamDb,
+  steamId64: string
+): Promise<LfgProfileRow | null> {
+  const { data, error } = await db
+    .from("lfg_profiles")
+    .select(PROFILE_COLUMNS)
+    .eq("kind", "solo")
+    .eq("steam_id64", steamId64)
+    .maybeSingle();
+  if (error) fail("load LFG profile", error.message);
+  return data ? toRow(data) : null;
+}
+
+export async function getFamilyListing(
+  db: SteamFamDb,
+  familyId: string
+): Promise<LfgProfileRow | null> {
+  const { data, error } = await db
+    .from("lfg_profiles")
+    .select(PROFILE_COLUMNS)
+    .eq("kind", "family")
+    .eq("family_id", familyId)
+    .maybeSingle();
+  if (error) fail("load family listing", error.message);
+  return data ? toRow(data) : null;
+}
+
+export async function upsertSoloProfile(
+  db: SteamFamDb,
+  p: {
+    steamId64: string;
+    discordUserId: string;
+    country: string;
+    seeking: LfgSeeking;
+    ownedAppids: number[];
+    wishlistAppids: number[];
+  }
+): Promise<LfgProfileRow> {
+  const now = new Date().toISOString();
+  const existing = await getSoloProfile(db, p.steamId64);
+  const values = {
+    discord_user_id: p.discordUserId,
+    country: p.country,
+    seeking: p.seeking,
+    owned_appids: p.ownedAppids,
+    wishlist_appids: p.wishlistAppids,
+    status: "active",
+    paused_reason: null,
+    data_refreshed_at: now,
+    updated_at: now,
+  };
+  const query = existing
+    ? db.from("lfg_profiles").update(values).eq("id", existing.id)
+    : db.from("lfg_profiles").insert({ kind: "solo", steam_id64: p.steamId64, ...values });
+  const { data, error } = await query.select(PROFILE_COLUMNS).single();
+  if (error || !data) fail("save LFG profile", error?.message ?? "no row");
+  return toRow(data);
+}
+
+export async function upsertFamilyListing(
+  db: SteamFamDb,
+  p: {
+    familyId: string;
+    discordUserId: string;
+    country: string;
+    openSeats: OpenSeat[];
+    ownedAppids: number[];
+    wishlistAppids: number[];
+  }
+): Promise<LfgProfileRow> {
+  const now = new Date().toISOString();
+  const existing = await getFamilyListing(db, p.familyId);
+  const values = {
+    discord_user_id: p.discordUserId,
+    country: p.country,
+    open_seats: p.openSeats,
+    owned_appids: p.ownedAppids,
+    wishlist_appids: p.wishlistAppids,
+    status: "active",
+    paused_reason: null,
+    data_refreshed_at: now,
+    updated_at: now,
+  };
+  const query = existing
+    ? db.from("lfg_profiles").update(values).eq("id", existing.id)
+    : db.from("lfg_profiles").insert({ kind: "family", family_id: p.familyId, ...values });
+  const { data, error } = await query.select(PROFILE_COLUMNS).single();
+  if (error || !data) fail("save family listing", error?.message ?? "no row");
+  return toRow(data);
+}
+
+export async function setProfileStatus(
+  db: SteamFamDb,
+  id: string,
+  status: LfgStatus,
+  pausedReason: LfgPausedReason
+): Promise<void> {
+  const { error } = await db
+    .from("lfg_profiles")
+    .update({
+      status,
+      paused_reason: status === "paused" ? pausedReason : null,
+      updated_at: new Date().toISOString(),
+    })
+    .eq("id", id);
+  if (error) fail("update LFG status", error.message);
+}
+
+export async function resetWelcomeDm(db: SteamFamDb, id: string): Promise<void> {
+  const { error } = await db
+    .from("lfg_profiles")
+    .update({
+      status: "active",
+      paused_reason: null,
+      welcome_dm_at: null,
+      updated_at: new Date().toISOString(),
+    })
+    .eq("id", id);
+  if (error) fail("reset welcome DM", error.message);
+}
+
+export async function deleteProfile(db: SteamFamDb, id: string): Promise<void> {
+  const { error } = await db.from("lfg_profiles").delete().eq("id", id);
+  if (error) fail("delete LFG profile", error.message);
+}
+
+/** True when the account owns a family or is an active (non-waitlist) member of one. */
+export async function isActiveFamilyMember(
+  db: SteamFamDb,
+  steamId64: string
+): Promise<boolean> {
+  const [owned, member] = await Promise.all([
+    db.from("families").select("id").eq("owner_steam_id64", steamId64).limit(1),
+    db
+      .from("family_members")
+      .select("id")
+      .eq("steam_id64", steamId64)
+      .eq("is_waitlist", false)
+      .limit(1),
+  ]);
+  if (owned.error) fail("check family ownership", owned.error.message);
+  if (member.error) fail("check family membership", member.error.message);
+  return (owned.data?.length ?? 0) > 0 || (member.data?.length ?? 0) > 0;
+}
+
+export async function setBelteezMembership(
+  db: SteamFamDb,
+  discordUserId: string,
+  member: boolean
+): Promise<void> {
+  const { error } = await db
+    .from("discord_links")
+    .update({ belteez_member: member, belteez_checked_at: new Date().toISOString() })
+    .eq("discord_user_id", discordUserId);
+  if (error) fail("save BelTeez Studio membership", error.message);
+}
+
+export async function getDiscordLinkWithMembership(
+  db: SteamFamDb,
+  steamId64: string
+): Promise<{
+  discordUserId: string;
+  discordUsername: string | null;
+  belteezMember: boolean | null;
+} | null> {
+  const { data, error } = await db
+    .from("discord_links")
+    .select("discord_user_id, discord_username, belteez_member, updated_at")
+    .eq("steam_id64", steamId64)
+    .order("updated_at", { ascending: false })
+    .limit(1)
+    .maybeSingle();
+  if (error) fail("load Discord link", error.message);
+  if (!data?.discord_user_id) return null;
+  return {
+    discordUserId: String(data.discord_user_id),
+    discordUsername:
+      typeof data.discord_username === "string" && data.discord_username.trim()
+        ? data.discord_username.trim()
+        : null,
+    belteezMember:
+      typeof data.belteez_member === "boolean" ? data.belteez_member : null,
+  };
+}

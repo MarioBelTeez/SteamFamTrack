@@ -234,6 +234,32 @@ async function fetchOwnedGames(
   return games;
 }
 
+/**
+ * Owned app IDs for LFG. Returns null when the library is unreadable
+ * (Game details private) instead of throwing.
+ */
+export async function fetchOwnedAppids(
+  steamId64: string,
+  apiKey: string
+): Promise<number[] | null> {
+  const url = `https://api.steampowered.com/IPlayerService/GetOwnedGames/v1/?key=${encodeURIComponent(
+    apiKey
+  )}&steamid=${encodeURIComponent(steamId64)}&include_played_free_games=0`;
+  const res = await fetch(url, {
+    cache: "no-store",
+    signal: AbortSignal.timeout(10_000),
+  });
+  if (!res.ok) {
+    throw new Error(`Steam GetOwnedGames failed (${res.status})`);
+  }
+  const data = await res.json();
+  const games = data?.response?.games;
+  if (!Array.isArray(games)) return null;
+  return games
+    .map((g: { appid?: unknown }) => Number(g?.appid))
+    .filter((id: number) => Number.isInteger(id) && id > 0);
+}
+
 export async function resolveSteamProfilePreview(
   input: string,
   apiKey: string
