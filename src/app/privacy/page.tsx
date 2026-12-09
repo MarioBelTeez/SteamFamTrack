@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { ArrowLeft, Database, KeyRound, ShieldCheck, Trash2 } from "lucide-react";
+import { ArrowLeft, Database, KeyRound, ShieldCheck, Trash2, Users } from "lucide-react";
 
 export const metadata: Metadata = {
   title: "Privacy & Steam API Data Policy",
@@ -122,9 +122,43 @@ export default function PrivacyPage() {
         <section className="p5-frame bg-bt-border">
           <div className="bg-bt-surface p-6 space-y-3">
             <div className="flex items-center gap-2.5">
+              <Users className="h-4 w-4 text-bt-red shrink-0" />
+              <h2 className="font-condensed text-lg font-bold uppercase tracking-wider text-white">
+                3. LFG Matching (Looking for a Family)
+              </h2>
+            </div>
+            <p className="text-sm text-bt-muted leading-relaxed">
+              LFG is optional. If you join the pool, we store the country you
+              confirm for your Steam store, your Discord user ID and username,
+              whether you are in the BelTeez Studio Discord server, the app IDs
+              of the games you own and the games on your wishlist, and, for
+              families, the open seats and unlock dates the owner enters. Match
+              history (who was suggested to whom, and each side&apos;s answer)
+              is stored as well.
+            </p>
+            <p className="text-sm text-bt-muted leading-relaxed">
+              We use this only to suggest matches with people in the same
+              country. Match cards are anonymous: nobody sees your Discord
+              username or Steam profile until both sides accept. Every account
+              in the pool must keep its Steam profile, game details and
+              wishlist public.
+            </p>
+            <p className="text-sm text-bt-muted leading-relaxed">
+              You can pause or leave the pool at any time on{" "}
+              <a href="/lfg" className="text-bt-red hover:underline">
+                steamft.com/lfg
+              </a>
+              . Leaving deletes your LFG profile and any open matches.
+            </p>
+          </div>
+        </section>
+
+        <section className="p5-frame bg-bt-border">
+          <div className="bg-bt-surface p-6 space-y-3">
+            <div className="flex items-center gap-2.5">
               <Trash2 className="h-4 w-4 text-bt-red shrink-0" />
               <h2 className="font-condensed text-lg font-bold uppercase tracking-wider text-white">
-                3. Data Deletion &amp; Control
+                4. Data Deletion &amp; Control
               </h2>
             </div>
             <p className="text-sm text-bt-muted leading-relaxed">
@@ -151,7 +185,7 @@ export default function PrivacyPage() {
             <div className="flex items-center gap-2.5">
               <ShieldCheck className="h-4 w-4 text-bt-red shrink-0" />
               <h2 className="font-condensed text-lg font-bold uppercase tracking-wider text-white">
-                4. Valve Trademark &amp; Non-Affiliation Disclaimer
+                5. Valve Trademark &amp; Non-Affiliation Disclaimer
               </h2>
             </div>
             <p className="text-sm text-bt-muted leading-relaxed">
