@@ -18,6 +18,12 @@ export default function sitemap(): MetadataRoute.Sitemap {
       priority: 0.9,
     },
     {
+      url: new URL("/lfg", siteUrl).toString(),
+      lastModified: new Date(),
+      changeFrequency: "weekly",
+      priority: 0.8,
+    },
+    {
       url: new URL("/privacy", siteUrl).toString(),
       lastModified: new Date(),
       changeFrequency: "monthly",

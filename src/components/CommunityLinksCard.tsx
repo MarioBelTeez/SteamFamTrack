@@ -1,15 +1,12 @@
 "use client";
 
 import { ArrowUpRight, Globe, Heart } from "lucide-react";
+import { DISCORD_SERVER_URL } from "@/lib/community-links";
 import { getTipJarUrl, safeHttpsUrl } from "@/lib/monetization";
 
 const DISCORD_BOT_INSTALL_URL =
   "https://discord.com/oauth2/authorize?client_id=1575252351776989296";
 const GITHUB_REPO_URL = "https://github.com/MarioBelTeez/SteamFamTrack";
-const DISCORD_SERVER_URL = safeHttpsUrl(
-  process.env.NEXT_PUBLIC_DISCORD_SERVER_URL,
-  "https://discord.gg/3FBZdMJe8m"
-);
 const STEAM_GROUP_URL = safeHttpsUrl(
   process.env.NEXT_PUBLIC_STEAM_GROUP_URL,
   "https://steamcommunity.com/groups/belteezstudio"

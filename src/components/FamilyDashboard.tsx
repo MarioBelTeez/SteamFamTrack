@@ -27,6 +27,7 @@ import { OverlapAndCatalog } from "@/components/OverlapAndCatalog";
 import { RegionSelect } from "@/components/RegionSelect";
 import { SaveFamilyModal } from "@/components/SaveFamilyModal";
 import { SiteFooter } from "@/components/SiteFooter";
+import { StartScreen } from "@/components/StartScreen";
 import { SwapSimulator } from "@/components/SwapSimulator";
 import {
   HeaderThemeSwitcher,
@@ -258,6 +259,9 @@ export function FamilyDashboard({
   const [signingOut, setSigningOut] = useState(false);
   const [refreshNonce, setRefreshNonce] = useState(0);
   const [isDiscordActivity, setIsDiscordActivity] = useState(false);
+  // Two-door start screen: null until the visitor picks "track"; meLoaded guards against a flash for returning users.
+  const [startChoice, setStartChoice] = useState<"track" | null>(null);
+  const [meLoaded, setMeLoaded] = useState(false);
   const [discordActivityLoading, setDiscordActivityLoading] = useState(false);
   const [discordUnlinked, setDiscordUnlinked] = useState<{
     username: string;
@@ -467,6 +471,12 @@ export function FamilyDashboard({
   );
 
   useEffect(() => {
+    if (new URLSearchParams(window.location.search).get("start") === "track") {
+      queueMicrotask(() => setStartChoice("track"));
+    }
+  }, []);
+
+  useEffect(() => {
     let cancelled = false;
     if (!initialFamily) {
       const stored = readStoredRegion();
@@ -526,11 +536,14 @@ export function FamilyDashboard({
       .then((d: MeFamiliesResponse) => {
         if (cancelled) return;
         applyMeFamiliesResponse(d);
+        setMeLoaded(true);
         if (inDiscord && !d?.user) {
           void syncDiscordActivitySession();
         }
       })
-      .catch(() => {});
+      .catch(() => {
+        if (!cancelled) setMeLoaded(true);
+      });
 
     return () => {
       cancelled = true;
@@ -638,8 +651,25 @@ export function FamilyDashboard({
 
     if (hasActiveRoster) {
       handleResetToLaunchpad();
+      return;
+    }
+
+    if (startChoice) {
+      setStartChoice(null);
+      window.history.replaceState(null, "", "/");
     }
   };
+
+  const handleStartTrack = () => {
+    setStartChoice("track");
+    window.history.replaceState(null, "", "/?start=track");
+  };
+
+  const showStartScreen =
+    !hasActiveRoster &&
+    !initialFamily &&
+    !isDiscordActivity &&
+    startChoice === null;
 
   const handleSaveMembers = async (
     nextMembers: FamilyMemberInput[],
@@ -1240,7 +1270,13 @@ export function FamilyDashboard({
             </div>
           </div>
         )}
-        {!hasActiveRoster ? (
+        {showStartScreen && !meLoaded ? (
+          <div className="flex min-h-[50vh] items-center justify-center">
+            <Loader2 className="h-6 w-6 animate-spin text-bt-red" aria-label="Loading" />
+          </div>
+        ) : showStartScreen ? (
+          <StartScreen signedIn={Boolean(steamUser)} onTrack={handleStartTrack} />
+        ) : !hasActiveRoster ? (
           <FamilyLaunchpad
             initialRegion={region}
             onRegionChange={(nextRegion) => {
