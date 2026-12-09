@@ -39,7 +39,7 @@ Success: a new visitor understands in one glance that SteamFT either finds them 
 
 - **Store country is not readable from Steam.** No Web API exposes it. `GetPlayerSummaries.loccountrycode` is the optional, user-set profile location. It may prefill the country, but the user must confirm it. The existing `region` (`ma/us/eu/gb/br/jp`) is a pricing bucket, not a country, and must not be used for matching.
 - **Steam Families rules:** 6 members max; a vacated seat is locked until 1 year after the departing member originally joined; adults who leave can't join another family until 1 year after they joined. `family_members.join_date` already exists and drives seat-unlock dates.
-- **Data visibility:** owned games need "Game details" public; wishlists need the wishlist visible. Both fetchers exist (`GetOwnedGames` path in `src/lib/steam.ts`, `IWishlistService/GetWishlist` in `src/lib/steam-check.ts`). Only Family-Sharing-eligible games count (category 62 / `app_price_cache.family_sharing_excluded`, free games excluded), same rules as `checkSteamGame`.
+- **Data visibility (hard requirement for LFG, decided by Mario):** every Steam account in the pool must be **fully public**: profile Public, Game details Public, and wishlist visible. No exceptions: a solo player can't enter the pool, and a family can't list seats, until this is true for every account involved. The tracker itself keeps working with partly private members as today; only LFG enforces this. Owned games need "Game details" public; wishlists need the wishlist visible. Both fetchers exist (`GetOwnedGames` path in `src/lib/steam.ts`, `IWishlistService/GetWishlist` in `src/lib/steam-check.ts`). Only Family-Sharing-eligible games count (category 62 / `app_price_cache.family_sharing_excluded`, free games excluded), same rules as `checkSteamGame`.
 - **Discord:** bot must share a guild with a user to DM them reliably, so LFG requires membership in BelTeez Studio (`1330555292806811648`). Single-member lookups (`guild.members.fetch(id)`) work with the current `Guilds` intent. DM failures return error `50007`.
 - **Bot token stays on CT 104.** It must not be added to Vercel.
 - **Deploy realities:** migrations are applied on VM 110 by hand (`qm guest exec 110`, then PostgREST reload); the bot on CT 104 needs `git pull --ff-only`, `npm run build`, `systemctl restart steamfam-bot`, and command re-registration when commands change.
@@ -78,7 +78,7 @@ Free. Sign in with Steam/Discord └ Kevin ▏     5%  ┘
 **Find me one** (route `/lfg/start` or a wizard on `/lfg`, builder's call):
 1. Sign in with Steam (existing OpenID flow, `returnTo` back into the wizard).
 2. **Country:** searchable list of countries, prefilled from `loccountrycode` when present, user confirms.
-3. **Profile check:** live test that owned games and wishlist are readable. If not, a short visual guide ("Steam > Edit Profile > Privacy > Game details: Public") and a Re-check button.
+3. **Profile check (blocking):** live test that the profile, owned games and wishlist are all public. The step says plainly up front: "Your Steam profile must be fully public to be matched." If anything is private, show exactly which part, a short visual guide (Steam > Edit Profile > Privacy Settings > My profile: Public, Game details: Public), and a Re-check button. The user can't continue until all three pass.
 4. **What you're after:** Join an existing family / Team up to start one / Either.
 5. **Discord:** Link Discord (existing OAuth, now also requesting the `guilds.members.read` scope). The web checks BelTeez Studio membership itself with the user's token (`GET /users/@me/guilds/{guild.id}/member`) and shows a Join button (server invite link) if missing, with a Re-check. The test DM is sent **by the bot**, not the web: the web writes the profile, the bot's poll picks up new profiles and sends a welcome DM ("You're in the SteamFT LFG pool"), and records success or `dm_blocked`. The wizard shows "Check your DMs" and polls the profile status, flipping to a tick or to a "turn on DMs from server members" hint. (Claude's call, accepted by Mario.)
 6. Done: "You're in the pool", showing current matches / status and Pause / Leave controls.
@@ -87,7 +87,7 @@ Free. Sign in with Steam/Discord └ Kevin ▏     5%  ┘
 1. Sign in with Steam.
 2. **Add members:** pick from Steam friends list (`/api/steam/friends` exists) or paste profile links.
 3. **Join dates (optional):** per member, powers seat-unlock dates.
-4. Dashboard. If the family has fewer than 6 active members, show a **List your open seats** card that runs the family listing flow (country confirm, Discord link for the owner, **open seats entered by hand**: how many are open and, for each, "free now" or the unlock date copied from Steam's family management page, which shows them) and puts the family in the pool. (Decided by Mario: manual entry, since SteamFT doesn't keep departed members and Valve's dates are authoritative.)
+4. Dashboard. If the family has fewer than 6 active members, show a **List your open seats** card that runs the family listing flow (country confirm, Discord link for the owner, **all active members' profiles fully public** (checked per member, listing which ones are private with the same guide; the owner can't list until all pass), **open seats entered by hand**: how many are open and, for each, "free now" or the unlock date copied from Steam's family management page, which shows them) and puts the family in the pool. (Decided by Mario: manual entry, since SteamFT doesn't keep departed members and Valve's dates are authoritative.)
 
 ### 3. LFG pool and matching
 
@@ -101,8 +101,8 @@ Migration `008_lfg.sql` (RLS on, service_role only, like the other tables):
   - `seeking` (solo only): `join_family` | `start_family` | `either`.
   - `owned_appids INT[]` (shareable only), `wishlist_appids INT[]`; for a family, the union across active members.
   - Family only: `open_seats JSONB`, a list of `{ "unlocks_on": date | null }` (null = free now), entered by the owner.
-  - `status`: `active` | `paused` | `dm_blocked`; `paused_reason` (`user` | `matched`); `welcome_dm_at`; `data_refreshed_at`, timestamps.
-  - For a family, owned/wishlist unions only include members whose data is readable; private members are skipped (builder's-call default).
+  - `status`: `active` | `paused` | `dm_blocked`; `paused_reason` (`user` | `matched` | `private`); `welcome_dm_at`; `data_refreshed_at`, timestamps.
+  - For a family, owned/wishlist unions cover every active member (all must be public to list).
 - `steamfam.lfg_matches`: one row per suggested pair.
   - `a_profile_id`, `b_profile_id` (unique pair, order-normalised), `score`, `a_gains`, `b_gains` (counts and up to ~5 example appids each way).
   - `status`: `pending` → `notified` → `matched` | `passed` | `expired`; `a_response`, `b_response`; per-side `a_notified_at` / `b_notified_at`, DM message ids, `dm_error`. A match counts as `notified` only once both sides have the card.
@@ -110,6 +110,7 @@ Migration `008_lfg.sql` (RLS on, service_role only, like the other tables):
 
 Matching rules:
 - Same `country` only. Both profiles `active`.
+- The daily refresh re-checks visibility. If any account in a profile has gone private, the profile is set to `paused` with `paused_reason = private`, gets no new cards, and the contact gets a DM explaining what to make public and a Re-check button.
 - Allowed pairs: solo↔family when the solo's `seeking` is `join_family` or `either` and the family has an `open_seats` entry that is free now or unlocks within 60 days. Solo↔solo when both are `start_family` or `either`. Never family↔family.
 - `a_gains` = B's owned ∩ A's wishlist; `b_gains` = A's owned ∩ B's wishlist. Score favours two-way value (e.g. geometric mean of the two counts) so lopsided pairs rank low. Thresholds are the builder's call; a reasonable start is at least 1 game each way.
 - Computed by the web app: when a profile is created or refreshed (match against the pool), plus a daily cron (pattern of `/api/cron/snapshots`) that refreshes Steam data and catches new arrivals.
@@ -127,7 +128,7 @@ Matching rules:
 ### 5. `/lfg` in Discord
 
 - Every subcommand first checks the Discord link and BelTeez Studio membership; if missing, an ephemeral prompt with Link / Join buttons.
-- `/lfg join country:<autocomplete> looking_for:<choice>`: creates or updates a solo profile from Discord (needs linked Steam). Family listings are web-only (they need the family owner and seat data).
+- `/lfg join country:<autocomplete> looking_for:<choice>`: creates or updates a solo profile from Discord (needs linked Steam and a fully public profile; if not, an ephemeral reply lists what's private and how to fix it). Family listings are web-only (they need the family owner and seat data).
 - `/lfg status`, `/lfg pause`, `/lfg resume`, `/lfg leave` (leave deletes the profile and open matches).
 - The bot never computes matches itself: it calls a web endpoint (e.g. `POST /api/lfg/...`) authenticated with a short-lived bot HMAC token, the same pattern Family Wrapped uses.
 
@@ -153,7 +154,8 @@ Matching rules:
 - **Membership check / test DM without the bot token on Vercel:** `guilds.members.read` scope for the web check; welcome DM sent by the bot via its poll (Claude's call, accepted).
 - **Seat availability:** owner enters open seats and unlock dates by hand (Mario).
 - **After a match:** solo auto-pauses with a Resume DM; family stays listed with an Update-seats prompt (Mario).
-- Minor, settled as defaults above: per-side notification state, "has a family" includes non-owner members, private members skipped in family unions.
+- **Public profiles:** LFG requires every account involved to be fully public (profile, game details, wishlist); checked at signup and on every daily refresh (Mario).
+- Minor, settled as defaults above: per-side notification state, "has a family" includes non-owner members.
 
 ## Left to the builder
 
