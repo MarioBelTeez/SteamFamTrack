@@ -28,6 +28,7 @@ import { RegionSelect } from "@/components/RegionSelect";
 import { SaveFamilyModal } from "@/components/SaveFamilyModal";
 import { SiteFooter } from "@/components/SiteFooter";
 import { StartScreen } from "@/components/StartScreen";
+import { SeatListingCard } from "@/components/lfg/SeatListingCard";
 import { SwapSimulator } from "@/components/SwapSimulator";
 import {
   HeaderThemeSwitcher,
@@ -1291,6 +1292,7 @@ export function FamilyDashboard({
                 : undefined
             }
             hasApiKey={hasApiKey}
+            variant={startChoice === "track" ? "guided" : "default"}
             steamUser={steamUser}
             discordLink={discordLink}
             canUseDiscordAuth={canUseDiscordAuth}
@@ -1662,6 +1664,11 @@ export function FamilyDashboard({
                   <RotateCcw className="h-3.5 w-3.5 text-bt-red" />
                   <span>Start New Family</span>
                 </button>
+              )}
+
+              {/* LFG: owners with free seats can list them */}
+              {activeSavedFamily && isOwner && members.length < 6 && (
+                <SeatListingCard familyId={activeSavedFamily.id} />
               )}
 
               {/* 6. Community & Project Links */}

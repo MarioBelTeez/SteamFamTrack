@@ -73,6 +73,8 @@ export interface FamilyLaunchpadProps {
   onUnlinkDiscord?: () => void;
   onRegionChange?: (region: SteamRegion) => void;
   onSteamSignIn?: (e: React.MouseEvent<HTMLAnchorElement>) => void;
+  /** "guided" hides the marketing hero and shows a short step header (start screen "Track it" path). */
+  variant?: "default" | "guided";
   onLaunch: (payload: {
     region: SteamRegion;
     members: FamilyMemberInput[];
@@ -208,8 +210,10 @@ export function FamilyLaunchpad({
   onUnlinkDiscord,
   onRegionChange,
   onSteamSignIn,
+  variant = "default",
   onLaunch,
 }: FamilyLaunchpadProps) {
+  const guided = variant === "guided";
   const [region, setRegion] = useState<SteamRegion>(initialRegion);
 
   useEffect(() => {
@@ -933,8 +937,44 @@ export function FamilyLaunchpad({
 
   return (
     <section className="w-full py-4 sm:py-6">
-      <div className="grid grid-cols-1 xl:grid-cols-[420px_minmax(0,1fr)] 2xl:grid-cols-[460px_minmax(0,1fr)] gap-8 items-start">
+      {guided && (
+        <div className="mx-auto mb-6 max-w-5xl space-y-4">
+          <h1 className="font-display text-4xl sm:text-5xl leading-none tracking-wider uppercase text-white">
+            SET UP YOUR FAMILY
+          </h1>
+          <ol className="grid gap-2 sm:grid-cols-2">
+            <li className="border border-bt-red/60 bg-bt-red/10 px-4 py-3">
+              <div className="font-condensed text-xs font-bold uppercase tracking-[0.18em] text-bt-red">
+                Step 1 of 2
+              </div>
+              <div className="font-condensed text-base font-bold uppercase tracking-wider text-white">
+                Add your members
+              </div>
+              <p className="text-sm text-bt-muted">Pick them from your Steam friends or paste their profile links.</p>
+            </li>
+            <li className="border border-bt-border bg-bt-elevated px-4 py-3">
+              <div className="font-condensed text-xs font-bold uppercase tracking-[0.18em] text-bt-muted">
+                Step 2 of 2
+              </div>
+              <div className="font-condensed text-base font-bold uppercase tracking-wider text-white">
+                Join dates (optional)
+              </div>
+              <p className="text-sm text-bt-muted">
+                Add when each member joined in the Join Date column. It shows when seats unlock.
+              </p>
+            </li>
+          </ol>
+        </div>
+      )}
+      <div
+        className={
+          guided
+            ? "mx-auto grid max-w-5xl grid-cols-1 gap-8 items-start"
+            : "grid grid-cols-1 xl:grid-cols-[420px_minmax(0,1fr)] 2xl:grid-cols-[460px_minmax(0,1fr)] gap-8 items-start"
+        }
+      >
         {/* Left Hero Column */}
+        {!guided && (
         <div className="space-y-6">
           <div className="space-y-4">
             <div className="p5-tag bg-bt-red px-3 py-1">
@@ -1141,6 +1181,7 @@ export function FamilyLaunchpad({
 
           <CommunityLinksCard />
         </div>
+        )}
 
         {/* Right Interactive Steam Family Builder */}
         <div className="p5-frame bg-bt-red/70 shadow-[0_24px_80px_rgba(0,0,0,0.65)]">
