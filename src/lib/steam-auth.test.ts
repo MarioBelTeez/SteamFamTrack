@@ -330,7 +330,7 @@ describe("discord web OAuth2 CSRF state & returnTo sanitization", () => {
       "https://steamft.com/api/auth/discord/callback"
     );
     assert.equal(parsed.searchParams.get("response_type"), "code");
-    assert.equal(parsed.searchParams.get("scope"), "identify");
+    assert.equal(parsed.searchParams.get("scope"), "identify guilds.members.read");
     assert.equal(parsed.searchParams.get("state"), "signed.state");
   });
 });

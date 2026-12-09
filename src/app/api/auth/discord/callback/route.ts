@@ -1,6 +1,9 @@
 import { NextRequest, NextResponse } from "next/server";
 import { getSteamUserFromRequest } from "@/lib/family-access";
 import { upsertDiscordSteamLink } from "@/lib/discord-links";
+import { checkGuildMembership } from "@/lib/discord-guild";
+import { BELTEEZ_GUILD_ID } from "@/lib/lfg";
+import { setBelteezMembership } from "@/lib/lfg-store";
 import { checkRateLimit, getClientIp } from "@/lib/rate-limit";
 import {
   DISCORD_OAUTH_STATE_COOKIE,
@@ -31,6 +34,20 @@ interface DiscordUserResponse {
 function appendQueryParam(path: string, key: string, value: string): string {
   const sep = path.includes("?") ? "&" : "?";
   return `${path}${sep}${encodeURIComponent(key)}=${encodeURIComponent(value)}`;
+}
+
+async function saveMembership(
+  db: NonNullable<ReturnType<typeof getSteamFamDb>>,
+  discordUserId: string,
+  member: boolean | null
+): Promise<void> {
+  if (member === null) return;
+  try {
+    await setBelteezMembership(db, discordUserId, member);
+  } catch (err) {
+    // Never block sign-in on the LFG membership cache.
+    console.error("Failed to save BelTeez Studio membership:", err);
+  }
 }
 
 function clearOAuthStateCookie(res: NextResponse, origin: string) {
@@ -173,6 +190,11 @@ export async function GET(req: NextRequest) {
     discordUser.global_name?.trim() ||
     null;
 
+  const belteezMember = await checkGuildMembership(
+    tokenData.access_token,
+    BELTEEZ_GUILD_ID
+  );
+
   const db = getSteamFamDb();
   if (!db) {
     const res = NextResponse.redirect(
@@ -192,6 +214,9 @@ export async function GET(req: NextRequest) {
       steamId64: existingSteamUser.steamId64,
       steamInput: existingSteamUser.profileUrl,
     });
+    if (!error) {
+      await saveMembership(db, discordUser.id, belteezMember);
+    }
 
     const dest = error
       ? appendQueryParam(returnTo, "authError", "discord_link_failed")
@@ -221,6 +246,7 @@ export async function GET(req: NextRequest) {
     typeof linkRow?.steam_id64 === "string" ? linkRow.steam_id64.trim() : "";
 
   if (linkedSteamId64) {
+    await saveMembership(db, discordUser.id, belteezMember);
     const steamUser = await fetchSteamUserProfile(linkedSteamId64);
     // Refresh stored Discord username in background/opportunistically
     if (discordUsername) {

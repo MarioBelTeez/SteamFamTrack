@@ -336,7 +336,7 @@ export function buildDiscordAuthorizeUrl(opts: {
     client_id: opts.clientId,
     redirect_uri: opts.redirectUri,
     response_type: "code",
-    scope: "identify",
+    scope: "identify guilds.members.read",
     state: opts.state,
   });
   return `https://discord.com/api/oauth2/authorize?${params.toString()}`;
