@@ -347,6 +347,27 @@ body {
   );
 }
 
+/* Start screen chart: bars grow up, then the slacker gets called out */
+@keyframes sft-bar-grow {
+  from { transform: scaleY(0); }
+  to { transform: scaleY(1); }
+}
+
+@keyframes sft-pop {
+  0% { opacity: 0; transform: rotate(-9deg) scale(0.4); }
+  70% { opacity: 1; transform: rotate(-9deg) scale(1.15); }
+  100% { opacity: 1; transform: rotate(-9deg) scale(1); }
+}
+
+.sft-bar-grow {
+  transform-origin: bottom;
+  animation: sft-bar-grow 700ms cubic-bezier(0.2, 0.9, 0.3, 1.2) both;
+}
+
+.sft-pop {
+  animation: sft-pop 450ms ease-out both;
+}
+
 @media (prefers-reduced-motion: reduce) {
   *,
   *::before,

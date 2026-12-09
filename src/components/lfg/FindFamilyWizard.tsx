@@ -6,11 +6,13 @@ import {
   ArrowLeft,
   ArrowRight,
   Check,
+  Home,
   Loader2,
   LogIn,
   MailWarning,
   Pause,
   Play,
+  Sparkles,
   Trash2,
   Users,
 } from "lucide-react";
@@ -541,6 +543,43 @@ function DoneStep({
         <button type="button" className={secondaryBtn} disabled={busy} onClick={onLeave}>
           <Trash2 className="h-4 w-4" /> Leave the pool
         </button>
+      </div>
+
+      <div className="border-t border-bt-border pt-5 space-y-3">
+        <div className="font-condensed text-xs font-bold uppercase tracking-[0.2em] text-bt-muted">
+          While you wait
+        </div>
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+          <a
+            href={DISCORD_SERVER_URL}
+            target="_blank"
+            rel="noopener noreferrer"
+            className="group flex items-center gap-3 border border-bt-border bg-bt-elevated p-3 hover:border-bt-red transition-colors"
+          >
+            <DiscordMark className="h-5 w-5 shrink-0 text-[#5865F2]" />
+            <span className="min-w-0">
+              <span className="block font-condensed text-sm font-bold uppercase tracking-wider text-white">
+                Hang out in BelTeez Studio
+              </span>
+              <span className="block text-xs text-bt-muted">Match news and the #lfg channel land here.</span>
+            </span>
+          </a>
+          <Link
+            href="/wrapped"
+            className="group flex items-center gap-3 border border-bt-border bg-bt-elevated p-3 hover:border-bt-red transition-colors"
+          >
+            <Sparkles className="h-5 w-5 shrink-0 text-bt-red" />
+            <span className="min-w-0">
+              <span className="block font-condensed text-sm font-bold uppercase tracking-wider text-white">
+                Peek at Family Wrapped
+              </span>
+              <span className="block text-xs text-bt-muted">What a Steam Family&apos;s year looks like, in one card.</span>
+            </span>
+          </Link>
+        </div>
+        <Link href="/" className={primaryBtn}>
+          <Home className="h-4 w-4" /> Back to home
+        </Link>
       </div>
     </StepFrame>
   );
