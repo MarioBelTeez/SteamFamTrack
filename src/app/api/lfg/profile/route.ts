@@ -105,6 +105,9 @@ export async function PATCH(req: NextRequest) {
     if (action === "pause") {
       await setProfileStatus(db, profile.id, "paused", "user");
     } else if (action === "retry_dm") {
+      if (profile.status !== "dm_blocked") {
+        return lfgError(409, "not_blocked", "Your welcome DM isn't blocked.");
+      }
       await resetWelcomeDm(db, profile.id);
     } else {
       const snapshot = await fetchLfgSteamSnapshot(user.steamId64, apiKey);

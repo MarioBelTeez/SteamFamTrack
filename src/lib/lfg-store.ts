@@ -157,6 +157,7 @@ export async function resetWelcomeDm(db: SteamFamDb, id: string): Promise<void> 
       status: "active",
       paused_reason: null,
       welcome_dm_at: null,
+      welcome_dm_attempts: 0,
       updated_at: new Date().toISOString(),
     })
     .eq("id", id);
@@ -166,6 +167,21 @@ export async function resetWelcomeDm(db: SteamFamDb, id: string): Promise<void> 
 export async function deleteProfile(db: SteamFamDb, id: string): Promise<void> {
   const { error } = await db.from("lfg_profiles").delete().eq("id", id);
   if (error) fail("delete LFG profile", error.message);
+}
+
+/** "owner" when the account owns a family, "member" for an active (non-waitlist) member, else null. */
+export async function getFamilyRole(
+  db: SteamFamDb,
+  steamId64: string
+): Promise<"owner" | "member" | null> {
+  const { data, error } = await db
+    .from("families")
+    .select("id")
+    .eq("owner_steam_id64", steamId64)
+    .limit(1);
+  if (error) fail("check family ownership", error.message);
+  if ((data?.length ?? 0) > 0) return "owner";
+  return (await isActiveFamilyMember(db, steamId64)) ? "member" : null;
 }
 
 /** True when the account owns a family or is an active (non-waitlist) member of one. */

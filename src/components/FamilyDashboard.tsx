@@ -28,6 +28,7 @@ import { RegionSelect } from "@/components/RegionSelect";
 import { SaveFamilyModal } from "@/components/SaveFamilyModal";
 import { SiteFooter } from "@/components/SiteFooter";
 import { StartScreen } from "@/components/StartScreen";
+import { authErrorMessage, shouldShowStartScreen } from "@/lib/start-screen";
 import { SeatListingCard } from "@/components/lfg/SeatListingCard";
 import { SwapSimulator } from "@/components/SwapSimulator";
 import {
@@ -510,20 +511,9 @@ export function FamilyDashboard({
           showNotice(
             "Discord account linked! Your account now syncs across Web, Bot & Activity."
           );
-        } else if (authError === "steam_failed") {
-          setError("Steam sign-in could not be verified. Please try again.");
-        } else if (authError === "discord_not_configured") {
-          setError(
-            "Discord web sign-in is not configured on this server yet."
-          );
-        } else if (
-          authError === "discord_failed" ||
-          authError === "discord_state_invalid" ||
-          authError === "discord_link_failed"
-        ) {
-          setError(
-            "Discord sign-in or linking could not be verified. Please try again."
-          );
+        } else {
+          const message = authErrorMessage(authError);
+          if (message) setError(message);
         }
       });
     }
@@ -666,11 +656,14 @@ export function FamilyDashboard({
     window.history.replaceState(null, "", "/?start=track");
   };
 
-  const showStartScreen =
-    !hasActiveRoster &&
-    !initialFamily &&
-    !isDiscordActivity &&
-    startChoice === null;
+  const hasSavedFamilies = Boolean(myActiveFamily) || waitlistedFamilies.length > 0;
+  const showStartScreen = shouldShowStartScreen({
+    hasActiveRoster,
+    hasInitialFamily: Boolean(initialFamily),
+    isDiscordActivity,
+    startChoice,
+    hasSavedFamilies,
+  });
 
   const handleSaveMembers = async (
     nextMembers: FamilyMemberInput[],
@@ -1276,7 +1269,19 @@ export function FamilyDashboard({
             <Loader2 className="h-6 w-6 animate-spin text-bt-red" aria-label="Loading" />
           </div>
         ) : showStartScreen ? (
-          <StartScreen signedIn={Boolean(steamUser)} onTrack={handleStartTrack} />
+          <>
+            {(error || notice) && (
+              <div
+                role={error ? "alert" : "status"}
+                className={`mb-6 border px-4 py-3 text-sm text-white ${
+                  error ? "border-bt-red/60 bg-bt-red/10" : "border-emerald-500/40 bg-emerald-950/40"
+                }`}
+              >
+                {error ?? notice}
+              </div>
+            )}
+            <StartScreen signedIn={Boolean(steamUser)} onTrack={handleStartTrack} />
+          </>
         ) : !hasActiveRoster ? (
           <FamilyLaunchpad
             initialRegion={region}
@@ -1292,7 +1297,7 @@ export function FamilyDashboard({
                 : undefined
             }
             hasApiKey={hasApiKey}
-            variant={startChoice === "track" ? "guided" : "default"}
+            variant={startChoice === "track" && !hasSavedFamilies ? "guided" : "default"}
             steamUser={steamUser}
             discordLink={discordLink}
             canUseDiscordAuth={canUseDiscordAuth}

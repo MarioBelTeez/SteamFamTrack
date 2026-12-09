@@ -16,6 +16,7 @@ CREATE TABLE IF NOT EXISTS steamfam.lfg_profiles (
     CHECK (status IN ('active', 'paused', 'dm_blocked')),
   paused_reason TEXT CHECK (paused_reason IN ('user', 'matched', 'private')),
   welcome_dm_at TIMESTAMPTZ,
+  welcome_dm_attempts INT NOT NULL DEFAULT 0,
   data_refreshed_at TIMESTAMPTZ NOT NULL DEFAULT now(),
   created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
   updated_at TIMESTAMPTZ NOT NULL DEFAULT now(),

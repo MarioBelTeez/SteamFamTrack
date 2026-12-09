@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 
 const {
   clearSteamCheckCaches,
+  fetchWishlistAppids,
   getFamilyWishlists,
   getPopularSteamDiscounts,
   parseGameQuery,
@@ -234,5 +235,18 @@ describe("getFamilyWishlists", () => {
     // Second call should reuse memberWishlistCache (no extra IWishlistService calls)
     await getFamilyWishlists({ members, region: "us" });
     assert.equal(wishlistFetches, 3);
+  });
+});
+
+describe("fetchWishlistAppids", () => {
+  it("bypasses the wishlist cache so an LFG re-check sees fresh data", async () => {
+    let call = 0;
+    globalThis.fetch = (async () => {
+      call += 1;
+      const items = call === 1 ? [] : [{ appid: 570, priority: 1 }];
+      return new Response(JSON.stringify({ response: { items } }), { status: 200 });
+    }) as typeof fetch;
+    assert.deepEqual(await fetchWishlistAppids("76561198000000001"), []);
+    assert.deepEqual(await fetchWishlistAppids("76561198000000001"), [570]);
   });
 });

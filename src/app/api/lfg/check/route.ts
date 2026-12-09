@@ -3,8 +3,8 @@ import { getLfgContext, lfgError, lfgJson } from "@/lib/lfg-api";
 import { fetchLfgSteamSnapshot } from "@/lib/lfg-steam";
 import {
   getDiscordLinkWithMembership,
+  getFamilyRole,
   getSoloProfile,
-  isActiveFamilyMember,
 } from "@/lib/lfg-store";
 
 export async function GET(req: NextRequest) {
@@ -19,15 +19,16 @@ export async function GET(req: NextRequest) {
       countryHint: null,
       discord: { linked: false, username: null, belteezMember: null },
       inFamily: false,
+      familyRole: null,
       profile: null,
     });
   }
 
   try {
-    const [snapshot, link, inFamily, profile] = await Promise.all([
+    const [snapshot, link, familyRole, profile] = await Promise.all([
       fetchLfgSteamSnapshot(user.steamId64, apiKey),
       getDiscordLinkWithMembership(db, user.steamId64),
-      isActiveFamilyMember(db, user.steamId64),
+      getFamilyRole(db, user.steamId64),
       getSoloProfile(db, user.steamId64),
     ]);
     return lfgJson({
@@ -39,7 +40,8 @@ export async function GET(req: NextRequest) {
         username: link?.discordUsername ?? null,
         belteezMember: link?.belteezMember ?? null,
       },
-      inFamily,
+      inFamily: familyRole !== null,
+      familyRole,
       profile,
     });
   } catch (err) {

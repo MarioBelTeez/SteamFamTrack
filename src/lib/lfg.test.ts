@@ -10,6 +10,7 @@ const {
   COUNTRY_CODES,
   countryName,
   isCountryCode,
+  seatsComplete,
 } = (await import(`./lfg${".ts"}`)) as typeof import("./lfg");
 
 describe("countries", () => {
@@ -182,5 +183,15 @@ describe("parseSoloProfileInput", () => {
 describe("BELTEEZ_GUILD_ID", () => {
   it("is the BelTeez Studio guild", () => {
     assert.equal(BELTEEZ_GUILD_ID, "1330555292806811648");
+  });
+});
+
+describe("seatsComplete", () => {
+  it("is true when every seat is free now or has a date", () => {
+    assert.equal(seatsComplete([{ unlocksOn: null }, { unlocksOn: "2027-01-01" }]), true);
+  });
+  it("is false when a seat has an empty date or there are no seats", () => {
+    assert.equal(seatsComplete([{ unlocksOn: "" }]), false);
+    assert.equal(seatsComplete([]), false);
   });
 });

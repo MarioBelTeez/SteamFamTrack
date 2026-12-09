@@ -5,7 +5,7 @@ import { Check, ChevronDown, ChevronUp, Loader2, Plus, Trash2, UserPlus, X } fro
 import { CountryPicker } from "@/components/lfg/CountryPicker";
 import { PrivacyGuide } from "@/components/lfg/PrivacyGuide";
 import { DISCORD_SERVER_URL } from "@/lib/community-links";
-import { countryName, MAX_FAMILY_MEMBERS, type LfgVisibility, type OpenSeat } from "@/lib/lfg";
+import { countryName, MAX_FAMILY_MEMBERS, seatsComplete, type LfgVisibility, type OpenSeat } from "@/lib/lfg";
 import type { LfgProfileRow } from "@/lib/lfg-store";
 
 interface ListingState {
@@ -105,7 +105,7 @@ export function SeatListingCard({ familyId }: { familyId: string }) {
   const discordHref = `/api/auth/discord?returnTo=${encodeURIComponent(RETURN_TO)}`;
   const ready =
     Boolean(country) &&
-    seats.length > 0 &&
+    seatsComplete(seats) &&
     privateMembers.length === 0 &&
     state?.discord.linked === true &&
     state.discord.belteezMember === true;

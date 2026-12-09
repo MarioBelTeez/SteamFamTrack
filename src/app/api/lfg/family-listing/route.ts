@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
+import { checkRateLimit } from "@/lib/rate-limit";
 import type { SteamFamDb } from "@/lib/family-access";
 import { normalizeCountry, parseOpenSeats, type LfgVisibility } from "@/lib/lfg";
 import {
@@ -75,6 +76,12 @@ async function snapshotMembers(
   );
 }
 
+/** Each listing check costs up to 18 Steam calls (6 members x 3), so cap it per account. */
+function familyListingLimited(steamId64: string): NextResponse | null {
+  if (checkRateLimit(`lfg-family:${steamId64}`, 6, 60_000).allowed) return null;
+  return lfgError(429, "rate_limited", "Too many checks. Wait a minute and try again.");
+}
+
 async function resolveOwner(
   db: SteamFamDb,
   steamId64: string
@@ -92,6 +99,8 @@ export async function GET(req: NextRequest) {
   if (ctx instanceof NextResponse) return ctx;
   const { user, db, apiKey } = ctx;
   if (!user) return lfgError(401, "not_signed_in", "Sign in with Steam first.");
+  const limited = familyListingLimited(user.steamId64);
+  if (limited) return limited;
 
   try {
     const family = await resolveOwner(db, user.steamId64);
@@ -131,6 +140,8 @@ export async function POST(req: NextRequest) {
   if (!body || typeof body !== "object") {
     return lfgError(400, "invalid_input", "Invalid request payload.");
   }
+  const limited = familyListingLimited(user.steamId64);
+  if (limited) return limited;
 
   try {
     const family = await resolveOwner(db, user.steamId64);

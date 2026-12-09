@@ -426,11 +426,12 @@ export async function getPopularSteamDiscounts(
 }
 
 async function fetchMemberWishlistItems(
-  steamId64: string
+  steamId64: string,
+  opts: { bypassCache?: boolean } = {}
 ): Promise<Array<{ appid: number; priority: number }>> {
   const now = Date.now();
   const cached = memberWishlistCache.get(steamId64);
-  if (cached && cached.expiresAt > now) {
+  if (!opts.bypassCache && cached && cached.expiresAt > now) {
     return cached.items;
   }
 
@@ -475,7 +476,8 @@ export async function fetchWishlistAppids(
   steamId64: string
 ): Promise<number[] | null> {
   try {
-    const items = await fetchMemberWishlistItems(steamId64);
+    // LFG re-checks must see a wishlist the user just made public, so skip the 5-minute cache.
+    const items = await fetchMemberWishlistItems(steamId64, { bypassCache: true });
     return items.map((item) => item.appid);
   } catch {
     return null;

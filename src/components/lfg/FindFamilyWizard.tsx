@@ -19,6 +19,7 @@ import { PrivacyGuide } from "@/components/lfg/PrivacyGuide";
 import { DiscordMark } from "@/components/DiscordMark";
 import { DISCORD_SERVER_URL } from "@/lib/community-links";
 import { countryName, type LfgSeeking, type LfgVisibility } from "@/lib/lfg";
+import { authErrorMessage } from "@/lib/start-screen";
 import type { LfgProfileRow } from "@/lib/lfg-store";
 
 interface CheckResponse {
@@ -27,6 +28,7 @@ interface CheckResponse {
   countryHint: string | null;
   discord: { linked: boolean; username: string | null; belteezMember: boolean | null };
   inFamily: boolean;
+  familyRole: "owner" | "member" | null;
   profile: LfgProfileRow | null;
 }
 
@@ -105,10 +107,16 @@ export function FindFamilyWizard() {
 
   useEffect(() => {
     let cancelled = false;
+    const params = new URLSearchParams(window.location.search);
+    const authMessage = authErrorMessage(params.get("authError"));
+    if (params.has("authError") || params.has("discordLinked")) {
+      window.history.replaceState(null, "", RETURN_TO);
+    }
     fetchCheck()
       .then((data) => {
         if (cancelled) return;
         applyCheck(data);
+        if (authMessage) setError(authMessage);
         if (restored.current) return;
         restored.current = true;
         const saved = loadSaved();
@@ -283,14 +291,25 @@ export function FindFamilyWizard() {
     );
   } else if (check.inFamily) {
     body = (
-      <StepFrame
-        title="You're already in a Steam Family"
-        lead="LFG is for players looking for a family. If you own a family with free seats, list them from your dashboard so players can find you."
-      >
-        <Link href="/" className={primaryBtn}>
-          Open my dashboard <ArrowRight className="h-5 w-5" />
-        </Link>
-      </StepFrame>
+      check.familyRole === "owner" ? (
+        <StepFrame
+          title="You already own a Steam Family"
+          lead="LFG is for players looking for a family. Got free seats? Open your dashboard and use List your open seats so players in your country can find you."
+        >
+          <Link href="/" className={primaryBtn}>
+            List your open seats <ArrowRight className="h-5 w-5" />
+          </Link>
+        </StepFrame>
+      ) : (
+        <StepFrame
+          title="You're already in a Steam Family"
+          lead="LFG is for players looking for a family. Your family's owner can list any free seats from their dashboard."
+        >
+          <Link href="/" className={secondaryBtn}>
+            Back to SteamFT
+          </Link>
+        </StepFrame>
+      )
     );
   } else {
     stepIndex = STEPS.indexOf(step);

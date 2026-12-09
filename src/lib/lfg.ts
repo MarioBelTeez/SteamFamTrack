@@ -146,3 +146,8 @@ export function parseSoloProfileInput(
   }
   return { country, seeking: body.seeking as LfgSeeking };
 }
+
+/** True when the seat editor has at least one seat and every seat is "free now" or has a date. */
+export function seatsComplete(seats: Array<{ unlocksOn: string | null }>): boolean {
+  return seats.length > 0 && seats.every((s) => s.unlocksOn === null || s.unlocksOn.trim() !== "");
+}
