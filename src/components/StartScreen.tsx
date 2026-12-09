@@ -20,7 +20,7 @@ const CREW: { name: string; games: number; mood: Mood }[] = [
 const SLACKER_RED = "#FF2D4A";
 const GOLD = "#FFC83D";
 const FACE_INK = "#0B1320";
-const BAR_MAX_PX = 170;
+const BAR_MAX_PX = 200;
 
 const FACE_PATHS: Record<Mood, ReactNode> = {
   happy: <path d="M17 26q4-6 8 0M35 26q4-6 8 0M18 37q12 13 24 0" />,
@@ -77,7 +77,7 @@ function SlackerChart() {
   const max = CREW[0].games;
   return (
     <div
-      className="p5-frame bg-bt-border max-w-md w-full lg:justify-self-end rotate-1"
+      className="p5-frame bg-bt-border max-w-xl lg:max-w-2xl w-full lg:justify-self-end rotate-1"
       aria-hidden="true"
     >
       <div className="bg-bt-surface px-4 sm:px-6 pt-5 pb-4">
@@ -103,11 +103,11 @@ function SlackerChart() {
                     bro...
                   </span>
                 ) : null}
-                {top ? <Crown className="mb-0.5 w-7 sm:w-9" /> : null}
+                {top ? <Crown className="mb-0.5 w-7 sm:w-9 lg:w-11" /> : null}
                 <Face
                   mood={mood}
                   color={slacker ? SLACKER_RED : top ? GOLD : "#D6E6F7"}
-                  className={`mb-1.5 w-8 sm:w-10 ${slacker ? "-rotate-[18deg]" : ""}`}
+                  className={`mb-1.5 w-8 sm:w-10 lg:w-12 ${slacker ? "-rotate-[18deg]" : ""}`}
                 />
                 <div
                   className="sft-bar-grow flex w-full justify-center rounded-lg pt-1.5 font-condensed text-sm sm:text-lg font-bold"
@@ -188,7 +188,7 @@ export function StartScreen({
               "radial-gradient(ellipse 55% 60% at 78% 62%, rgb(var(--bt-accent-rgb) / 0.16), transparent 70%)",
           }}
         />
-        <div className="grid grid-cols-1 lg:grid-cols-2 gap-10 lg:gap-16 items-center min-w-0 min-h-[min(640px,calc(100svh-180px))] py-6">
+        <div className="grid grid-cols-1 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.1fr)] gap-10 lg:gap-12 items-center min-w-0 py-8 lg:py-12">
           <div className="space-y-7">
             <h1
               className="font-display uppercase leading-[0.88] tracking-wide text-white -rotate-3 origin-bottom-left pt-2"
@@ -250,7 +250,7 @@ export function StartScreen({
         </div>
       </div>
 
-      <div className="mt-10 grid grid-cols-1 md:grid-cols-3 gap-3">
+      <div className="mt-6 grid grid-cols-1 md:grid-cols-3 gap-3">
         {FEATURES.map(({ icon: Icon, title, detail }) => (
           <div
             key={title}

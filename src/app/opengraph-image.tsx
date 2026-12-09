@@ -3,7 +3,7 @@ import path from "node:path";
 import { ImageResponse } from "next/og";
 
 export const alt =
-  "SteamFT: who's slacking? See who adds games to your Steam Family and who never does";
+  "SteamFT: got a Steam Family yet? Find one, or find out who's slacking in yours";
 
 export const size = {
   width: 1200,
@@ -40,12 +40,6 @@ function svg(width: number, height: number, body: string) {
   const markup = `<svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="${height}" viewBox="0 0 ${width} ${height}" fill="none">${body}</svg>`;
   return `data:image/svg+xml;base64,${Buffer.from(markup).toString("base64")}`;
 }
-
-const CROSSHAIR = svg(
-  100,
-  100,
-  `<g stroke="${RED}" stroke-width="9" stroke-linecap="round"><circle cx="50" cy="50" r="31"/><path d="M50 4v30M50 66v30M4 50h30M66 50h30"/></g><circle cx="50" cy="50" r="6" fill="${RED}"/>`,
-);
 
 const CROWN = svg(
   64,
@@ -90,27 +84,21 @@ export default async function OpenGraphImage() {
           <div style={{ display: "flex", fontSize: 38, fontWeight: 700 }}>SteamFT</div>
         </div>
 
-        <div style={{ display: "flex", flexDirection: "column", position: "absolute", left: 58, top: 154, transform: "rotate(-4deg)" }}>
-          <div style={{ display: "flex", fontSize: 124, fontWeight: 700, lineHeight: 1, letterSpacing: 4, marginBottom: 2, textShadow: `7px 7px 0 ${RED}` }}>
-            WHO’S
+        <div style={{ display: "flex", flexDirection: "column", position: "absolute", left: 58, top: 160, transform: "rotate(-3deg)" }}>
+          <div style={{ display: "flex", fontSize: 96, fontWeight: 700, lineHeight: 1, letterSpacing: 2, textShadow: `6px 6px 0 ${RED}` }}>
+            GOT A STEAM
           </div>
-          {/* A dotless i, with a crosshair where the dot goes */}
-          <div style={{ display: "flex", fontSize: 172, fontWeight: 700, lineHeight: 1, textShadow: `9px 9px 0 ${RED}` }}>
-            <div style={{ display: "flex" }}>slack</div>
-            <div style={{ display: "flex", position: "relative" }}>
-              <div style={{ display: "flex" }}>ı</div>
-              <img src={CROSSHAIR} width={76} height={76} style={{ position: "absolute", top: -14, left: "50%", marginLeft: -38 }} />
-            </div>
-            <div style={{ display: "flex" }}>ng?</div>
+          <div style={{ display: "flex", fontSize: 128, fontWeight: 700, lineHeight: 1, letterSpacing: 2, textShadow: `8px 8px 0 ${RED}` }}>
+            FAMILY YET?
           </div>
         </div>
 
-        <div style={{ display: "flex", flexDirection: "column", alignItems: "flex-start", position: "absolute", left: 64, top: 492 }}>
-          <div style={{ display: "flex", background: RED, padding: "4px 18px 8px", fontSize: 40, fontWeight: 700, letterSpacing: 1, transform: "rotate(-2deg)" }}>
-            SOMEONE NEVER BUYS ANYTHING.
+        <div style={{ display: "flex", flexDirection: "column", alignItems: "flex-start", position: "absolute", left: 64, top: 432 }}>
+          <div style={{ display: "flex", background: RED, padding: "4px 18px 8px", fontSize: 38, fontWeight: 700, letterSpacing: 1, transform: "rotate(-2deg)" }}>
+            FIND ONE. OR FIND OUT WHO’S SLACKING.
           </div>
-          <div style={{ display: "flex", fontSize: 40, fontWeight: 700, color: BLUE, marginTop: 14, letterSpacing: 3 }}>
-            FIND OUT WHO.
+          <div style={{ display: "flex", fontSize: 36, fontWeight: 700, color: BLUE, marginTop: 18, letterSpacing: 3 }}>
+            FREE AT STEAMFT.COM
           </div>
         </div>
 
