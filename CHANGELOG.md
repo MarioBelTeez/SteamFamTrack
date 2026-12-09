@@ -2,6 +2,18 @@
 
 All notable releases of **SteamFamTrack** (Web App, Discord Activity, and `SteamFT` Discord Bot) are documented here.
 
+## [v1.3.0] - 2026-12-09
+### Added
+- **New start screen:** First-time visitors now see one question, "Got a Steam Family yet?", with two buttons: **Not yet, find me one** and **Yes, let's track it**. The feature list and FAQ moved below the fold.
+- **Looking for a Family (`steamft.com/lfg`):** A short guided signup puts you in the LFG pool: confirm your Steam store country, pass the profile check, pick what you're after (join a family, start one, or either), and connect Discord. Matching opens in the next release; the pool fills now.
+- **List your open seats:** Family owners with fewer than 6 members can list open seats (free now or with the unlock date from Steam) from the dashboard.
+- **Welcome DM:** The `SteamFT` bot DMs everyone who joins the pool, and the site tells you if your DMs are turned off.
+- **Guided Track flow:** "Yes, let's track it" signs you in and walks you through adding members and join dates.
+
+### Requirements
+- LFG requires a **fully public** Steam profile: profile, game details and wishlist (with at least one game). For family listings, every member must be fully public. The tracker itself still works with private members.
+- LFG requires a linked Discord account and membership in the BelTeez Studio Discord server, so the bot can DM you matches.
+
 ## [v1.2.0] — 2026-11-29
 ### Added
 - **`/profile` Flex Card v2 (`/api/og/profile`):** Real Steam header art next to every Top 5 Valuable and Most Played game, with a CDN fallback chain (Fastly → Cloudflare → capsule) and a branded monogram tile when art can't load. New `view` parameter (`overview`, `value`, `played`): the spotlight views show the #1 game as a hero with a share-of-catalog / share-of-playtime meter. Bundled Bebas Neue + Barlow Condensed (OFL) for BelTeez Studio typography, plus a `STEAMFT.COM` footer watermark.
