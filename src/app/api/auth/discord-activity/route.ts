@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
+import { upsertDiscordSteamLink } from "@/lib/discord-links";
 import { checkRateLimit, getClientIp } from "@/lib/rate-limit";
 import {
   STEAM_SESSION_COOKIE,
@@ -170,9 +171,13 @@ export async function POST(req: NextRequest) {
 
   const steamId64 =
     typeof linkRow?.steam_id64 === "string" ? linkRow.steam_id64.trim() : "";
+  const discordUsername =
+    discordUser.username?.trim() ||
+    discordUser.global_name?.trim() ||
+    null;
 
   if (!steamId64) {
-    const linkToken = signDiscordLinkToken(discordUser.id);
+    const linkToken = signDiscordLinkToken(discordUser.id, { discordUsername });
     return NextResponse.json(
       {
         linked: false,
@@ -188,6 +193,14 @@ export async function POST(req: NextRequest) {
   }
 
   const steamUser = await fetchSteamUserProfile(steamId64);
+  if (discordUsername) {
+    await upsertDiscordSteamLink(db, {
+      discordUserId: discordUser.id,
+      discordUsername,
+      steamId64,
+      steamInput: steamUser.profileUrl,
+    });
+  }
   const sessionToken = signSteamSession(steamUser);
   const origin = getPublicOrigin(req);
 

@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
+import { getDiscordLinkBySteamId } from "@/lib/discord-links";
 import { getSteamUserFromRequest, loadFamilyRecord } from "@/lib/family-access";
 import { getSteamFamDb } from "@/lib/supabase";
 import { isValidThemeId, type ThemeId } from "@/lib/themes";
@@ -9,11 +10,16 @@ import {
 } from "@/lib/types";
 
 export async function GET(req: NextRequest) {
+  const discordOAuthConfigured = Boolean(
+    process.env.DISCORD_CLIENT_SECRET?.trim()
+  );
   const user = getSteamUserFromRequest(req);
   if (!user) {
     return NextResponse.json(
       {
         user: null,
+        discordLink: null,
+        discordOAuthConfigured,
         preferredRegion: null,
         preferredTheme: null,
         activeFamily: null,
@@ -38,6 +44,7 @@ export async function GET(req: NextRequest) {
     { data: ownedRows, error: ownedErr },
     { data: memberRows, error: memErr },
     { data: prefRow },
+    discordLink,
   ] = await Promise.all([
     db
       .from("families")
@@ -52,6 +59,7 @@ export async function GET(req: NextRequest) {
       .select("preferred_region, preferred_theme")
       .eq("steam_id64", user.steamId64)
       .maybeSingle(),
+    getDiscordLinkBySteamId(db, user.steamId64),
   ]);
 
   const preferredRegion: SteamRegion | null =
@@ -99,7 +107,15 @@ export async function GET(req: NextRequest) {
   );
 
   return NextResponse.json(
-    { user, preferredRegion, preferredTheme, activeFamily, waitlistedIn },
+    {
+      user,
+      discordLink,
+      discordOAuthConfigured,
+      preferredRegion,
+      preferredTheme,
+      activeFamily,
+      waitlistedIn,
+    },
     {
       status: 200,
       headers: { "Cache-Control": "no-store" },

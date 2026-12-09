@@ -36,15 +36,24 @@ const LINK_REQUIRED_MESSAGE =
 
 const DISCORD_LINK_TTL_MS = 10 * 60 * 1000;
 
-function signDiscordLinkToken(discordUserId: string): string | null {
+function signDiscordLinkToken(
+  discordUserId: string,
+  discordUsername?: string | null
+): string | null {
   const secret =
     process.env.DISCORD_LINK_SECRET?.trim() ||
     process.env.SUPABASE_SERVICE_ROLE_KEY?.trim();
   if (!secret) return null;
 
+  const cleanUsername =
+    typeof discordUsername === "string" && discordUsername.trim()
+      ? discordUsername.trim().slice(0, 64)
+      : undefined;
+
   const payloadB64 = Buffer.from(
     JSON.stringify({
       discordUserId,
+      ...(cleanUsername ? { discordUsername: cleanUsername } : {}),
       exp: Date.now() + DISCORD_LINK_TTL_MS,
     }),
     "utf8"
@@ -367,6 +376,11 @@ export async function handleInteraction(
     return;
   }
 
+  if (interaction.commandName === "unlink") {
+    await handleUnlink(interaction);
+    return;
+  }
+
   const restriction = getBotChannelRestriction();
   if (
     restriction &&
@@ -417,7 +431,10 @@ export async function handleInteraction(
 async function handleLink(
   interaction: ChatInputCommandInteraction
 ): Promise<void> {
-  const token = signDiscordLinkToken(interaction.user.id);
+  const token = signDiscordLinkToken(
+    interaction.user.id,
+    interaction.user.username
+  );
   if (!token) {
     await interaction.reply({
       content:
@@ -453,6 +470,62 @@ async function handleLink(
   await interaction.reply({
     embeds: [embed],
     components: [row],
+    ephemeral: true,
+  });
+}
+
+async function handleUnlink(
+  interaction: ChatInputCommandInteraction
+): Promise<void> {
+  const db = getSupabaseClient();
+  if (!db) {
+    await interaction.reply({
+      content:
+        "Supabase is not configured on this bot (`SUPABASE_URL` / `SUPABASE_SERVICE_ROLE_KEY` missing).",
+      ephemeral: true,
+    });
+    return;
+  }
+
+  const { data: existing, error: readErr } = await db
+    .from("discord_links")
+    .select("steam_id64")
+    .eq("discord_user_id", interaction.user.id)
+    .maybeSingle();
+
+  if (readErr) {
+    await interaction.reply({
+      content: `Failed to check Discord link: ${readErr.message}`,
+      ephemeral: true,
+    });
+    return;
+  }
+
+  if (!existing) {
+    await interaction.reply({
+      content:
+        "Your Discord account is not currently linked to a SteamFT account. Run `/link` or sign in at `https://steamft.com` anytime to link them.",
+      ephemeral: true,
+    });
+    return;
+  }
+
+  const { error: delErr } = await db
+    .from("discord_links")
+    .delete()
+    .eq("discord_user_id", interaction.user.id);
+
+  if (delErr) {
+    await interaction.reply({
+      content: `Failed to unlink Discord account: ${delErr.message}`,
+      ephemeral: true,
+    });
+    return;
+  }
+
+  await interaction.reply({
+    content:
+      "Unlinked your Discord account from SteamFT. Your saved Steam Family data is untouched, and you can re-link anytime via `/link` or on `https://steamft.com`.",
     ephemeral: true,
   });
 }

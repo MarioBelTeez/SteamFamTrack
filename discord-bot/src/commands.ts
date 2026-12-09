@@ -25,6 +25,14 @@ export const commands = [
     .setContexts(contexts),
 
   new SlashCommandBuilder()
+    .setName("unlink")
+    .setDescription(
+      "Unlink your Discord account from your SteamFT account (can re-link anytime)"
+    )
+    .setIntegrationTypes(integrationTypes)
+    .setContexts(contexts),
+
+  new SlashCommandBuilder()
     .setName("family")
     .setDescription("Inspect your Steam Family catalog, snapshots, swaps, and waitlist")
     .setIntegrationTypes(integrationTypes)

@@ -3,6 +3,7 @@
 import { FormEvent, useCallback, useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
+import { DiscordMark } from "@/components/DiscordMark";
 import { RegionSelect } from "@/components/RegionSelect";
 import { SiteFooter } from "@/components/SiteFooter";
 import { HeaderThemeSwitcher } from "@/components/ThemePicker";
@@ -136,6 +137,7 @@ export function WrappedStudio({ hasApiKey = true }: { hasApiKey?: boolean }) {
   const [selectedSlug, setSelectedSlug] = useState(initialSlug);
 
   const [steamUser, setSteamUser] = useState<AuthMeUser | null>(null);
+  const [discordOAuthConfigured, setDiscordOAuthConfigured] = useState(false);
   const [savedFamilies, setSavedFamilies] = useState<SavedFamilyShortcut[]>([]);
 
   const [loading, setLoading] = useState(false);
@@ -302,7 +304,11 @@ export function WrappedStudio({ hasApiKey = true }: { hasApiKey?: boolean }) {
         if (cancelled) return;
         const meJson = (await meRes.json().catch(() => ({}))) as {
           user?: AuthMeUser | null;
+          discordOAuthConfigured?: boolean;
         };
+        if (typeof meJson.discordOAuthConfigured === "boolean") {
+          setDiscordOAuthConfigured(meJson.discordOAuthConfigured);
+        }
         const famJson = (await famRes.json().catch(() => ({}))) as {
           families?: SavedFamilyShortcut[];
         };
@@ -560,13 +566,26 @@ export function WrappedStudio({ hasApiKey = true }: { hasApiKey?: boolean }) {
                 </span>
               </div>
             ) : (
-              <a
-                href="/api/auth/steam?returnTo=/wrapped"
-                className="inline-flex items-center gap-1.5 px-3 py-1.5 bg-bt-elevated hover:bg-bt-red border border-bt-border hover:border-bt-red font-mono text-xs uppercase tracking-wider text-white transition-colors"
-              >
-                <LogIn className="h-3.5 w-3.5" />
-                <span>Sign in</span>
-              </a>
+              <div className="flex items-center gap-1.5">
+                <a
+                  href="/api/auth/steam?returnTo=/wrapped"
+                  className="cursor-pointer inline-flex items-center gap-1.5 px-3 py-1.5 bg-bt-elevated hover:bg-bt-red border border-bt-border hover:border-bt-red font-mono text-xs uppercase tracking-wider text-white transition-colors"
+                >
+                  <LogIn className="h-3.5 w-3.5" />
+                  <span className="hidden sm:inline">Steam</span>
+                  <span className="sm:hidden">Sign in</span>
+                </a>
+                {discordOAuthConfigured && (
+                  <a
+                    href="/api/auth/discord?returnTo=/wrapped"
+                    data-keep-white="true"
+                    className="cursor-pointer inline-flex items-center gap-1.5 px-3 py-1.5 bg-[#5865F2] hover:bg-[#4752C4] border border-[#5865F2]/70 font-mono text-xs uppercase tracking-wider text-white transition-colors"
+                  >
+                    <DiscordMark className="h-3.5 w-3.5" />
+                    <span>Discord</span>
+                  </a>
+                )}
+              </div>
             )}
           </div>
         </div>

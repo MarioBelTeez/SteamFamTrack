@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import { DiscordMark } from "@/components/DiscordMark";
 import { SteamSessionUser } from "@/components/MemberEditorModal";
 import { readAcquisitionSource } from "@/lib/attribution";
 import {
@@ -19,6 +20,7 @@ interface SaveFamilyModalProps {
   waitlist: FamilyMemberInput[];
   analysis: FamilyAnalysis | null;
   steamUser?: SteamSessionUser | null;
+  canUseDiscordAuth?: boolean;
   onSteamSignIn?: (e: React.MouseEvent<HTMLAnchorElement>) => void;
   onSaved?: (family: SavedFamilyData) => void;
 }
@@ -31,6 +33,7 @@ export function SaveFamilyModal({
   waitlist,
   analysis,
   steamUser = null,
+  canUseDiscordAuth = false,
   onSteamSignIn,
   onSaved,
 }: SaveFamilyModalProps) {
@@ -125,7 +128,7 @@ export function SaveFamilyModal({
                 automatically see it when they sign in with Steam.
               </div>
 
-              <div className="flex items-center justify-end gap-3 border-t border-bt-border pt-4">
+              <div className="flex flex-wrap items-center justify-end gap-2.5 border-t border-bt-border pt-4">
                 <button
                   type="button"
                   onClick={handleClose}
@@ -133,6 +136,16 @@ export function SaveFamilyModal({
                 >
                   Cancel
                 </button>
+                {canUseDiscordAuth && (
+                  <a
+                    href="/api/auth/discord"
+                    data-keep-white="true"
+                    className="p5-btn cursor-pointer inline-flex items-center gap-2 bg-[#5865F2] px-4 py-2 font-condensed text-xs font-bold uppercase tracking-widest text-white hover:bg-[#4752C4] transition-colors"
+                  >
+                    <DiscordMark className="h-3.5 w-3.5" />
+                    <span>Sign in with Discord</span>
+                  </a>
+                )}
                 <a
                   href="/api/auth/steam"
                   onClick={onSteamSignIn}

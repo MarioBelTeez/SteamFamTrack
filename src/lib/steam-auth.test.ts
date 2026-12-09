@@ -4,10 +4,15 @@ import crypto from "node:crypto";
 
 const {
   STEAM_SESSION_COOKIE,
+  DISCORD_OAUTH_STATE_COOKIE,
   signSteamSession,
   verifySteamSession,
   signDiscordLinkToken,
   verifyDiscordLinkToken,
+  sanitizeReturnTo,
+  signDiscordOAuthState,
+  verifyDiscordOAuthState,
+  buildDiscordAuthorizeUrl,
   buildSteamOpenIdUrl,
   extractSteamIdFromClaimedId,
   verifySteamOpenIdCallback,
@@ -227,11 +232,21 @@ describe("getPublicOrigin", () => {
 });
 
 describe("discord link token signing & verification", () => {
-  it("round-trips a valid Discord link token", () => {
+  it("round-trips a valid Discord link token with or without username", () => {
     const secret = "discord-link-secret";
     const token = signDiscordLinkToken("123456789012345678", secret);
     assert.deepEqual(verifyDiscordLinkToken(token, secret), {
       discordUserId: "123456789012345678",
+      discordUsername: null,
+    });
+
+    const tokenWithUser = signDiscordLinkToken("123456789012345678", {
+      secret,
+      discordUsername: "  supermario  ",
+    });
+    assert.deepEqual(verifyDiscordLinkToken(tokenWithUser, secret), {
+      discordUserId: "123456789012345678",
+      discordUsername: "supermario",
     });
   });
 
@@ -263,5 +278,59 @@ describe("discord link token signing & verification", () => {
       url.searchParams.get("openid.return_to"),
       "https://steamfam.example/api/auth/steam/callback?discord_link=abc"
     );
+  });
+});
+
+describe("discord web OAuth2 CSRF state & returnTo sanitization", () => {
+  it("exports expected OAuth state cookie name", () => {
+    assert.equal(DISCORD_OAUTH_STATE_COOKIE, "sft_discord_oauth_state");
+  });
+
+  it("sanitizes returnTo paths against open redirects", () => {
+    assert.equal(sanitizeReturnTo("/wrapped"), "/wrapped");
+    assert.equal(sanitizeReturnTo("/wrapped?mode=family"), "/wrapped?mode=family");
+    assert.equal(sanitizeReturnTo(null), "/");
+    assert.equal(sanitizeReturnTo(""), "/");
+    assert.equal(sanitizeReturnTo("https://evil.example"), "/");
+    assert.equal(sanitizeReturnTo("//evil.example"), "/");
+    assert.equal(sanitizeReturnTo("/\\evil.example"), "/");
+    assert.equal(sanitizeReturnTo("/ok\r\nSet-Cookie: bad=1"), "/");
+  });
+
+  it("round-trips signed OAuth state and enforces exact cookie == query match", () => {
+    const secret = "oauth-state-secret";
+    const stateA = signDiscordOAuthState("/wrapped", secret);
+    const stateB = signDiscordOAuthState("/wrapped", secret);
+
+    assert.notEqual(stateA, stateB); // unique random nonce per request
+    assert.deepEqual(verifyDiscordOAuthState(stateA, stateA, secret), {
+      returnTo: "/wrapped",
+    });
+
+    // Mismatched cookie vs query state (CSRF attempt) must fail even if both are validly signed
+    assert.equal(verifyDiscordOAuthState(stateA, stateB, secret), null);
+    assert.equal(verifyDiscordOAuthState(stateA, stateA, "wrong-secret"), null);
+    assert.equal(verifyDiscordOAuthState(null, stateA, secret), null);
+  });
+
+  it("builds a valid Discord OAuth2 identify authorize URL", () => {
+    const raw = buildDiscordAuthorizeUrl({
+      clientId: "1575252351776989296",
+      redirectUri: "https://steamft.com/api/auth/discord/callback",
+      state: "signed.state",
+    });
+    const parsed = new URL(raw);
+    assert.equal(
+      parsed.origin + parsed.pathname,
+      "https://discord.com/api/oauth2/authorize"
+    );
+    assert.equal(parsed.searchParams.get("client_id"), "1575252351776989296");
+    assert.equal(
+      parsed.searchParams.get("redirect_uri"),
+      "https://steamft.com/api/auth/discord/callback"
+    );
+    assert.equal(parsed.searchParams.get("response_type"), "code");
+    assert.equal(parsed.searchParams.get("scope"), "identify");
+    assert.equal(parsed.searchParams.get("state"), "signed.state");
   });
 });

@@ -1,9 +1,11 @@
 import { NextRequest, NextResponse } from "next/server";
+import { upsertDiscordSteamLink } from "@/lib/discord-links";
 import {
   STEAM_SESSION_COOKIE,
   buildSteamSessionCookieOptions,
   fetchSteamUserProfile,
   getPublicOrigin,
+  sanitizeReturnTo,
   signSteamSession,
   verifyDiscordLinkToken,
   verifySteamOpenIdCallback,
@@ -47,10 +49,16 @@ function renderDiscordLinkHtml(opts: {
 export async function GET(req: NextRequest) {
   const origin = getPublicOrigin(req);
   const url = new URL(req.url);
+  const returnTo = sanitizeReturnTo(url.searchParams.get("returnTo"));
+  const isWebSource = url.searchParams.get("source") === "web";
 
   const steamId64 = await verifySteamOpenIdCallback(url.searchParams);
   if (!steamId64) {
-    return NextResponse.redirect(`${origin}/?authError=steam_failed`, 302);
+    const sep = returnTo.includes("?") ? "&" : "?";
+    return NextResponse.redirect(
+      `${origin}${returnTo}${sep}authError=steam_failed`,
+      302
+    );
   }
 
   const user = await fetchSteamUserProfile(steamId64);
@@ -90,23 +98,20 @@ export async function GET(req: NextRequest) {
       );
     }
 
-    const { error } = await db.from("discord_links").upsert(
-      {
-        discord_user_id: verifiedLink.discordUserId,
-        steam_input: user.profileUrl,
-        steam_id64: steamId64,
-        updated_at: new Date().toISOString(),
-      },
-      { onConflict: "discord_user_id" }
-    );
+    const { error } = await upsertDiscordSteamLink(db, {
+      discordUserId: verifiedLink.discordUserId,
+      discordUsername: verifiedLink.discordUsername,
+      steamId64,
+      steamInput: user.profileUrl,
+    });
 
     if (error) {
       return new NextResponse(
         renderDiscordLinkHtml({
           ok: false,
           title: "Failed to Link Discord",
-          body: escapeHtml(error.message),
-          dashboardUrl: `${origin}/`,
+          body: escapeHtml(error),
+          dashboardUrl: `${origin}${returnTo}`,
         }),
         {
           status: 500,
@@ -115,14 +120,28 @@ export async function GET(req: NextRequest) {
       );
     }
 
+    if (isWebSource) {
+      const sep = returnTo.includes("?") ? "&" : "?";
+      const webRedirect = NextResponse.redirect(
+        `${origin}${returnTo}${sep}discordLinked=1`,
+        302
+      );
+      webRedirect.cookies.set(
+        STEAM_SESSION_COOKIE,
+        token,
+        buildSteamSessionCookieOptions(origin)
+      );
+      return webRedirect;
+    }
+
     const htmlResponse = new NextResponse(
       renderDiscordLinkHtml({
         ok: true,
         title: "Steam Account Verified & Linked",
         body: `Linked <strong>${escapeHtml(user.personaName)}</strong> (<code>${escapeHtml(
           steamId64
-        )}</code>) to your Discord account.<br/><br/>You can close this tab and run <code>/family board</code> in Discord.`,
-        dashboardUrl: `${origin}/`,
+        )}</code>) to your Discord account.<br/><br/>Your account now syncs automatically across <strong>steamft.com</strong>, the <strong>Discord Bot</strong>, and the <strong>Discord Activity</strong>.`,
+        dashboardUrl: `${origin}${returnTo}`,
       }),
       {
         status: 200,
@@ -137,7 +156,7 @@ export async function GET(req: NextRequest) {
     return htmlResponse;
   }
 
-  const response = NextResponse.redirect(`${origin}/`, 302);
+  const response = NextResponse.redirect(`${origin}${returnTo}`, 302);
   response.cookies.set(
     STEAM_SESSION_COOKIE,
     token,

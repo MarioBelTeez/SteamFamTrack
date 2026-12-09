@@ -2,12 +2,15 @@ import { NextRequest, NextResponse } from "next/server";
 import {
   buildSteamOpenIdUrl,
   getPublicOrigin,
+  sanitizeReturnTo,
   verifyDiscordLinkToken,
 } from "@/lib/steam-auth";
 
 export async function GET(req: NextRequest) {
   const origin = getPublicOrigin(req);
   const discordLinkToken = req.nextUrl.searchParams.get("discord_link");
+  const returnTo = sanitizeReturnTo(req.nextUrl.searchParams.get("returnTo"));
+  const source = req.nextUrl.searchParams.get("source") === "web" ? "web" : null;
 
   if (discordLinkToken) {
     const verified = verifyDiscordLinkToken(discordLinkToken);
@@ -21,13 +24,21 @@ export async function GET(req: NextRequest) {
       );
     }
 
-    const returnToPath = `/api/auth/steam/callback?discord_link=${encodeURIComponent(
-      discordLinkToken
-    )}`;
+    const callbackParams = new URLSearchParams({
+      discord_link: discordLinkToken,
+    });
+    if (source) callbackParams.set("source", source);
+    if (returnTo !== "/") callbackParams.set("returnTo", returnTo);
+
+    const returnToPath = `/api/auth/steam/callback?${callbackParams.toString()}`;
     const redirectUrl = buildSteamOpenIdUrl(origin, returnToPath);
     return NextResponse.redirect(redirectUrl, 302);
   }
 
-  const redirectUrl = buildSteamOpenIdUrl(origin);
+  const returnToPath =
+    returnTo !== "/"
+      ? `/api/auth/steam/callback?${new URLSearchParams({ returnTo }).toString()}`
+      : "/api/auth/steam/callback";
+  const redirectUrl = buildSteamOpenIdUrl(origin, returnToPath);
   return NextResponse.redirect(redirectUrl, 302);
 }

@@ -5,6 +5,8 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import type { DiscordSDK } from "@discord/embedded-app-sdk";
 import { CommunityLinksCard } from "@/components/CommunityLinksCard";
+import { DiscordMark } from "@/components/DiscordMark";
+import type { DiscordAccountLinkInfo } from "@/lib/steam-auth";
 import {
   authorizeDiscordActivity,
   type DiscordActivityAuthResult,
@@ -63,6 +65,7 @@ import {
   Sparkles,
   Trash2,
   Trophy,
+  Unlink,
   Users,
 } from "lucide-react";
 
@@ -185,6 +188,8 @@ function writeStoredRegion(region: SteamRegion): void {
 
 interface MeFamiliesResponse {
   user?: SteamSessionUser | null;
+  discordLink?: DiscordAccountLinkInfo | null;
+  discordOAuthConfigured?: boolean;
   preferredRegion?: SteamRegion | null;
   preferredTheme?: ThemeId | null;
   activeFamily?: AccountSavedFamily | null;
@@ -245,6 +250,11 @@ export function FamilyDashboard({
   const [isPreviewMode, setIsPreviewMode] = useState(false);
   const [deletingFamily, setDeletingFamily] = useState(false);
   const [steamUser, setSteamUser] = useState<SteamSessionUser | null>(null);
+  const [discordLink, setDiscordLink] = useState<DiscordAccountLinkInfo | null>(
+    null
+  );
+  const [discordOAuthConfigured, setDiscordOAuthConfigured] = useState(false);
+  const [unlinkingDiscord, setUnlinkingDiscord] = useState(false);
   const [signingOut, setSigningOut] = useState(false);
   const [refreshNonce, setRefreshNonce] = useState(0);
   const [isDiscordActivity, setIsDiscordActivity] = useState(false);
@@ -370,6 +380,10 @@ export function FamilyDashboard({
   const applyMeFamiliesResponse = useCallback(
     (d: MeFamiliesResponse) => {
       setSteamUser(d?.user ?? null);
+      setDiscordLink(d?.discordLink ?? null);
+      if (typeof d?.discordOAuthConfigured === "boolean") {
+        setDiscordOAuthConfigured(d.discordOAuthConfigured);
+      }
       setMyActiveFamily(d?.activeFamily ?? null);
       setWaitlistedFamilies(
         Array.isArray(d?.waitlistedIn) ? d.waitlistedIn : []
@@ -471,14 +485,34 @@ export function FamilyDashboard({
     }
 
     const params = new URLSearchParams(window.location.search);
-    if (params.get("authError") === "steam_failed") {
+    const authError = params.get("authError");
+    const discordLinked = params.get("discordLinked");
+    if (authError || discordLinked) {
       params.delete("authError");
+      params.delete("discordLinked");
       const nextQuery = params.toString();
       const nextUrl = `${window.location.pathname}${nextQuery ? `?${nextQuery}` : ""}${window.location.hash}`;
       window.history.replaceState(null, "", nextUrl);
       queueMicrotask(() => {
-        if (!cancelled) {
+        if (cancelled) return;
+        if (discordLinked === "1") {
+          showNotice(
+            "Discord account linked! Your account now syncs across Web, Bot & Activity."
+          );
+        } else if (authError === "steam_failed") {
           setError("Steam sign-in could not be verified. Please try again.");
+        } else if (authError === "discord_not_configured") {
+          setError(
+            "Discord web sign-in is not configured on this server yet."
+          );
+        } else if (
+          authError === "discord_failed" ||
+          authError === "discord_state_invalid" ||
+          authError === "discord_link_failed"
+        ) {
+          setError(
+            "Discord sign-in or linking could not be verified. Please try again."
+          );
         }
       });
     }
@@ -501,7 +535,7 @@ export function FamilyDashboard({
     return () => {
       cancelled = true;
     };
-  }, [initialFamily, applyMeFamiliesResponse, syncDiscordActivitySession]);
+  }, [initialFamily, applyMeFamiliesResponse, showNotice, syncDiscordActivitySession]);
 
   const triggerRefresh = useCallback(() => {
     if (members.length === 0) return;
@@ -737,6 +771,7 @@ export function FamilyDashboard({
         throw new Error(`Sign-out failed (${res.status})`);
       }
       setSteamUser(null);
+      setDiscordLink(null);
       setMyActiveFamily(null);
       setWaitlistedFamilies([]);
       if (activeSavedFamily) {
@@ -752,6 +787,31 @@ export function FamilyDashboard({
       setSigningOut(false);
     }
   };
+
+  const handleDiscordUnlink = async () => {
+    if (unlinkingDiscord) return;
+    setUnlinkingDiscord(true);
+    try {
+      const res = await fetch("/api/auth/discord", { method: "DELETE" });
+      const data = (await res.json().catch(() => ({}))) as { error?: string };
+      if (!res.ok) {
+        throw new Error(data.error ?? `Unlink failed (${res.status})`);
+      }
+      setDiscordLink(null);
+      showNotice("Discord account unlinked. You can re-link anytime.");
+    } catch (err) {
+      setError(
+        err instanceof Error
+          ? err.message
+          : "Failed to unlink Discord account. Please try again."
+      );
+    } finally {
+      setUnlinkingDiscord(false);
+    }
+  };
+
+  const canUseDiscordAuth =
+    !isDiscordActivity && hasDatabase && discordOAuthConfigured;
 
   const activeNav =
     NAV_ITEMS.find((item) => item.id === activeTab) ?? NAV_ITEMS[0];
@@ -778,15 +838,61 @@ export function FamilyDashboard({
           {(steamUser.personaName || "ST").slice(0, 2).toUpperCase()}
         </span>
       )}
-      <span className="font-condensed font-bold uppercase tracking-wide text-xs text-white max-w-[140px] truncate">
+      <span className="font-condensed font-bold uppercase tracking-wide text-xs text-white max-w-[120px] sm:max-w-[140px] truncate">
         {steamUser.personaName}
       </span>
+      {canUseDiscordAuth &&
+        (discordLink ? (
+          <div className="inline-flex items-center gap-1.5 border-l border-bt-border pl-2 ml-0.5">
+            <span
+              title={
+                discordLink.discordUsername
+                  ? `Linked to Discord (@${discordLink.discordUsername})`
+                  : "Linked to Discord"
+              }
+              className="inline-flex items-center gap-1 font-mono text-[10px] text-[#7289DA] max-w-[110px] truncate"
+            >
+              <DiscordMark className="h-3.5 w-3.5 shrink-0 text-[#5865F2]" />
+              <span className="hidden md:inline truncate">
+                {discordLink.discordUsername
+                  ? `@${discordLink.discordUsername}`
+                  : "Linked"}
+              </span>
+            </span>
+            <button
+              type="button"
+              onClick={() => {
+                void handleDiscordUnlink();
+              }}
+              disabled={unlinkingDiscord}
+              title="Unlink Discord account"
+              aria-label="Unlink Discord account"
+              className="cursor-pointer inline-flex items-center gap-0.5 font-mono text-[10px] uppercase tracking-wider text-bt-muted hover:text-bt-red transition-colors disabled:opacity-50 disabled:cursor-not-allowed focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-bt-red"
+            >
+              {unlinkingDiscord ? (
+                <Loader2 className="h-3 w-3 animate-spin" />
+              ) : (
+                <Unlink className="h-3 w-3" />
+              )}
+              <span className="hidden lg:inline">Unlink</span>
+            </button>
+          </div>
+        ) : (
+          <a
+            href="/api/auth/discord"
+            title="Link Discord so Web, Bot & Activity share your account"
+            className="cursor-pointer inline-flex items-center gap-1 border-l border-bt-border pl-2 ml-0.5 font-mono text-[10px] uppercase tracking-wider text-[#7289DA] hover:text-white transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-bt-red"
+          >
+            <DiscordMark className="h-3.5 w-3.5 shrink-0 text-[#5865F2]" />
+            <span className="hidden sm:inline">Link Discord</span>
+          </a>
+        ))}
       <button
         type="button"
         onClick={handleSteamSignOut}
         disabled={signingOut}
-        title="Sign out of Steam"
-        aria-label="Sign out of Steam"
+        title="Sign out"
+        aria-label="Sign out"
         className="cursor-pointer inline-flex items-center gap-1 border-l border-bt-border pl-2 ml-0.5 font-mono text-[10px] uppercase tracking-wider text-bt-muted hover:text-bt-red transition-colors disabled:opacity-50 disabled:cursor-not-allowed focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-bt-red"
       >
         {signingOut ? (
@@ -798,16 +904,31 @@ export function FamilyDashboard({
       </button>
     </div>
   ) : hasApiKey ? (
-    <a
-      href="/api/auth/steam"
-      onClick={(e) => {
-        void handleDiscordSteamSignIn(e);
-      }}
-      className="inline-flex items-center gap-1.5 border border-bt-border bg-bt-surface hover:border-bt-red text-white font-condensed font-bold uppercase tracking-wider text-xs px-3 py-1.5 cursor-pointer transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-bt-red"
-    >
-      <LogIn className="h-3.5 w-3.5 text-bt-red shrink-0" />
-      <span>Sign in with Steam</span>
-    </a>
+    <div className="flex items-center gap-1.5">
+      <a
+        href="/api/auth/steam"
+        onClick={(e) => {
+          void handleDiscordSteamSignIn(e);
+        }}
+        className="inline-flex items-center gap-1.5 border border-bt-border bg-bt-surface hover:border-bt-red text-white font-condensed font-bold uppercase tracking-wider text-xs px-2.5 sm:px-3 py-1.5 cursor-pointer transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-bt-red"
+      >
+        <LogIn className="h-3.5 w-3.5 text-bt-red shrink-0" />
+        <span className="hidden sm:inline">Sign in with Steam</span>
+        <span className="sm:hidden">Steam</span>
+      </a>
+      {canUseDiscordAuth && (
+        <a
+          href="/api/auth/discord"
+          data-keep-white="true"
+          title="Sign in with Discord (or link Discord & Steam together)"
+          className="inline-flex items-center gap-1.5 border border-[#5865F2]/70 bg-[#5865F2] hover:bg-[#4752C4] text-white font-condensed font-bold uppercase tracking-wider text-xs px-2.5 sm:px-3 py-1.5 cursor-pointer transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#5865F2]"
+        >
+          <DiscordMark className="h-3.5 w-3.5 shrink-0" />
+          <span className="hidden md:inline">Sign in with Discord</span>
+          <span className="md:hidden">Discord</span>
+        </a>
+      )}
+    </div>
   ) : null;
 
   return (
@@ -1135,6 +1256,12 @@ export function FamilyDashboard({
             }
             hasApiKey={hasApiKey}
             steamUser={steamUser}
+            discordLink={discordLink}
+            canUseDiscordAuth={canUseDiscordAuth}
+            unlinkingDiscord={unlinkingDiscord}
+            onUnlinkDiscord={() => {
+              void handleDiscordUnlink();
+            }}
             savedFamilies={[
               ...(myActiveFamily
                 ? [
@@ -1726,6 +1853,7 @@ export function FamilyDashboard({
         waitlist={waitlist}
         analysis={analysis}
         steamUser={steamUser}
+        canUseDiscordAuth={canUseDiscordAuth}
         onSteamSignIn={
           isDiscordActivity
             ? (e) => {

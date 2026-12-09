@@ -1,9 +1,12 @@
 import crypto from "node:crypto";
 
 export const STEAM_SESSION_COOKIE = "sft_steam_session";
+export const DISCORD_OAUTH_STATE_COOKIE = "sft_discord_oauth_state";
+export const DEFAULT_DISCORD_CLIENT_ID = "1575252351776989296";
 export const STEAM_SESSION_TTL_SECONDS = 60 * 60 * 24 * 14; // 14 days
 const STEAM_SESSION_TTL_MS = STEAM_SESSION_TTL_SECONDS * 1000;
 export const DISCORD_LINK_TTL_MS = 10 * 60 * 1000; // 10 minutes
+export const DISCORD_OAUTH_STATE_TTL_SECONDS = 10 * 60; // 10 minutes
 
 const STEAM_OPENID_ENDPOINT = "https://steamcommunity.com/openid/login";
 const OPENID_NS = "http://specs.openid.net/auth/2.0";
@@ -116,7 +119,37 @@ export function verifySteamSession(
 
 export interface DiscordLinkPayload {
   discordUserId: string;
+  discordUsername?: string | null;
   exp: number;
+}
+
+export interface DiscordAccountLinkInfo {
+  discordUserId: string;
+  discordUsername: string | null;
+  updatedAt?: string | null;
+}
+
+export function sanitizeReturnTo(raw: string | null | undefined): string {
+  if (!raw || typeof raw !== "string") return "/";
+  const trimmed = raw.trim();
+  if (
+    !trimmed.startsWith("/") ||
+    trimmed.startsWith("//") ||
+    trimmed.startsWith("/\\") ||
+    trimmed.includes("\r") ||
+    trimmed.includes("\n")
+  ) {
+    return "/";
+  }
+  return trimmed.slice(0, 512);
+}
+
+export function getDiscordOAuthClientId(): string {
+  return (
+    process.env.DISCORD_CLIENT_ID?.trim() ||
+    process.env.NEXT_PUBLIC_DISCORD_CLIENT_ID?.trim() ||
+    DEFAULT_DISCORD_CLIENT_ID
+  );
 }
 
 function getDiscordLinkSecret(override?: string): string {
@@ -130,10 +163,26 @@ function getDiscordLinkSecret(override?: string): string {
 
 export function signDiscordLinkToken(
   discordUserId: string,
-  secret?: string
+  secretOrOptions?:
+    | string
+    | { secret?: string; discordUsername?: string | null }
 ): string {
+  const secret =
+    typeof secretOrOptions === "string"
+      ? secretOrOptions
+      : secretOrOptions?.secret;
+  const rawUsername =
+    typeof secretOrOptions === "object" && secretOrOptions !== null
+      ? secretOrOptions.discordUsername
+      : undefined;
+  const discordUsername =
+    typeof rawUsername === "string" && rawUsername.trim()
+      ? rawUsername.trim().slice(0, 64)
+      : null;
+
   const payload: DiscordLinkPayload = {
     discordUserId,
+    ...(discordUsername ? { discordUsername } : {}),
     exp: Date.now() + DISCORD_LINK_TTL_MS,
   };
   const payloadB64 = Buffer.from(JSON.stringify(payload), "utf8").toString(
@@ -146,7 +195,7 @@ export function signDiscordLinkToken(
 export function verifyDiscordLinkToken(
   token: string | undefined | null,
   secret?: string
-): { discordUserId: string } | null {
+): { discordUserId: string; discordUsername: string | null } | null {
   if (!token || typeof token !== "string") return null;
 
   const parts = token.split(".");
@@ -188,10 +237,109 @@ export function verifyDiscordLinkToken(
       return null;
     }
 
-    return { discordUserId: parsed.discordUserId };
+    const discordUsername =
+      typeof parsed.discordUsername === "string" &&
+      parsed.discordUsername.trim()
+        ? parsed.discordUsername.trim().slice(0, 64)
+        : null;
+
+    return { discordUserId: parsed.discordUserId, discordUsername };
   } catch {
     return null;
   }
+}
+
+interface DiscordOAuthStatePayload {
+  nonce: string;
+  returnTo: string;
+  exp: number;
+}
+
+export function signDiscordOAuthState(
+  returnTo = "/",
+  secret?: string
+): string {
+  const payload: DiscordOAuthStatePayload = {
+    nonce: crypto.randomBytes(16).toString("base64url"),
+    returnTo: sanitizeReturnTo(returnTo),
+    exp: Date.now() + DISCORD_OAUTH_STATE_TTL_SECONDS * 1000,
+  };
+  const payloadB64 = Buffer.from(JSON.stringify(payload), "utf8").toString(
+    "base64url"
+  );
+  const sigB64 = computeSignature(payloadB64, getSessionSecret(secret));
+  return `${payloadB64}.${sigB64}`;
+}
+
+export function verifyDiscordOAuthState(
+  cookieState: string | undefined | null,
+  queryState: string | undefined | null,
+  secret?: string
+): { returnTo: string } | null {
+  if (
+    !cookieState ||
+    !queryState ||
+    typeof cookieState !== "string" ||
+    typeof queryState !== "string"
+  ) {
+    return null;
+  }
+
+  const cookieBuf = Buffer.from(cookieState, "utf8");
+  const queryBuf = Buffer.from(queryState, "utf8");
+  if (
+    cookieBuf.length !== queryBuf.length ||
+    !crypto.timingSafeEqual(cookieBuf, queryBuf)
+  ) {
+    return null;
+  }
+
+  const parts = queryState.split(".");
+  if (parts.length !== 2) return null;
+  const [payloadB64, sigB64] = parts;
+  if (!payloadB64 || !sigB64) return null;
+
+  const expectedSigB64 = computeSignature(payloadB64, getSessionSecret(secret));
+  const actualBuf = Buffer.from(sigB64, "utf8");
+  const expectedBuf = Buffer.from(expectedSigB64, "utf8");
+  if (
+    actualBuf.length !== expectedBuf.length ||
+    !crypto.timingSafeEqual(actualBuf, expectedBuf)
+  ) {
+    return null;
+  }
+
+  try {
+    const raw = Buffer.from(payloadB64, "base64url").toString("utf8");
+    const parsed = JSON.parse(raw) as Partial<DiscordOAuthStatePayload>;
+    if (
+      typeof parsed.exp !== "number" ||
+      !Number.isFinite(parsed.exp) ||
+      parsed.exp <= Date.now() ||
+      typeof parsed.nonce !== "string" ||
+      !parsed.nonce
+    ) {
+      return null;
+    }
+    return { returnTo: sanitizeReturnTo(parsed.returnTo) };
+  } catch {
+    return null;
+  }
+}
+
+export function buildDiscordAuthorizeUrl(opts: {
+  clientId: string;
+  redirectUri: string;
+  state: string;
+}): string {
+  const params = new URLSearchParams({
+    client_id: opts.clientId,
+    redirect_uri: opts.redirectUri,
+    response_type: "code",
+    scope: "identify",
+    state: opts.state,
+  });
+  return `https://discord.com/api/oauth2/authorize?${params.toString()}`;
 }
 
 export function buildSteamOpenIdUrl(

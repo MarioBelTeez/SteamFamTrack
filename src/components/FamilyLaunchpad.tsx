@@ -2,6 +2,8 @@
 
 import { FormEvent, useEffect, useMemo, useRef, useState } from "react";
 import { CommunityLinksCard } from "@/components/CommunityLinksCard";
+import { DiscordMark } from "@/components/DiscordMark";
+import type { DiscordAccountLinkInfo } from "@/lib/steam-auth";
 import { STEAM_FAMILY_FAQ } from "@/lib/seo-faq";
 import { RegionSelect } from "@/components/RegionSelect";
 import {
@@ -30,6 +32,7 @@ import {
   ShieldCheck,
   Sparkles,
   Trash2,
+  Unlink,
   UserPlus,
   Users,
   X,
@@ -64,6 +67,10 @@ export interface FamilyLaunchpadProps {
   loading: boolean;
   error: string | null;
   steamUser?: SteamSessionUser | null;
+  discordLink?: DiscordAccountLinkInfo | null;
+  canUseDiscordAuth?: boolean;
+  unlinkingDiscord?: boolean;
+  onUnlinkDiscord?: () => void;
   onRegionChange?: (region: SteamRegion) => void;
   onSteamSignIn?: (e: React.MouseEvent<HTMLAnchorElement>) => void;
   onLaunch: (payload: {
@@ -195,6 +202,10 @@ export function FamilyLaunchpad({
   loading,
   error,
   steamUser = null,
+  discordLink = null,
+  canUseDiscordAuth = false,
+  unlinkingDiscord = false,
+  onUnlinkDiscord,
   onRegionChange,
   onSteamSignIn,
   onLaunch,
@@ -1011,6 +1022,59 @@ export function FamilyLaunchpad({
                       Signed in as {steamUser.personaName}
                     </span>
                   </div>
+                  {canUseDiscordAuth &&
+                    (discordLink ? (
+                      <div className="flex items-center justify-between gap-2 border border-[#5865F2]/40 bg-[#5865F2]/10 px-3 py-2">
+                        <div className="flex items-center gap-2 min-w-0">
+                          <DiscordMark className="h-4 w-4 shrink-0 text-[#5865F2]" />
+                          <div className="min-w-0">
+                            <div className="truncate font-mono text-[11px] font-semibold text-white">
+                              Discord Linked
+                              {discordLink.discordUsername
+                                ? ` (@${discordLink.discordUsername})`
+                                : ""}
+                            </div>
+                            <div className="font-mono text-[10px] text-bt-muted">
+                              Synced across Web, Bot &amp; Activity
+                            </div>
+                          </div>
+                        </div>
+                        {onUnlinkDiscord && (
+                          <button
+                            type="button"
+                            onClick={onUnlinkDiscord}
+                            disabled={unlinkingDiscord}
+                            className="cursor-pointer inline-flex items-center gap-1 border border-bt-border bg-bt-bg px-2 py-1 font-mono text-[10px] uppercase tracking-wider text-bt-muted hover:border-bt-red hover:text-bt-red transition-colors disabled:opacity-50 disabled:cursor-not-allowed shrink-0"
+                          >
+                            {unlinkingDiscord ? (
+                              <Loader2 className="h-3 w-3 animate-spin" />
+                            ) : (
+                              <Unlink className="h-3 w-3" />
+                            )}
+                            <span>Unlink</span>
+                          </button>
+                        )}
+                      </div>
+                    ) : (
+                      <div className="flex items-center justify-between gap-2.5 border border-bt-border bg-bt-elevated/75 px-3 py-2.5">
+                        <div className="min-w-0">
+                          <div className="font-condensed text-xs font-bold uppercase tracking-wider text-white">
+                            Link Discord Account
+                          </div>
+                          <div className="font-mono text-[10px] text-bt-muted leading-snug">
+                            Sign in via Discord, Bot or Activity anytime
+                          </div>
+                        </div>
+                        <a
+                          href="/api/auth/discord"
+                          data-keep-white="true"
+                          className="cursor-pointer inline-flex items-center gap-1.5 bg-[#5865F2] hover:bg-[#4752C4] px-2.5 py-1.5 font-condensed text-[11px] font-bold uppercase tracking-wider text-white transition-colors shrink-0"
+                        >
+                          <DiscordMark className="h-3.5 w-3.5 shrink-0" />
+                          <span>Link</span>
+                        </a>
+                      </div>
+                    ))}
                   {savedFamilies.length > 0 && onSelectSavedFamily && (
                     <div className="space-y-2 pt-1">
                       <div className="font-mono text-[10px] uppercase tracking-[0.18em] text-bt-dim">
@@ -1047,10 +1111,10 @@ export function FamilyLaunchpad({
                   </p>
                 </div>
               ) : (
-                <div className="space-y-3">
+                <div className="space-y-2.5">
                   <p className="text-xs text-bt-muted leading-relaxed">
-                    Sign in with Steam to auto-load your family &amp; waitlists,
-                    or build a Preview Sandbox lineup on the right.
+                    Sign in with Steam or Discord to auto-load your family &amp;
+                    waitlists, or build a Preview Sandbox lineup on the right.
                   </p>
                   <a
                     href="/api/auth/steam"
@@ -1060,6 +1124,16 @@ export function FamilyLaunchpad({
                     <LogIn className="h-3.5 w-3.5" />
                     <span>Sign in with Steam</span>
                   </a>
+                  {canUseDiscordAuth && (
+                    <a
+                      href="/api/auth/discord"
+                      data-keep-white="true"
+                      className="p5-btn cursor-pointer inline-flex w-full items-center justify-center gap-2 bg-[#5865F2] px-4 py-2 font-condensed text-xs font-bold uppercase tracking-[0.16em] text-white hover:bg-[#4752C4] transition-colors"
+                    >
+                      <DiscordMark className="h-3.5 w-3.5" />
+                      <span>Sign in with Discord</span>
+                    </a>
+                  )}
                 </div>
               )}
             </div>
@@ -1205,7 +1279,7 @@ export function FamilyLaunchpad({
               <div className="border border-bt-border border-l-2 border-l-bt-red bg-bt-elevated/85 p-4 space-y-3">
                 {!steamUser ? (
                   <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-3">
-                    <div className="flex flex-wrap items-center gap-3">
+                    <div className="flex flex-wrap items-center gap-2.5">
                       <a
                         href="/api/auth/steam"
                         onClick={onSteamSignIn}
@@ -1214,6 +1288,16 @@ export function FamilyLaunchpad({
                         <LogIn className="h-3.5 w-3.5" />
                         <span>Sign in with Steam</span>
                       </a>
+                      {canUseDiscordAuth && (
+                        <a
+                          href="/api/auth/discord"
+                          data-keep-white="true"
+                          className="p5-btn cursor-pointer inline-flex items-center gap-1.5 bg-[#5865F2] px-3.5 py-2 font-condensed text-xs font-bold uppercase tracking-[0.16em] text-white hover:bg-[#4752C4] transition-colors shrink-0"
+                        >
+                          <DiscordMark className="h-3.5 w-3.5" />
+                          <span>Discord</span>
+                        </a>
+                      )}
                       <span className="font-mono text-[11px] text-bt-muted">
                         Auto-loads you + your Steam Friends Picker
                       </span>
