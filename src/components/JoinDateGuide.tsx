@@ -8,7 +8,8 @@ const STEPS = [
   "Open Steam (the app or store.steampowered.com) and sign in.",
   "Click your account name, top right, then Account details.",
   "Open Family Management, then History.",
-  "Copy each member's join date into the Join Date column.",
+  // Steam's one-year lock counts from the first join; leaving and rejoining does not reset it.
+  "Find the line \"(name) joined the family.\" for each member and copy that date into the Join Date column. If someone joined more than once, use the first one.",
 ];
 
 /** Collapsed-by-default help panel: where to find Steam Family join dates. */
