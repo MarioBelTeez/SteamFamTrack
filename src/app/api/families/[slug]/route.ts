@@ -5,6 +5,11 @@ import {
   loadFamilyRecord,
   resolveMembersWithSteamIds,
 } from "@/lib/family-access";
+import { pruneConfirmations } from "@/lib/family-confirmation";
+import {
+  getConfirmedSteamIds,
+  removeConfirmations,
+} from "@/lib/family-confirmation-store";
 import { checkRateLimit, getClientIp } from "@/lib/rate-limit";
 import { getSteamFamDb } from "@/lib/supabase";
 import { FamilyMemberInput, STEAM_REGIONS, SteamRegion } from "@/lib/types";
@@ -179,6 +184,21 @@ export async function PUT(req: NextRequest, context: RouteContext) {
           }
           throw new Error(insErr.message);
         }
+      }
+
+      // Drop consent for anyone no longer holding an active seat, so re-adding
+      // them later needs a fresh yes. Kept members stay confirmed.
+      try {
+        const activeIds = resolvedActive
+          .map((m) => m.steamId64)
+          .filter((id): id is string => Boolean(id));
+        const confirmed = await getConfirmedSteamIds(db, family.id);
+        await removeConfirmations(db, family.id, pruneConfirmations(confirmed, activeIds));
+      } catch (pruneErr) {
+        console.error(
+          "[families PUT] confirmation prune failed",
+          pruneErr instanceof Error ? pruneErr.message : pruneErr
+        );
       }
     }
 
