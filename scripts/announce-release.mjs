@@ -11,6 +11,7 @@
  */
 import fs from "node:fs";
 import path from "node:path";
+import { extractChangelogSection } from "./changelog.mjs";
 
 const DEFAULT_CHANNEL_ID = "1575576937336934480";
 
@@ -30,14 +31,7 @@ function parseArgs(argv) {
 function readLatestChangelogSection(version) {
   const p = path.resolve(process.cwd(), "CHANGELOG.md");
   if (!fs.existsSync(p)) return "";
-  const raw = fs.readFileSync(p, "utf8");
-  const cleanVer = version.replace(/^v/i, "");
-  const headerRe = new RegExp(`^##\\s+\\[v?${cleanVer.replace(/\./g, "\\.")}\\].*$`, "m");
-  const match = raw.match(headerRe);
-  if (!match || match.index === undefined) return "";
-  const after = raw.slice(match.index + match[0].length);
-  const nextIdx = after.search(/^##\s+\[/m);
-  return (nextIdx >= 0 ? after.slice(0, nextIdx) : after).trim();
+  return extractChangelogSection(fs.readFileSync(p, "utf8"), version);
 }
 
 const args = parseArgs(process.argv.slice(2));
