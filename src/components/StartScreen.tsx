@@ -1,80 +1,30 @@
 "use client";
 
 import Link from "next/link";
-import type { ReactNode } from "react";
 import { ArrowRight, Clock, Library, Scale } from "lucide-react";
 import { SteamFamilyFaq } from "@/components/SteamFamilyFaq";
+import { SAMPLE_FAMILY, barTone, type BarTone } from "@/lib/sample-family";
 
-type Mood = "happy" | "ok" | "meh" | "sleep";
-
-// A made-up family, same joke as the link preview: the last bar.
-const CREW: { name: string; games: number; mood: Mood }[] = [
-  { name: "Mario", games: 142, mood: "happy" },
-  { name: "Smoky", games: 118, mood: "ok" },
-  { name: "Noor", games: 96, mood: "ok" },
-  { name: "Leo", games: 71, mood: "meh" },
-  { name: "Mia", games: 54, mood: "meh" },
-  { name: "Kevin", games: 0, mood: "sleep" },
-];
-
-const SLACKER_RED = "#FF2D4A";
-const GOLD = "#FFC83D";
-const FACE_INK = "#0B1320";
 const BAR_MAX_PX = 200;
+const MIN_BAR_PX = 64;
 
-const FACE_PATHS: Record<Mood, ReactNode> = {
-  happy: <path d="M17 26q4-6 8 0M35 26q4-6 8 0M18 37q12 13 24 0" />,
-  ok: <path d="M21 24v2M39 24v2M20 39q10 7 20 0" />,
-  meh: <path d="M21 24v2M39 24v2M21 40h18" />,
-  sleep: (
-    <>
-      <path d="M15 27h11M34 27h11" />
-      <circle cx="30" cy="42" r="4" />
-    </>
-  ),
+const TONES: Record<
+  BarTone,
+  { bar: string; ink: string; name: string; avatar: string }
+> = {
+  mvp: { bar: "#E8B923", ink: "#1A1204", name: "#F5C518", avatar: "78%" },
+  mid: {
+    bar: "rgb(var(--bt-accent-rgb))",
+    ink: "#FFFFFF",
+    name: "#A9C1DC",
+    avatar: "78%",
+  },
+  slack: { bar: "#E0283F", ink: "#FFFFFF", name: "#FF5A6E", avatar: "70%" },
 };
 
-function Face({
-  mood,
-  color,
-  className,
-}: {
-  mood: Mood;
-  color: string;
-  className?: string;
-}) {
-  return (
-    <svg viewBox="0 0 60 60" className={className} fill="none">
-      <circle cx="30" cy="30" r="28" fill={color} />
-      <g
-        stroke={FACE_INK}
-        strokeWidth="4"
-        strokeLinecap="round"
-        strokeLinejoin="round"
-      >
-        {FACE_PATHS[mood]}
-      </g>
-    </svg>
-  );
-}
-
-function Crown({ className }: { className?: string }) {
-  return (
-    <svg viewBox="0 0 64 48" className={className}>
-      <path
-        d="M6 40 2 8l18 14L32 2l12 20 18-14-4 32z"
-        fill={GOLD}
-        stroke={GOLD}
-        strokeWidth="3"
-        strokeLinejoin="round"
-      />
-      <rect x="6" y="42" width="52" height="6" rx="3" fill={GOLD} />
-    </svg>
-  );
-}
-
 function SlackerChart() {
-  const max = CREW[0].games;
+  const max = SAMPLE_FAMILY[0].games;
+  const count = SAMPLE_FAMILY.length;
   return (
     <div
       className="p5-frame bg-bt-border max-w-xl lg:max-w-2xl w-full lg:justify-self-end rotate-1"
@@ -84,49 +34,59 @@ function SlackerChart() {
         <div className="font-condensed text-base sm:text-lg font-bold uppercase tracking-[0.15em] text-white text-center">
           Games added to the family
         </div>
-        <div className="mx-auto mt-2 h-1 w-full rounded-full bg-[#25486E]" />
-        <div className="mt-4 grid grid-cols-6 items-end gap-1.5 sm:gap-2.5">
-          {CREW.map(({ name, games, mood }, i) => {
-            const top = i === 0;
-            const slacker = mood === "sleep";
-            const height = slacker ? 8 : Math.round((games / max) * BAR_MAX_PX);
+        <div className="mx-auto mt-2 h-1 w-full bg-[#25486E]" />
+        <div className="mt-8 grid grid-cols-6 items-end gap-1.5 sm:gap-2.5">
+          {SAMPLE_FAMILY.map(({ name, games, avatar }, i) => {
+            const tone = barTone(i, count);
+            const style = TONES[tone];
+            const label =
+              tone === "mvp" ? "MVP" : i === count - 1 ? "bro..." : null;
+            const height = Math.max(
+              MIN_BAR_PX,
+              Math.round((games / max) * BAR_MAX_PX),
+            );
             return (
               <div
                 key={name}
-                className="relative flex flex-col items-center min-w-0"
+                className="flex flex-col items-center min-w-0"
               >
-                {slacker ? (
+                {label ? (
                   <span
-                    className="sft-pop absolute -top-7 font-condensed text-xl font-bold whitespace-nowrap"
-                    style={{ color: SLACKER_RED, animationDelay: "1100ms" }}
+                    className="sft-pop mb-1 font-condensed text-base sm:text-xl font-bold whitespace-nowrap"
+                    style={{
+                      color: style.name,
+                      animationDelay: tone === "mvp" ? "700ms" : "1100ms",
+                    }}
                   >
-                    bro...
+                    {label}
                   </span>
                 ) : null}
-                {top ? <Crown className="mb-0.5 w-7 sm:w-9 lg:w-11" /> : null}
-                <Face
-                  mood={mood}
-                  color={slacker ? SLACKER_RED : top ? GOLD : "#D6E6F7"}
-                  className={`mb-1.5 w-8 sm:w-10 lg:w-12 ${slacker ? "-rotate-[18deg]" : ""}`}
-                />
                 <div
-                  className="sft-bar-grow flex w-full justify-center rounded-lg pt-1.5 font-condensed text-sm sm:text-lg font-bold"
+                  className="sft-bar-grow flex w-full flex-col items-center justify-between pt-1 pb-[11%] font-condensed text-sm sm:text-lg font-bold"
                   style={{
                     height,
-                    color: FACE_INK,
-                    background: slacker
-                      ? SLACKER_RED
-                      : "linear-gradient(180deg, #4FBBFF 0%, #1B6FB8 100%)",
+                    color: style.ink,
+                    background: style.bar,
                     animationDelay: `${i * 90}ms`,
                   }}
                 >
-                  {slacker || height < 28 ? "" : games}
+                  <span>{games}</span>
+                  {/* eslint-disable-next-line @next/next/no-img-element */}
+                  <img
+                    src={avatar}
+                    alt=""
+                    width={184}
+                    height={184}
+                    loading="lazy"
+                    className="block aspect-square border-2 border-[#0B1320] object-cover"
+                    style={{ width: style.avatar, height: "auto" }}
+                  />
                 </div>
                 <div
                   className={`mt-1.5 max-w-full truncate font-condensed text-xs sm:text-sm ${
-                    slacker ? "font-bold" : "text-[#A9C1DC]"
+                    tone === "mid" ? "" : "font-bold"
                   }`}
-                  style={slacker ? { color: SLACKER_RED } : undefined}
+                  style={{ color: style.name }}
                 >
                   {name}
                 </div>
@@ -135,7 +95,7 @@ function SlackerChart() {
           })}
         </div>
         <p className="mt-3 text-center text-[11px] text-bt-dim">
-          Sample family. Yours is one sign-in away.
+          Sample: the Abou Ali family. Yours is one sign-in away.
         </p>
       </div>
     </div>

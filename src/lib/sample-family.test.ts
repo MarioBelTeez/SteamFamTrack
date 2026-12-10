@@ -2,7 +2,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { existsSync } from "node:fs";
 import path from "node:path";
-import { SAMPLE_FAMILY, barTone } from "./sample-family.ts";
+const { SAMPLE_FAMILY, barTone } = (await import(`./sample-family${".ts"}`)) as typeof import("./sample-family");
 
 test("sample family is the Abou Ali family in ranking order", () => {
   assert.deepEqual(
