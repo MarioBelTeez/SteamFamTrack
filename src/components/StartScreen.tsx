@@ -1,7 +1,8 @@
 "use client";
 
 import Link from "next/link";
-import { ArrowRight, Clock, Library, Scale } from "lucide-react";
+import type { ReactNode } from "react";
+import { ArrowRight } from "lucide-react";
 import { SteamFamilyFaq } from "@/components/SteamFamilyFaq";
 import { SAMPLE_FAMILY, barTone, type BarTone } from "@/lib/sample-family";
 
@@ -28,11 +29,13 @@ const TONES: Record<
 function SlackerChart() {
   const max = SAMPLE_FAMILY[0].games;
   const count = SAMPLE_FAMILY.length;
+  const totalGames = SAMPLE_FAMILY.reduce((sum, { games }) => sum + games, 0);
   return (
     <div
-      className="p5-frame bg-bt-border max-w-xl lg:max-w-2xl w-full lg:justify-self-end rotate-1"
+      className="relative max-w-xl lg:max-w-2xl w-full mx-auto lg:mx-0 lg:justify-self-end mt-12 mb-10 sm:mt-6 lg:my-0"
       aria-hidden="true"
     >
+      <div className="p5-frame bg-bt-border rotate-1">
       <div className="bg-bt-surface px-4 sm:px-6 pt-5 pb-4">
         <div className="font-condensed text-base sm:text-lg font-bold uppercase tracking-[0.15em] text-white text-center">
           Games added to the family
@@ -99,24 +102,116 @@ function SlackerChart() {
           Sample: the Abou Ali family. Yours is one sign-in away.
         </p>
       </div>
+      </div>
+      <Sticker
+        className="-left-2 -top-12 sm:-left-7 sm:-top-8 -rotate-[7deg]"
+        tone="bg-bt-red text-white"
+        delay={1300}
+        sub="shared by 6 people"
+      >
+        <span className="text-2xl sm:text-4xl">{totalGames} games</span>
+      </Sticker>
+      <Sticker
+        className="right-3 -top-8 sm:-top-5 sm:right-8 rotate-[8deg]"
+        tone="bg-[#E8B923] text-[#1A1204]"
+        delay={1450}
+      >
+        <span className="text-lg sm:text-xl">6/6 seats</span>
+      </Sticker>
+      <Sticker
+        className="-right-1 -bottom-9 sm:-right-6 sm:-bottom-10 rotate-[4deg]"
+        tone="bg-white text-[#0B1320]"
+        delay={1600}
+        sub="Rocker6600's lock ends"
+      >
+        <span className="text-xl sm:text-3xl">Seat free in 23 days</span>
+      </Sticker>
+    </div>
+  );
+}
+
+function Sticker({
+  className,
+  tone,
+  delay,
+  sub,
+  children,
+}: {
+  className: string;
+  tone: string;
+  delay: number;
+  sub?: string;
+  children: ReactNode;
+}) {
+  return (
+    <div className={`pointer-events-none absolute z-10 ${className}`}>
+      <div
+        className={`sft-stamp px-3 pt-1.5 pb-1 font-display uppercase leading-none tracking-wide shadow-[5px_5px_0_#0B1320] ${tone}`}
+        style={{ animationDelay: `${delay}ms` }}
+      >
+        {children}
+        {sub ? (
+          <span className="block font-condensed text-[10px] sm:text-xs font-bold tracking-widest opacity-90 mt-0.5">
+            {sub}
+          </span>
+        ) : null}
+      </div>
+    </div>
+  );
+}
+
+const BAND_ONE = ["Shared library", "Who owns what", "Who's carrying", "Real store prices"];
+const BAND_TWO = ["Seats lock for a year", "Know when they open", "Find a family", "Free"];
+
+function BandRow({ items }: { items: string[] }) {
+  const run = [...items, ...items, ...items];
+  return (
+    <>
+      {[0, 1].map((copy) => (
+        <div key={copy} className="flex shrink-0 items-center">
+          {run.map((item, i) => (
+            <span key={`${copy}-${i}`} className="flex items-center">
+              <span className="px-5 whitespace-nowrap">{item}</span>
+              <span className="inline-block h-2 w-2 rotate-45 bg-current opacity-70" />
+            </span>
+          ))}
+        </div>
+      ))}
+    </>
+  );
+}
+
+function CrossingBands() {
+  return (
+    <div
+      aria-hidden="true"
+      className="pointer-events-none select-none relative left-1/2 w-screen -translate-x-1/2 h-36 sm:h-44 my-4"
+    >
+      <div className="absolute -inset-x-[5%] top-6 sm:top-7 z-10 -rotate-2 overflow-hidden bg-bt-red text-white shadow-[0_6px_0_#0B1320]">
+        <div className="sft-marquee py-1.5 font-display text-2xl sm:text-4xl uppercase tracking-wide">
+          <BandRow items={BAND_ONE} />
+        </div>
+      </div>
+      <div className="absolute -inset-x-[5%] top-[5.25rem] sm:top-[6.25rem] -rotate-1 overflow-hidden bg-white text-[#0B1320]">
+        <div className="sft-marquee sft-marquee-reverse py-1.5 font-display text-2xl sm:text-4xl uppercase tracking-wide">
+          <BandRow items={BAND_TWO} />
+        </div>
+      </div>
     </div>
   );
 }
 
 const FEATURES = [
   {
-    icon: Scale,
     title: "See who's carrying",
     detail:
       "Every member's share of the family library, valued at real store prices.",
   },
   {
-    icon: Library,
     title: "Find who owns what",
     detail: "One searchable list of every game your family can share.",
   },
   {
-    icon: Clock,
     title: "Know when seats free up",
     detail: "Steam locks a seat for a year. See exactly when each one opens.",
   },
@@ -211,19 +306,30 @@ export function StartScreen({
         </div>
       </div>
 
-      <div className="mt-6 grid grid-cols-1 md:grid-cols-3 gap-3">
-        {FEATURES.map(({ icon: Icon, title, detail }) => (
+      <CrossingBands />
+
+      <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
+        {FEATURES.map(({ title, detail }, i) => (
           <div
             key={title}
-            className="border border-bt-border bg-bt-surface/85 p-5 space-y-2"
+            className="relative overflow-hidden border border-bt-border bg-bt-surface/85 p-5 space-y-2"
           >
-            <div className="flex items-center gap-2">
-              <Icon className="h-4 w-4 text-bt-red" />
-              <h2 className="font-condensed text-base font-bold uppercase tracking-wider text-white">
-                {title}
-              </h2>
-            </div>
-            <p className="text-sm text-bt-muted leading-relaxed">{detail}</p>
+            <span
+              aria-hidden="true"
+              className="pointer-events-none absolute right-3 -top-3 font-display text-[110px] leading-none text-transparent -rotate-6"
+              style={{ WebkitTextStroke: "2px rgb(var(--bt-accent-rgb) / 0.35)" }}
+            >
+              {String(i + 1).padStart(2, "0")}
+            </span>
+            <h2
+              className="relative inline-block -rotate-[1.5deg] font-display text-2xl sm:text-3xl uppercase tracking-wide text-white"
+              style={{ textShadow: "3px 3px 0 var(--bt-red)" }}
+            >
+              {title}
+            </h2>
+            <p className="relative max-w-[85%] text-sm text-bt-muted leading-relaxed">
+              {detail}
+            </p>
           </div>
         ))}
       </div>

@@ -368,6 +368,32 @@ body {
   animation: sft-pop 450ms ease-out both;
 }
 
+/* Start screen stickers stamp in; the crossing banners scroll forever */
+@keyframes sft-stamp {
+  0% { opacity: 0; transform: scale(1.8); }
+  60% { opacity: 1; transform: scale(0.92); }
+  100% { opacity: 1; transform: scale(1); }
+}
+
+.sft-stamp {
+  animation: sft-stamp 380ms ease-out both;
+}
+
+@keyframes sft-marquee {
+  from { transform: translateX(0); }
+  to { transform: translateX(-50%); }
+}
+
+.sft-marquee {
+  display: flex;
+  width: max-content;
+  animation: sft-marquee 45s linear infinite;
+}
+
+.sft-marquee-reverse {
+  animation-direction: reverse;
+}
+
 @media (prefers-reduced-motion: reduce) {
   *,
   *::before,
