@@ -2,14 +2,17 @@ import { NextResponse, type NextRequest } from "next/server";
 import {
   countLfg,
   countPlayers,
+  openSpotsIn,
   pickLfgTeasers,
   type HomeStats,
   type LfgRow,
 } from "@/lib/home-stats";
+import { normalizeCountry } from "@/lib/lfg";
 import { checkRateLimit, getClientIp } from "@/lib/rate-limit";
 import { getSteamFamDb } from "@/lib/supabase";
 
-const CACHE = { "Cache-Control": "public, s-maxage=600, stale-while-revalidate=3600" };
+// Varies per visitor (country), so only the browser may cache it.
+const CACHE = { "Cache-Control": "private, max-age=300" };
 
 export async function GET(req: NextRequest) {
   const ip = getClientIp(req.headers);
@@ -35,11 +38,16 @@ export async function GET(req: NextRequest) {
 
   const lfgRows = (lfg.data ?? []) as LfgRow[];
   const { looking, openSpots } = countLfg(lfgRows);
+  const country = normalizeCountry(
+    req.headers.get("x-vercel-ip-country") ?? req.headers.get("cf-ipcountry"),
+  );
   const body: HomeStats = {
     families: families.count ?? 0,
     players: countPlayers(members.data ?? []),
     lookingForFamily: looking,
     openSpots,
+    country,
+    openSpotsLocal: country ? openSpotsIn(lfgRows, country) : null,
     lfgTeasers: pickLfgTeasers(lfgRows),
   };
   return NextResponse.json(body, { headers: CACHE });

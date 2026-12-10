@@ -25,6 +25,9 @@ export interface HomeStats {
   players: number;
   lookingForFamily: number;
   openSpots: number;
+  /** Visitor's country from their IP, when known, and open spots listed there. */
+  country: string | null;
+  openSpotsLocal: number | null;
   lfgTeasers: LfgTeaser[];
 }
 
@@ -40,6 +43,16 @@ export function countLfg(rows: LfgRow[]): { looking: number; openSpots: number }
     else if (Array.isArray(r.open_seats)) openSpots += r.open_seats.length;
   }
   return { looking, openSpots };
+}
+
+export function openSpotsIn(rows: LfgRow[], country: string): number {
+  let spots = 0;
+  for (const r of rows) {
+    if (r.kind === "family" && r.country === country && Array.isArray(r.open_seats)) {
+      spots += r.open_seats.length;
+    }
+  }
+  return spots;
 }
 
 /** Newest-first rows in; nothing out until enough people are looking. */

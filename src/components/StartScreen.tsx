@@ -7,6 +7,7 @@ import { SteamFamilyFaq } from "@/components/SteamFamilyFaq";
 import { SAMPLE_FAMILY, barTone, type BarTone } from "@/lib/sample-family";
 import { DISCORD_BOT_INSTALL_URL } from "@/lib/community-links";
 import type { HomeStats, LfgTeaser } from "@/lib/home-stats";
+import { countryName } from "@/lib/lfg";
 
 // Every bar gets room for its avatar (a share of the column width) plus the
 // count line, then grows by its game count on top of that, so avatars never
@@ -182,7 +183,9 @@ function StatsStrip({ stats }: { stats: HomeStats | null }) {
           { value: stats.families, label: "families tracked" },
           { value: stats.players, label: "players in tracked families" },
           { value: stats.lookingForFamily, label: "looking for a family" },
-          { value: stats.openSpots, label: "open spots in families" },
+          stats.country && stats.openSpotsLocal !== null
+            ? { value: stats.openSpotsLocal, label: `open spots in ${countryName(stats.country)}` }
+            : { value: stats.openSpots, label: "open spots in families" },
         ]
       : [];
   return (
