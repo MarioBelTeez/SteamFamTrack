@@ -34,26 +34,37 @@ export function MemberConfirmationsCard({ slug, rosterKey }: { slug: string; ros
 
   if (failed || !state) return null;
   const pendingCount = state.members.filter((m) => !m.confirmed).length;
+  const confirmedCount = state.members.length - pendingCount;
 
   return (
     <div className="p5-frame bg-bt-border">
       <div className="bg-bt-surface p-4 space-y-3">
-        <div className="flex items-center gap-2">
-          <ShieldCheck className="h-4 w-4 text-bt-red" />
-          <span className="font-condensed text-sm font-bold uppercase tracking-[0.18em] text-white">
-            Member confirmations
+        <div className="flex items-center justify-between gap-2">
+          <span className="flex items-center gap-2">
+            <ShieldCheck className="h-4 w-4 text-bt-red" />
+            <span className="font-condensed text-sm font-bold uppercase tracking-[0.18em] text-white">
+              Member confirmations
+            </span>
+          </span>
+          <span
+            className={`font-mono text-xs font-bold ${pendingCount > 0 ? "text-amber-300" : "text-emerald-400"}`}
+          >
+            {confirmedCount} / {state.members.length}
           </span>
         </div>
         <ul className="space-y-1.5 text-xs">
           {state.members.map((m, i) => (
-            <li key={`${m.steamId64 ?? "none"}-${i}`}>
-              <div className="flex items-center gap-2 text-white">
-                {m.confirmed && <Check className="h-3.5 w-3.5 text-emerald-400" />}
-                <span>{m.name}</span>
-              </div>
-              {!m.confirmed && (
-                <div className="text-bt-dim">Not confirmed yet. Needed only for LFG.</div>
+            <li key={`${m.steamId64 ?? "none"}-${i}`} className="flex items-center gap-2 text-white">
+              {m.confirmed ? (
+                <span className="inline-flex w-[68px] shrink-0 items-center gap-1 font-condensed text-[10px] font-bold uppercase tracking-wider text-emerald-400">
+                  <Check className="h-3.5 w-3.5" /> Confirmed
+                </span>
+              ) : (
+                <span className="inline-flex w-[68px] shrink-0 justify-center border border-amber-400/50 bg-amber-400/10 py-0.5 font-condensed text-[10px] font-bold uppercase tracking-wider text-amber-300">
+                  Pending
+                </span>
               )}
+              <span className="truncate">{m.name}</span>
             </li>
           ))}
         </ul>
@@ -61,6 +72,7 @@ export function MemberConfirmationsCard({ slug, rosterKey }: { slug: string; ros
           <>
             <p className="text-xs text-bt-muted">
               Send the invite link to each pending member. They sign in with Steam and confirm.
+              Needed only for LFG; tracking works either way.
             </p>
             <InviteLinkControls
               slug={slug}
