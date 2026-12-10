@@ -1,22 +1,9 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 
-const { latestGamesTracked, countPlayers, pickLfgTeasers, LFG_TEASER_MIN } = (await import(
+const { countPlayers, pickLfgTeasers, LFG_TEASER_MIN } = (await import(
   `./home-stats${".ts"}`
 )) as typeof import("./home-stats");
-
-test("latestGamesTracked sums only each family's newest snapshot", () => {
-  assert.equal(
-    latestGamesTracked([
-      { family_id: "a", snapshot_month: "2026-10", unique_games_count: 100 },
-      { family_id: "a", snapshot_month: "2026-12", unique_games_count: 230 },
-      { family_id: "a", snapshot_month: "2026-11", unique_games_count: 200 },
-      { family_id: "b", snapshot_month: "2026-12", unique_games_count: 50 },
-    ]),
-    280,
-  );
-  assert.equal(latestGamesTracked([]), 0);
-});
 
 test("countPlayers counts distinct Steam accounts and skips unresolved ones", () => {
   assert.equal(

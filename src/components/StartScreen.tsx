@@ -177,9 +177,9 @@ const formatCount = (n: number) => n.toLocaleString("en-US");
 
 function StatsStrip({ stats }: { stats: HomeStats | null }) {
   const items =
-    stats && stats.gamesTracked > 0
+    stats && stats.families > 0
       ? [
-          { value: stats.gamesTracked, label: "games tracked" },
+          { value: stats.families, label: "families tracked" },
           { value: stats.players, label: "players in tracked families" },
           ...(stats.lfgOpen >= LFG_TEASER_MIN
             ? [{ value: stats.lfgOpen, label: "looking for a family now" }]

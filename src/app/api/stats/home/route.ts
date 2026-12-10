@@ -1,11 +1,9 @@
 import { NextResponse, type NextRequest } from "next/server";
 import {
   countPlayers,
-  latestGamesTracked,
   pickLfgTeasers,
   type HomeStats,
   type LfgRow,
-  type SnapshotRow,
 } from "@/lib/home-stats";
 import { checkRateLimit, getClientIp } from "@/lib/rate-limit";
 import { getSteamFamDb } from "@/lib/supabase";
@@ -20,8 +18,8 @@ export async function GET(req: NextRequest) {
   const db = getSteamFamDb();
   if (!db) return NextResponse.json({ error: "Unavailable." }, { status: 503 });
 
-  const [snapshots, members, lfg] = await Promise.all([
-    db.from("monthly_snapshots").select("family_id, snapshot_month, unique_games_count"),
+  const [families, members, lfg] = await Promise.all([
+    db.from("families").select("id", { count: "exact", head: true }),
     db.from("family_members").select("steam_id64").eq("is_waitlist", false),
     db
       .from("lfg_profiles")
@@ -29,14 +27,14 @@ export async function GET(req: NextRequest) {
       .eq("status", "active")
       .order("created_at", { ascending: false }),
   ]);
-  if (snapshots.error || members.error || lfg.error) {
-    console.error("Home stats failed:", snapshots.error ?? members.error ?? lfg.error);
+  if (families.error || members.error || lfg.error) {
+    console.error("Home stats failed:", families.error ?? members.error ?? lfg.error);
     return NextResponse.json({ error: "Unavailable." }, { status: 502 });
   }
 
   const lfgRows = (lfg.data ?? []) as LfgRow[];
   const body: HomeStats = {
-    gamesTracked: latestGamesTracked((snapshots.data ?? []) as SnapshotRow[]),
+    families: families.count ?? 0,
     players: countPlayers(members.data ?? []),
     lfgOpen: lfgRows.length,
     lfgTeasers: pickLfgTeasers(lfgRows),

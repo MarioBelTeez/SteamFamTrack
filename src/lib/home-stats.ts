@@ -4,12 +4,6 @@
 export const LFG_TEASER_MIN = 3;
 const LFG_TEASER_MAX = 3;
 
-export interface SnapshotRow {
-  family_id: string;
-  snapshot_month: string;
-  unique_games_count: number;
-}
-
 export interface LfgRow {
   kind: "solo" | "family";
   country: string;
@@ -27,21 +21,10 @@ export interface LfgTeaser {
 }
 
 export interface HomeStats {
-  gamesTracked: number;
+  families: number;
   players: number;
   lfgOpen: number;
   lfgTeasers: LfgTeaser[];
-}
-
-export function latestGamesTracked(rows: SnapshotRow[]): number {
-  const latest = new Map<string, SnapshotRow>();
-  for (const row of rows) {
-    const seen = latest.get(row.family_id);
-    if (!seen || row.snapshot_month > seen.snapshot_month) latest.set(row.family_id, row);
-  }
-  let total = 0;
-  for (const row of latest.values()) total += row.unique_games_count;
-  return total;
 }
 
 export function countPlayers(rows: { steam_id64: string | null }[]): number {
