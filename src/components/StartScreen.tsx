@@ -1,10 +1,12 @@
 "use client";
 
 import Link from "next/link";
-import type { ReactNode } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 import { ArrowRight } from "lucide-react";
 import { SteamFamilyFaq } from "@/components/SteamFamilyFaq";
 import { SAMPLE_FAMILY, barTone, type BarTone } from "@/lib/sample-family";
+import { DISCORD_BOT_INSTALL_URL } from "@/lib/community-links";
+import { LFG_TEASER_MIN, type HomeStats, type LfgTeaser } from "@/lib/home-stats";
 
 // Every bar gets room for its avatar (a share of the column width) plus the
 // count line, then grows by its game count on top of that, so avatars never
@@ -154,6 +156,144 @@ const FEATURES = [
   },
 ];
 
+function useHomeStats(): HomeStats | null {
+  const [stats, setStats] = useState<HomeStats | null>(null);
+  useEffect(() => {
+    let alive = true;
+    fetch("/api/stats/home")
+      .then((res) => (res.ok ? (res.json() as Promise<HomeStats>) : null))
+      .then((data) => {
+        if (alive && data) setStats(data);
+      })
+      .catch(() => {});
+    return () => {
+      alive = false;
+    };
+  }, []);
+  return stats;
+}
+
+const formatCount = (n: number) => n.toLocaleString("en-US");
+
+function StatsStrip({ stats }: { stats: HomeStats | null }) {
+  const items =
+    stats && stats.gamesTracked > 0
+      ? [
+          { value: stats.gamesTracked, label: "games tracked" },
+          { value: stats.players, label: "players in tracked families" },
+          ...(stats.lfgOpen >= LFG_TEASER_MIN
+            ? [{ value: stats.lfgOpen, label: "looking for a family now" }]
+            : []),
+        ]
+      : [];
+  return (
+    <div className="min-h-[5.5rem] mt-2 mb-4 flex flex-wrap items-center justify-center gap-x-12 gap-y-4">
+      {items.map(({ value, label }, i) => (
+        <div
+          key={label}
+          className={`flex flex-col items-center ${i % 2 ? "rotate-2" : "-rotate-2"}`}
+        >
+          <span
+            className="font-display text-5xl sm:text-6xl leading-none text-white"
+            style={{ textShadow: "4px 4px 0 rgb(var(--bt-accent-rgb))" }}
+          >
+            {formatCount(value)}
+          </span>
+          <span className="mt-1 font-condensed text-xs sm:text-sm font-bold uppercase tracking-[0.18em] text-bt-muted">
+            {label}
+          </span>
+        </div>
+      ))}
+    </div>
+  );
+}
+
+const SEEKING_LABEL: Record<string, string> = {
+  join_family: "Wants to join a family",
+  start_family: "Wants to start a family",
+  either: "Join or start a family",
+};
+
+function teaserText(t: LfgTeaser): string {
+  if (t.kind === "family") {
+    const seats = t.openSeats ?? 0;
+    return `Family with ${seats} open seat${seats === 1 ? "" : "s"}`;
+  }
+  return SEEKING_LABEL[t.seeking ?? ""] ?? "Looking for a family";
+}
+
+function LfgTeasers({ teasers }: { teasers: LfgTeaser[] }) {
+  if (teasers.length === 0) return null;
+  return (
+    <Link href="/lfg" className="group block max-w-md space-y-2">
+      <div className="font-condensed text-xs font-bold uppercase tracking-[0.18em] text-bt-muted">
+        Looking for a family right now
+      </div>
+      {teasers.map((t, i) => (
+        <div
+          key={i}
+          className="flex items-center gap-3 border border-bt-border bg-bt-surface/85 px-3 py-2 transition-colors group-hover:border-bt-red"
+        >
+          <span className="bg-bt-red px-1.5 py-0.5 font-mono text-[11px] font-bold text-white">
+            {t.country}
+          </span>
+          <span className="flex-1 font-condensed text-sm font-bold uppercase tracking-wide text-white">
+            {teaserText(t)}
+          </span>
+          {t.gamesOwned > 0 ? (
+            <span className="font-mono text-[11px] text-bt-muted">
+              {formatCount(t.gamesOwned)} games
+            </span>
+          ) : null}
+        </div>
+      ))}
+    </Link>
+  );
+}
+
+const BOT_COMMANDS = [
+  { cmd: "/family board", what: "Your family's contribution leaderboard" },
+  { cmd: "/family waitlist", what: "When each seat unlocks" },
+  { cmd: "/check game", what: "Sale price, sharing support and who owns it" },
+];
+
+function DiscordBotCard() {
+  return (
+    <div className="mt-6 grid grid-cols-1 md:grid-cols-[minmax(0,1fr)_minmax(0,1.1fr)] gap-6 items-center border border-bt-border bg-bt-surface/85 p-6">
+      <div className="space-y-4">
+        <h2
+          className="inline-block -rotate-[1.5deg] font-display text-3xl sm:text-4xl uppercase leading-none tracking-wide text-white"
+          style={{ textShadow: "3px 3px 0 #5865F2" }}
+        >
+          Bring it into Discord
+        </h2>
+        <p className="max-w-md text-sm text-bt-muted leading-relaxed">
+          Check the leaderboard, seat unlock dates and whether a game can be
+          shared without leaving your server.
+        </p>
+        <a
+          href={DISCORD_BOT_INSTALL_URL}
+          target="_blank"
+          rel="noopener noreferrer"
+          className="p5-btn group inline-flex items-center gap-3 bg-[#5865F2] px-5 py-3 font-display text-xl tracking-wider uppercase text-white hover:bg-[#4752C4] transition-colors"
+          data-keep-white="true"
+        >
+          Add to Discord
+          <ArrowRight className="h-5 w-5 transition-transform group-hover:translate-x-1" />
+        </a>
+      </div>
+      <div className="rotate-1 border border-[#3F4147] bg-[#313338] p-4 space-y-2" aria-hidden="true">
+        {BOT_COMMANDS.map(({ cmd, what }) => (
+          <div key={cmd} className="flex flex-wrap items-baseline gap-x-3 gap-y-0.5 bg-[#2B2D31] px-3 py-2">
+            <span className="font-mono text-sm font-bold text-[#C9CDFB]">{cmd}</span>
+            <span className="text-xs text-[#B5BAC1]">{what}</span>
+          </div>
+        ))}
+      </div>
+    </div>
+  );
+}
+
 const TRACK_SIGN_IN_HREF = `/api/auth/steam?returnTo=${encodeURIComponent("/?start=track")}`;
 
 export function StartScreen({
@@ -163,6 +303,7 @@ export function StartScreen({
   signedIn: boolean;
   onTrack: () => void;
 }) {
+  const stats = useHomeStats();
   const trackClass =
     "p5-btn group cursor-pointer flex items-center justify-between gap-3 border border-bt-border bg-bt-elevated px-6 py-4 font-display text-2xl sm:text-3xl tracking-wider uppercase text-white hover:border-bt-red transition-colors";
   const trackLabel = (
@@ -237,13 +378,17 @@ export function StartScreen({
                 .
               </p>
             )}
+
+            <LfgTeasers teasers={stats?.lfgTeasers ?? []} />
           </div>
 
           <SlackerChart />
         </div>
       </div>
 
-      <div className="mt-6 grid grid-cols-1 md:grid-cols-3 gap-3">
+      <StatsStrip stats={stats} />
+
+      <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
         {FEATURES.map(({ title, detail }, i) => (
           <div
             key={title}
@@ -268,6 +413,8 @@ export function StartScreen({
           </div>
         ))}
       </div>
+
+      <DiscordBotCard />
 
       <SteamFamilyFaq />
     </section>

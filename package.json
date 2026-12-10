@@ -8,7 +8,7 @@
     "start": "next start",
     "lint": "eslint",
     "release": "node scripts/publish-release.mjs",
-    "test": "node --experimental-strip-types --test src/lib/analyzer.test.ts src/lib/leaderboard.test.ts src/lib/monetization.test.ts src/lib/snapshot-periods.test.ts src/lib/steam.test.ts src/lib/steam-auth.test.ts src/lib/steam-check.test.ts src/lib/themes.test.ts src/lib/profile-card.test.ts src/lib/wrapped.test.ts src/lib/lfg.test.ts src/lib/start-screen.test.ts src/lib/family-confirmation.test.ts src/lib/join-dates.test.ts src/lib/sample-family.test.ts scripts/changelog.test.mjs"
+    "test": "node --experimental-strip-types --test src/lib/analyzer.test.ts src/lib/leaderboard.test.ts src/lib/monetization.test.ts src/lib/snapshot-periods.test.ts src/lib/steam.test.ts src/lib/steam-auth.test.ts src/lib/steam-check.test.ts src/lib/themes.test.ts src/lib/profile-card.test.ts src/lib/wrapped.test.ts src/lib/lfg.test.ts src/lib/start-screen.test.ts src/lib/family-confirmation.test.ts src/lib/join-dates.test.ts src/lib/sample-family.test.ts src/lib/home-stats.test.ts scripts/changelog.test.mjs"
   },
   "dependencies": {
     "@discord/embedded-app-sdk": "^2.5.0",
