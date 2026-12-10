@@ -30,6 +30,7 @@ function SlackerChart() {
   const max = SAMPLE_FAMILY[0].games;
   const count = SAMPLE_FAMILY.length;
   const totalGames = SAMPLE_FAMILY.reduce((sum, { games }) => sum + games, 0);
+  const mvpShare = Math.round((SAMPLE_FAMILY[0].games / totalGames) * 100);
   return (
     <div
       className="relative max-w-xl lg:max-w-2xl w-full mx-auto lg:mx-0 lg:justify-self-end mt-12 mb-10 sm:mt-6 lg:my-0"
@@ -116,7 +117,7 @@ function SlackerChart() {
         tone="bg-[#E8B923] text-[#1A1204]"
         delay={1450}
       >
-        <span className="text-lg sm:text-xl">6/6 seats</span>
+        <span className="text-lg sm:text-xl">MVP carries {mvpShare}%</span>
       </Sticker>
       <Sticker
         className="-right-1 -bottom-9 sm:-right-6 sm:-bottom-10 rotate-[4deg]"
