@@ -13,7 +13,7 @@ export default function PrivacyPage() {
     <div className="min-h-screen flex flex-col bg-bt-bg text-bt-ink relative overflow-x-clip">
       <div
         aria-hidden="true"
-        className="dot-grid pointer-events-none fixed inset-x-0 top-0 h-[360px] z-0 opacity-75"
+        className="dot-grid pointer-events-none fixed inset-0 z-0 opacity-75"
       />
 
       <header className="sticky top-0 z-30 bg-bt-bg/95 backdrop-blur-md border-b border-bt-border">

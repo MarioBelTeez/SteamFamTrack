@@ -962,7 +962,7 @@ export function FamilyDashboard({
       {/* Subtle ambient crimson micro-dot top backdrop */}
       <div
         aria-hidden="true"
-        className="dot-grid pointer-events-none fixed inset-x-0 top-0 h-[420px] z-0 opacity-75"
+        className="dot-grid pointer-events-none fixed inset-0 z-0 opacity-75"
       />
 
       {/* Top Command Header */}
