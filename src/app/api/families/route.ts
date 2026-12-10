@@ -8,6 +8,7 @@ import {
   loadFamilyRecord,
   resolveMembersWithSteamIds,
 } from "@/lib/family-access";
+import { latestAllowedJoinDate, validateJoinDates } from "@/lib/join-dates";
 import { checkRateLimit, getClientIp } from "@/lib/rate-limit";
 import { generateSlug, getSteamFamDb } from "@/lib/supabase";
 import {
@@ -80,6 +81,20 @@ export async function POST(req: NextRequest) {
       );
     }
 
+    const joinDates = validateJoinDates(
+      activeMembers.map((m, idx) => ({
+        name: m.name?.trim() || `Member ${idx + 1}`,
+        joinDate: m.joinDate,
+      })),
+      latestAllowedJoinDate()
+    );
+    if (!joinDates.ok) {
+      return NextResponse.json(
+        { error: joinDates.error, code: "invalid_join_dates", names: joinDates.names },
+        { status: 400 }
+      );
+    }
+
     const apiKey = process.env.STEAM_API_KEY;
     const [resolvedActive, resolvedWaitlist] = await Promise.all([
       resolveMembersWithSteamIds(activeMembers, apiKey),
@@ -134,7 +149,7 @@ export async function POST(req: NextRequest) {
         display_name: m.name.trim() || `Member ${idx + 1}`,
         steam_input: m.steamUrlOrId.trim() || m.name.trim(),
         steam_id64: m.steamId64,
-        join_date: m.joinDate || null,
+        join_date: m.joinDate?.trim() || null,
         is_waitlist: false,
         position: idx,
       })),

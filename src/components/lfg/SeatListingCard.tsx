@@ -3,6 +3,7 @@
 import { useState } from "react";
 import { Check, ChevronDown, ChevronUp, Loader2, Plus, Trash2, UserPlus, X } from "lucide-react";
 import { CountryPicker } from "@/components/lfg/CountryPicker";
+import { JoinDateGuide } from "@/components/JoinDateGuide";
 import { InviteLinkControls } from "@/components/lfg/InviteLinkControls";
 import { PrivacyGuide } from "@/components/lfg/PrivacyGuide";
 import { DISCORD_SERVER_URL } from "@/lib/community-links";
@@ -206,6 +207,7 @@ export function SeatListingCard({ familyId, slug }: { familyId: string; slug: st
                 <div className="space-y-2">
                   <div className="font-condensed text-xs font-bold uppercase tracking-[0.18em] text-white">Open seats</div>
                   <p className="text-xs text-bt-dim">Copy the dates from Steam&apos;s family management page.</p>
+                  <JoinDateGuide />
                   {seats.map((seat, i) => (
                     <div key={i} className="flex flex-wrap items-center gap-2 text-xs text-bt-muted">
                       <span className="w-14 text-white">Seat {i + 1}</span>

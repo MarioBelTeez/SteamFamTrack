@@ -77,7 +77,7 @@ describe("decideConfirm", () => {
 
   it("uses plain error sentences without em-dashes", () => {
     const r = decideConfirm({ family: null, viewerSteamId64: "2", activeSteamIds: [], waitlistSteamIds: [] });
-    assert.equal(!r.ok && r.error.includes("—"), false);
+    assert.equal(!r.ok && r.error.includes(String.fromCharCode(0x2014)), false);
   });
 });
 

@@ -1899,6 +1899,7 @@ export function FamilyDashboard({
         hasApiKey={hasApiKey}
         steamUser={steamUser}
         onSave={handleSaveMembers}
+        requireJoinDates={Boolean(activeSavedFamily && isOwner)}
       />
 
       <SaveFamilyModal

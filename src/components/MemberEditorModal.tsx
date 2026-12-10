@@ -1,6 +1,8 @@
 "use client";
 
 import { useEffect, useMemo, useRef, useState } from "react";
+import { JoinDateGuide } from "@/components/JoinDateGuide";
+import { isValidJoinDate, validateJoinDates } from "@/lib/join-dates";
 import { FamilyMemberInput } from "@/lib/types";
 import {
   AlertTriangle,
@@ -42,6 +44,15 @@ export interface MemberEditorModalProps {
     members: FamilyMemberInput[],
     waitlist: FamilyMemberInput[]
   ) => void;
+  /** Block saving until every active member has a valid join date (saving to a stored family). */
+  requireJoinDates?: boolean;
+}
+
+function localTodayIso(): string {
+  const d = new Date();
+  const mm = String(d.getMonth() + 1).padStart(2, "0");
+  const dd = String(d.getDate()).padStart(2, "0");
+  return `${d.getFullYear()}-${mm}-${dd}`;
 }
 
 interface RowVerification {
@@ -146,6 +157,7 @@ export function MemberEditorModal({
   hasApiKey = false,
   steamUser = null,
   onSave,
+  requireJoinDates = false,
 }: MemberEditorModalProps) {
   const [draftMembers, setDraftMembers] = useState<FamilyMemberInput[]>(() => {
     if (members.length > 0) {
@@ -273,12 +285,11 @@ export function MemberEditorModal({
 
   const addMember = (isWait: boolean) => {
     setValidationError(null);
-    const today = new Date().toISOString().slice(0, 10);
     const newItem: FamilyMemberInput = {
       id: nextRowId(isWait ? "w" : "m"),
       name: "",
       steamUrlOrId: "",
-      joinDate: isWait ? undefined : today,
+      joinDate: isWait ? undefined : "",
       isWaitlist: isWait,
     };
     if (isWait) {
@@ -290,14 +301,13 @@ export function MemberEditorModal({
   };
 
   const handleStartFresh = () => {
-    const today = new Date().toISOString().slice(0, 10);
     lastVerifiedInputsRef.current = {};
     setDraftMembers([
       {
         id: nextRowId("m"),
         name: "",
         steamUrlOrId: "",
-        joinDate: today,
+        joinDate: "",
         isWaitlist: false,
       },
     ]);
@@ -497,7 +507,6 @@ export function MemberEditorModal({
       return;
     }
 
-    const today = new Date().toISOString().slice(0, 10);
 
     if (pickerMode === "active") {
       const emptySlot = draftMembers.find((m) => !m.steamUrlOrId.trim());
@@ -509,7 +518,7 @@ export function MemberEditorModal({
                   ...m,
                   name: friend.personaName,
                   steamUrlOrId: friend.steamId64,
-                  joinDate: m.joinDate || today,
+                  joinDate: m.joinDate || "",
                 }
               : m
           )
@@ -534,7 +543,7 @@ export function MemberEditorModal({
           id: newId,
           name: friend.personaName,
           steamUrlOrId: friend.steamId64,
-          joinDate: today,
+          joinDate: "",
           isWaitlist: false,
         },
       ]);
@@ -590,12 +599,11 @@ export function MemberEditorModal({
     if (lines.length === 0) return;
 
     setValidationError(null);
-    const today = new Date().toISOString().slice(0, 10);
     const importedRows: FamilyMemberInput[] = lines.map((line) => ({
       id: nextRowId("m"),
       name: "",
       steamUrlOrId: line,
-      joinDate: today,
+      joinDate: "",
       isWaitlist: false,
     }));
 
@@ -658,11 +666,19 @@ export function MemberEditorModal({
   const parsedBulkLines = parseBulkLines(bulkText);
   const verifiableActiveCount = cleanActivePreview.length;
 
+  const todayLocal = localTodayIso();
+  const joinDateCheck = validateJoinDates(cleanActivePreview, todayLocal);
+  const joinDatesBlocking = requireJoinDates && !joinDateCheck.ok;
+
   const handleSubmit = () => {
     if (cleanActivePreview.length === 0) {
       setValidationError(
         "Add at least one Steam profile URL, vanity name, or SteamID64 to analyze."
       );
+      return;
+    }
+    if (joinDatesBlocking && !joinDateCheck.ok) {
+      setValidationError(joinDateCheck.error);
       return;
     }
     onSave(cleanActivePreview, cleanWaitlistPreview);
@@ -1192,12 +1208,22 @@ export function MemberEditorModal({
                 )}
               </div>
 
+              <div className="mb-2 space-y-2">
+                <JoinDateGuide />
+                {!joinDateCheck.ok && cleanActivePreview.length > 0 && (
+                  <p className={`font-mono text-xs ${requireJoinDates ? "text-bt-red" : "text-bt-muted"}`}>
+                    Needs a join date: {joinDateCheck.names.join(", ")}
+                  </p>
+                )}
+              </div>
               <div className="hidden sm:grid sm:grid-cols-12 gap-2 px-2.5 pb-1.5 font-condensed text-[10px] font-bold uppercase tracking-widest text-bt-muted">
                 <span className="sm:col-span-3">Display Name</span>
                 <span className={hasApiKey ? "sm:col-span-4" : "sm:col-span-5"}>
                   Steam URL, Vanity or SteamID64
                 </span>
-                <span className="sm:col-span-3">Join Date</span>
+                <span className="sm:col-span-3">
+                  Join Date <span className="text-bt-red">*</span>
+                </span>
                 <span
                   className={
                     hasApiKey
@@ -1261,7 +1287,13 @@ export function MemberEditorModal({
                             updateRow(false, m.id, { joinDate: e.target.value })
                           }
                           aria-label={`Member ${idx + 1} join date`}
-                          className="sm:col-span-3 border border-bt-border bg-bt-bg px-2 py-1.5 font-mono text-xs sm:text-sm text-white [color-scheme:dark] focus:border-bt-red focus:outline-none"
+                          aria-invalid={
+                            m.steamUrlOrId.trim() !== "" &&
+                            !isValidJoinDate(m.joinDate, todayLocal)
+                          }
+                          required
+                          max={todayLocal}
+                          className="sm:col-span-3 border border-bt-border aria-[invalid=true]:border-bt-red bg-bt-bg px-2 py-1.5 font-mono text-xs sm:text-sm text-white [color-scheme:dark] focus:border-bt-red focus:outline-none"
                         />
                         <div
                           className={`${
@@ -1495,7 +1527,7 @@ export function MemberEditorModal({
               <button
                 type="button"
                 onClick={handleSubmit}
-                disabled={cleanActivePreview.length === 0 || bulkBusy}
+                disabled={cleanActivePreview.length === 0 || bulkBusy || joinDatesBlocking}
                 className="p5-btn cursor-pointer inline-flex items-center gap-1.5 bg-bt-red px-5 py-2 font-condensed text-xs font-bold uppercase tracking-widest text-white hover:bg-bt-red-hover transition-colors disabled:opacity-45 disabled:cursor-not-allowed"
               >
                 <span>Save &amp; Re-Analyze</span>

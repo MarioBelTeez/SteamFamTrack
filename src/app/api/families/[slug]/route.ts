@@ -10,6 +10,7 @@ import {
   getConfirmedSteamIds,
   removeConfirmations,
 } from "@/lib/family-confirmation-store";
+import { latestAllowedJoinDate, validateJoinDates } from "@/lib/join-dates";
 import { checkRateLimit, getClientIp } from "@/lib/rate-limit";
 import { getSteamFamDb } from "@/lib/supabase";
 import { FamilyMemberInput, STEAM_REGIONS, SteamRegion } from "@/lib/types";
@@ -119,6 +120,21 @@ export async function PUT(req: NextRequest, context: RouteContext) {
 
   try {
     const body = (await req.json()) as UpdateFamilyBody;
+    if (body.members) {
+      const joinDates = validateJoinDates(
+        body.members.slice(0, 6).map((m, idx) => ({
+          name: m.name?.trim() || `Member ${idx + 1}`,
+          joinDate: m.joinDate,
+        })),
+        latestAllowedJoinDate()
+      );
+      if (!joinDates.ok) {
+        return NextResponse.json(
+          { error: joinDates.error, code: "invalid_join_dates", names: joinDates.names },
+          { status: 400 }
+        );
+      }
+    }
     const patch: Record<string, unknown> = {
       updated_at: new Date().toISOString(),
     };
@@ -152,7 +168,7 @@ export async function PUT(req: NextRequest, context: RouteContext) {
           display_name: m.name.trim() || `Member ${idx + 1}`,
           steam_input: m.steamUrlOrId.trim() || m.name.trim(),
           steam_id64: m.steamId64,
-          join_date: m.joinDate || null,
+          join_date: m.joinDate?.trim() || null,
           is_waitlist: false,
           position: idx,
         })),

@@ -3,6 +3,8 @@
 import { FormEvent, useEffect, useMemo, useRef, useState } from "react";
 import { CommunityLinksCard } from "@/components/CommunityLinksCard";
 import { DiscordMark } from "@/components/DiscordMark";
+import { JoinDateGuide } from "@/components/JoinDateGuide";
+import { isValidJoinDate, validateJoinDates } from "@/lib/join-dates";
 import type { DiscordAccountLinkInfo } from "@/lib/steam-auth";
 import { SteamFamilyFaq } from "@/components/SteamFamilyFaq";
 import { RegionSelect } from "@/components/RegionSelect";
@@ -569,12 +571,11 @@ export function FamilyLaunchpad({
 
   const addMember = (isWait: boolean) => {
     setLocalError(null);
-    const today = new Date().toISOString().slice(0, 10);
     const newItem: FamilyMemberInput = {
       id: nextRowId(isWait ? "w" : "m"),
       name: "",
       steamUrlOrId: "",
-      joinDate: isWait ? undefined : today,
+      joinDate: isWait ? undefined : "",
       isWaitlist: isWait,
     };
     if (isWait) {
@@ -591,12 +592,11 @@ export function FamilyLaunchpad({
     if (lines.length === 0) return;
 
     setLocalError(null);
-    const today = new Date().toISOString().slice(0, 10);
     const importedRows: FamilyMemberInput[] = lines.map((line) => ({
       id: nextRowId("m"),
       name: "",
       steamUrlOrId: line,
-      joinDate: today,
+      joinDate: "",
       isWaitlist: false,
     }));
 
@@ -711,7 +711,6 @@ export function FamilyLaunchpad({
       return;
     }
 
-    const today = new Date().toISOString().slice(0, 10);
 
     if (pickerMode === "active") {
       const emptySlot = draftMembers.find((m) => !m.steamUrlOrId.trim());
@@ -723,7 +722,7 @@ export function FamilyLaunchpad({
                   ...m,
                   name: friend.personaName,
                   steamUrlOrId: friend.steamId64,
-                  joinDate: m.joinDate || today,
+                  joinDate: m.joinDate || "",
                 }
               : m
           )
@@ -748,7 +747,7 @@ export function FamilyLaunchpad({
           id: newId,
           name: friend.personaName,
           steamUrlOrId: friend.steamId64,
-          joinDate: today,
+          joinDate: "",
           isWaitlist: false,
         },
       ]);
@@ -837,7 +836,19 @@ export function FamilyLaunchpad({
   );
   const friendsLoading = manualFriendsLoading || isAutoLoadingFriends;
 
+  const todayLocal = (() => {
+    const d = new Date();
+    return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+  })();
+  const joinDateCheck = validateJoinDates(cleanActiveMembers, todayLocal);
+  // The guided "track it" path saves the family next, so it needs every join date.
+  const joinDatesBlocking = guided && !joinDateCheck.ok;
+
   const handleAnalyze = () => {
+    if (joinDatesBlocking && !joinDateCheck.ok) {
+      setLocalError(joinDateCheck.error);
+      return;
+    }
     if (!hasApiKey) {
       setLocalError(
         "STEAM_API_KEY is not configured on the server. Configure it in .env.local to analyze live Steam libraries."
@@ -957,10 +968,10 @@ export function FamilyLaunchpad({
                 Step 2 of 2
               </div>
               <div className="font-condensed text-base font-bold uppercase tracking-wider text-white">
-                Join dates (optional)
+                Join dates
               </div>
               <p className="text-sm text-bt-muted">
-                Add when each member joined in the Join Date column. It shows when seats unlock.
+                Add when each member joined in the Join Date column. Every member needs one. It shows when seats unlock.
               </p>
             </li>
           </ol>
@@ -1687,12 +1698,20 @@ export function FamilyLaunchpad({
 
             {/* Active Roster Rows */}
             <div className="space-y-2">
+              <JoinDateGuide />
+              {!joinDateCheck.ok && cleanActiveMembers.length > 0 && (
+                <p className={`font-mono text-xs ${guided ? "text-bt-red" : "text-bt-muted"}`}>
+                  Needs a join date: {joinDateCheck.names.join(", ")}
+                </p>
+              )}
               <div className="hidden sm:grid sm:grid-cols-12 gap-2 px-2.5 pb-1 font-condensed text-[10px] font-bold uppercase tracking-widest text-bt-muted">
                 <span className="sm:col-span-3">Display Name (Optional)</span>
                 <span className={hasApiKey ? "sm:col-span-4" : "sm:col-span-5"}>
                   Steam URL, Vanity or SteamID64
                 </span>
-                <span className="sm:col-span-3">Join Date</span>
+                <span className="sm:col-span-3">
+                  Join Date <span className="text-bt-red">*</span>
+                </span>
                 <span
                   className={
                     hasApiKey
@@ -1755,7 +1774,13 @@ export function FamilyLaunchpad({
                           updateRow(false, m.id, { joinDate: e.target.value })
                         }
                         aria-label={`Slot ${idx + 1} join date`}
-                        className="sm:col-span-3 border border-bt-border bg-bt-bg px-2 py-2 font-mono text-xs sm:text-sm text-white [color-scheme:dark] focus:border-bt-red focus:outline-none"
+                        aria-invalid={
+                          m.steamUrlOrId.trim() !== "" &&
+                          !isValidJoinDate(m.joinDate, todayLocal)
+                        }
+                        required
+                        max={todayLocal}
+                        className="sm:col-span-3 border border-bt-border aria-[invalid=true]:border-bt-red bg-bt-bg px-2 py-2 font-mono text-xs sm:text-sm text-white [color-scheme:dark] focus:border-bt-red focus:outline-none"
                       />
                       <div
                         className={`${
@@ -2003,6 +2028,7 @@ export function FamilyLaunchpad({
                 onClick={handleAnalyze}
                 disabled={
                   cleanActiveMembers.length === 0 ||
+                  joinDatesBlocking ||
                   !hasApiKey ||
                   loading ||
                   bulkBusy
