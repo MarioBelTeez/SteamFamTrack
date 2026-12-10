@@ -28,7 +28,7 @@ interface CreateFamilyBody {
 }
 
 const ACTIVE_MEMBER_CONFLICT_MSG =
-  "One of these active Steam accounts is already in another Steam Family. Move them to Waitlist or leave the other family first.";
+  "One of these active Steam accounts is already in another Steam Family. Move them to Waitlist or leave the other family first. If someone added your account to their family without asking, use Remove me at the top of the home page.";
 
 export async function POST(req: NextRequest) {
   const db = getSteamFamDb();

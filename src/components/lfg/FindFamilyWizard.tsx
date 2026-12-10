@@ -18,6 +18,7 @@ import {
 } from "lucide-react";
 import { CountryPicker } from "@/components/lfg/CountryPicker";
 import { PrivacyGuide } from "@/components/lfg/PrivacyGuide";
+import { UnconfirmedSeatsNotice } from "@/components/UnconfirmedSeatsNotice";
 import { DiscordMark } from "@/components/DiscordMark";
 import { DISCORD_SERVER_URL } from "@/lib/community-links";
 import { countryName, type LfgSeeking, type LfgVisibility } from "@/lib/lfg";
@@ -146,26 +147,6 @@ export function FindFamilyWizard() {
     void loadCheck();
   }, [loadCheck]);
 
-  const [declining, setDeclining] = useState<string | null>(null);
-  const declineFamily = async (familyId: string) => {
-    setDeclining(familyId);
-    setError(null);
-    try {
-      const res = await fetch("/api/me/memberships/decline", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ familyId }),
-      });
-      if (!res.ok) {
-        const data = await res.json().catch(() => null);
-        setError(data?.error ?? "Couldn't remove you from that family. Try again.");
-        return;
-      }
-      await loadCheck();
-    } finally {
-      setDeclining(null);
-    }
-  };
 
   useEffect(() => {
     if (!restored.current) return;
@@ -313,6 +294,15 @@ export function FindFamilyWizard() {
         onLeave={() => void leavePool()}
       />
     );
+  } else if ((check.unconfirmedFamilies ?? []).length > 0) {
+    body = (
+      <StepFrame
+        title="Is this your family?"
+        lead="Someone put your Steam account on a family roster. Sort that out before joining the LFG pool."
+      >
+        <UnconfirmedSeatsNotice families={check.unconfirmedFamilies} onChanged={() => void loadCheck()} />
+      </StepFrame>
+    );
   } else if (check.inFamily) {
     body = (
       check.familyRole === "owner" ? (
@@ -424,21 +414,6 @@ export function FindFamilyWizard() {
           {error}
         </div>
       )}
-      {check?.signedIn &&
-        (check.unconfirmedFamilies ?? []).map((f) => (
-          <div key={f.familyId} className="flex flex-wrap items-center justify-between gap-3 border border-amber-400/50 bg-amber-400/10 px-4 py-3 text-sm text-white">
-            <span>Someone added you to &quot;{f.familyName}&quot;. Not your family?</span>
-            <button
-              type="button"
-              className={secondaryBtn}
-              disabled={declining !== null}
-              onClick={() => void declineFamily(f.familyId)}
-            >
-              {declining === f.familyId && <Loader2 className="h-4 w-4 animate-spin" />}
-              Remove me from it
-            </button>
-          </div>
-        ))}
       {body}
     </div>
   );

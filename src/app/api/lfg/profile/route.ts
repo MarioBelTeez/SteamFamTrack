@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
+import { soloPoolBlocker } from "@/lib/family-confirmation";
 import { parseSoloProfileInput } from "@/lib/lfg";
 import {
   getLfgContext,
@@ -46,12 +47,13 @@ export async function POST(req: NextRequest) {
   if ("error" in input) return lfgError(400, "invalid_input", input.error);
 
   try {
-    if (await isConfirmedFamilyMember(db, user.steamId64)) {
-      return lfgError(
-        409,
-        "already_in_family",
-        "You're already in a Steam Family. Family owners can list open seats from the dashboard instead."
-      );
+    const [confirmedMember, unconfirmedBefore] = await Promise.all([
+      isConfirmedFamilyMember(db, user.steamId64),
+      listUnconfirmedMemberships(db, user.steamId64),
+    ]);
+    const blocker = soloPoolBlocker({ confirmedMember, unconfirmedFamilies: unconfirmedBefore });
+    if (blocker) {
+      return lfgError(409, blocker.code, blocker.error, { unconfirmedFamilies: unconfirmedBefore });
     }
 
     const link = await getDiscordLinkWithMembership(db, user.steamId64);
@@ -80,8 +82,7 @@ export async function POST(req: NextRequest) {
       ownedAppids: snapshot.ownedAppids,
       wishlistAppids: snapshot.wishlistAppids,
     });
-    const unconfirmedFamilies = await listUnconfirmedMemberships(db, user.steamId64);
-    return lfgJson({ profile, unconfirmedFamilies }, 201);
+    return lfgJson({ profile, unconfirmedFamilies: [] }, 201);
   } catch (err) {
     console.error("LFG profile save failed:", err);
     return lfgError(500, "server_error", "Couldn't save your LFG profile. Try again.");

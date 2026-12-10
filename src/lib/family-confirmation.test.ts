@@ -106,3 +106,53 @@ describe("pruneConfirmations", () => {
     assert.deepEqual(pruneConfirmations([], ["2"]), []);
   });
 });
+
+const { keepPreviousSteamIds, soloPoolBlocker } = (await import(
+  `./family-confirmation${".ts"}`
+)) as typeof import("./family-confirmation");
+
+describe("keepPreviousSteamIds", () => {
+  it("reuses the stored id when a vanity input fails to resolve, so a Steam hiccup cannot drop consent", () => {
+    const resolved = [
+      { steamUrlOrId: "steamcommunity.com/id/kevin", steamId64: null },
+      { steamUrlOrId: "76561198000000002", steamId64: "76561198000000002" },
+      { steamUrlOrId: "brand-new-vanity", steamId64: null },
+    ];
+    const previous = [
+      { steam_input: "steamcommunity.com/id/kevin", steam_id64: "76561198000000001" },
+      { steam_input: "someone-removed", steam_id64: "76561198000000009" },
+    ];
+    assert.deepEqual(
+      keepPreviousSteamIds(resolved, previous).map((m) => m.steamId64),
+      ["76561198000000001", "76561198000000002", null]
+    );
+  });
+
+  it("matches on the trimmed input", () => {
+    const out = keepPreviousSteamIds(
+      [{ steamUrlOrId: "  kevin  ", steamId64: null }],
+      [{ steam_input: "kevin", steam_id64: "1" }]
+    );
+    assert.equal(out[0].steamId64, "1");
+  });
+});
+
+describe("soloPoolBlocker", () => {
+  it("allows the solo pool when the account has no family", () => {
+    assert.equal(soloPoolBlocker({ confirmedMember: false, unconfirmedFamilies: [] }), null);
+  });
+
+  it("blocks a confirmed member", () => {
+    assert.equal(soloPoolBlocker({ confirmedMember: true, unconfirmedFamilies: [] })?.code, "already_in_family");
+  });
+
+  it("blocks until an unconfirmed seat is resolved, naming the family", () => {
+    const r = soloPoolBlocker({
+      confirmedMember: false,
+      unconfirmedFamilies: [{ familyId: "f", familyName: "Abou Ali" }],
+    });
+    assert.equal(r?.code, "unconfirmed_family");
+    assert.ok(r?.error.includes("Abou Ali"));
+    assert.equal(r?.error.includes(String.fromCharCode(0x2014)), false);
+  });
+});

@@ -5,10 +5,13 @@ All notable releases of **SteamFamTrack** (Web App, Discord Activity, and `Steam
 ## [v1.3.1] - 2026-12-10
 ### Added
 - **Member confirmation for LFG:** Every member of a family now confirms they're in it through the family's private invite link before the family can list open seats. Owners copy the link from the dashboard and can make a new one at any time; the old link stops working.
-- **"Remove me from it":** If someone added your Steam account to a family you're not in, the LFG page shows it and lets you remove yourself, so a stranger can no longer lock you out of LFG or out of creating your own family.
+- **"Remove me from it":** If someone added your Steam account to a family you're not in, your home page and the LFG page show it and let you remove yourself, so a stranger can no longer lock you out of LFG or out of creating your own family.
+- **"Where do I find join dates?":** A short guide next to every join date and seat unlock date field.
 
 ### Changed
-- Tracking is unchanged: owners can still add any Steam account to a roster, and unconfirmed members count everywhere except LFG.
+- **Join dates are now required** for every active member when you create or save a family (the waitlist is exempt). Families saved without them need the dates filled in before the next roster save. New rows start blank instead of today's date.
+- Owners can still add any Steam account to a roster, and unconfirmed members count everywhere except LFG.
+- If your account is on a family roster you haven't confirmed, you need to confirm it (with the owner's invite link) or remove yourself before joining the LFG pool.
 - Existing families are not confirmed automatically. Send the invite link to your members before listing open seats.
 
 ## [v1.3.0] - 2026-12-09

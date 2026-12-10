@@ -5,7 +5,7 @@ import {
   loadFamilyRecord,
   resolveMembersWithSteamIds,
 } from "@/lib/family-access";
-import { pruneConfirmations } from "@/lib/family-confirmation";
+import { keepPreviousSteamIds, pruneConfirmations } from "@/lib/family-confirmation";
 import {
   getConfirmedSteamIds,
   removeConfirmations,
@@ -20,7 +20,7 @@ interface RouteContext {
 }
 
 const ACTIVE_MEMBER_CONFLICT_MSG =
-  "One of these active Steam accounts is already in another Steam Family. Move them to Waitlist or leave the other family first.";
+  "One of these active Steam accounts is already in another Steam Family. Move them to Waitlist or leave the other family first. If someone added your account to their family without asking, use Remove me at the top of the home page.";
 
 export async function GET(req: NextRequest, context: RouteContext) {
   const db = getSteamFamDb();
@@ -148,7 +148,7 @@ export async function PUT(req: NextRequest, context: RouteContext) {
       const waitlistMembers = (body.waitlist ?? []).slice(0, 6);
       const apiKey = process.env.STEAM_API_KEY;
 
-      const [resolvedActive, resolvedWaitlist, { data: previousRows }] =
+      const [freshActive, resolvedWaitlist, { data: previousRows }] =
         await Promise.all([
           resolveMembersWithSteamIds(activeMembers, apiKey),
           resolveMembersWithSteamIds(waitlistMembers, apiKey),
@@ -159,6 +159,9 @@ export async function PUT(req: NextRequest, context: RouteContext) {
             )
             .eq("family_id", family.id),
         ]);
+
+      // A Steam resolve failure must not look like a removed member (it would drop consent).
+      const resolvedActive = keepPreviousSteamIds(freshActive, previousRows ?? []);
 
       await db.from("family_members").delete().eq("family_id", family.id);
 

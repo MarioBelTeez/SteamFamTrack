@@ -96,3 +96,45 @@ export function pruneConfirmations(confirmedSteamIds: string[], activeSteamIds: 
   const active = new Set(activeSteamIds);
   return confirmedSteamIds.filter((id) => !active.has(id));
 }
+
+/**
+ * Roster saves re-resolve vanity inputs. When Steam fails to resolve one, reuse
+ * the id stored for the same input, so a transient Steam error cannot look like
+ * a removed member and drop their confirmation.
+ */
+export function keepPreviousSteamIds<T extends { steamUrlOrId: string; steamId64: string | null }>(
+  resolved: T[],
+  previousRows: Array<{ steam_input?: unknown; steam_id64?: unknown }>
+): T[] {
+  const byInput = new Map<string, string>();
+  for (const row of previousRows) {
+    if (typeof row.steam_input === "string" && typeof row.steam_id64 === "string" && row.steam_id64) {
+      byInput.set(row.steam_input.trim(), row.steam_id64);
+    }
+  }
+  return resolved.map((m) =>
+    m.steamId64 ? m : { ...m, steamId64: byInput.get(m.steamUrlOrId.trim()) ?? null }
+  );
+}
+
+/** Why an account may not join the solo LFG pool, or null when it may. */
+export function soloPoolBlocker(args: {
+  confirmedMember: boolean;
+  unconfirmedFamilies: Array<{ familyId: string; familyName: string }>;
+}): { code: "already_in_family" | "unconfirmed_family"; error: string } | null {
+  if (args.confirmedMember) {
+    return {
+      code: "already_in_family",
+      error:
+        "You're already in a Steam Family. Family owners can list open seats from the dashboard instead.",
+    };
+  }
+  if (args.unconfirmedFamilies.length > 0) {
+    const names = args.unconfirmedFamilies.map((f) => `"${f.familyName}"`).join(", ");
+    return {
+      code: "unconfirmed_family",
+      error: `You're on the roster of ${names}. If it's your family, ask the owner for the invite link and confirm. If not, remove yourself first.`,
+    };
+  }
+  return null;
+}
