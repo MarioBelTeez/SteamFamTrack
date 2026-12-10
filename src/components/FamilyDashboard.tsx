@@ -1080,27 +1080,6 @@ export function FamilyDashboard({
                     </span>
                   </span>
                 )}
-                <span
-                  title={
-                    hasApiKey
-                      ? "Steam Web API connected"
-                      : "STEAM_API_KEY not configured on server"
-                  }
-                  className={`p5-tag px-2.5 py-0.5 border ${
-                    hasApiKey
-                      ? "bg-emerald-950/70 border-emerald-500/50 text-emerald-300"
-                      : "bg-bt-red/15 border-bt-red/60 text-white"
-                  }`}
-                >
-                  <span className="p5-unskew inline-flex items-center gap-1.5 font-mono text-[10px] font-medium uppercase tracking-widest">
-                    <span
-                      className={`h-1.5 w-1.5 ${
-                        hasApiKey ? "bg-emerald-400" : "bg-bt-red"
-                      }`}
-                    />
-                    LIVE STEAM API
-                  </span>
-                </span>
                 {hasActiveRoster && !activeSavedFamily && (
                   <span className="p5-tag px-2.5 py-0.5 border bg-amber-950/60 border-amber-500/50 text-amber-300">
                     <span className="p5-unskew inline-flex items-center gap-1.5 font-mono text-[10px] font-medium uppercase tracking-widest">
@@ -1184,12 +1163,7 @@ export function FamilyDashboard({
                   Refresh
                 </button>
               </div>
-            ) : (
-              <div className="hidden md:flex items-center gap-2.5 font-mono text-[11px] uppercase tracking-[0.18em] text-bt-dim">
-                <span className="h-1.5 w-1.5 bg-bt-red" />
-                <span>MAX 6 SLOTS // REAL-TIME STEAM PRICING</span>
-              </div>
-            )}
+            ) : null}
 
             <Link
               href={
