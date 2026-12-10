@@ -33,7 +33,7 @@ function SlackerChart() {
   const mvpShare = Math.round((SAMPLE_FAMILY[0].games / totalGames) * 100);
   return (
     <div
-      className="relative max-w-xl lg:max-w-2xl w-full mx-auto lg:mx-0 lg:justify-self-end mt-12 mb-10 sm:mt-6 lg:my-0"
+      className="relative max-w-xl lg:max-w-2xl w-full mx-auto lg:mx-0 lg:justify-self-end mt-6 lg:my-0"
       aria-hidden="true"
     >
       <div className="p5-frame bg-bt-border rotate-1">
@@ -105,27 +105,11 @@ function SlackerChart() {
       </div>
       </div>
       <Sticker
-        className="-left-2 -top-12 sm:-left-7 sm:-top-8 -rotate-[7deg]"
-        tone="bg-bt-red text-white"
-        delay={1300}
-        sub="shared by 6 people"
-      >
-        <span className="text-2xl sm:text-4xl">{totalGames} games</span>
-      </Sticker>
-      <Sticker
-        className="right-3 -top-8 sm:-top-5 sm:right-8 rotate-[8deg]"
+        className="right-3 -top-5 sm:right-8 rotate-[8deg]"
         tone="bg-[#E8B923] text-[#1A1204]"
-        delay={1450}
+        delay={1300}
       >
         <span className="text-lg sm:text-xl">MVP carries {mvpShare}%</span>
-      </Sticker>
-      <Sticker
-        className="-right-1 -bottom-9 sm:-right-6 sm:-bottom-10 rotate-[4deg]"
-        tone="bg-white text-[#0B1320]"
-        delay={1600}
-        sub="Rocker6600's lock ends"
-      >
-        <span className="text-xl sm:text-3xl">Seat free in 23 days</span>
       </Sticker>
     </div>
   );
@@ -135,13 +119,11 @@ function Sticker({
   className,
   tone,
   delay,
-  sub,
   children,
 }: {
   className: string;
   tone: string;
   delay: number;
-  sub?: string;
   children: ReactNode;
 }) {
   return (
@@ -151,52 +133,6 @@ function Sticker({
         style={{ animationDelay: `${delay}ms` }}
       >
         {children}
-        {sub ? (
-          <span className="block font-condensed text-[10px] sm:text-xs font-bold tracking-widest opacity-90 mt-0.5">
-            {sub}
-          </span>
-        ) : null}
-      </div>
-    </div>
-  );
-}
-
-const BAND_ONE = ["Shared library", "Who owns what", "Who's carrying", "Real store prices"];
-const BAND_TWO = ["Seats lock for a year", "Know when they open", "Find a family", "Free"];
-
-function BandRow({ items }: { items: string[] }) {
-  const run = [...items, ...items, ...items];
-  return (
-    <>
-      {[0, 1].map((copy) => (
-        <div key={copy} className="flex shrink-0 items-center">
-          {run.map((item, i) => (
-            <span key={`${copy}-${i}`} className="flex items-center">
-              <span className="px-5 whitespace-nowrap">{item}</span>
-              <span className="inline-block h-2 w-2 rotate-45 bg-current opacity-70" />
-            </span>
-          ))}
-        </div>
-      ))}
-    </>
-  );
-}
-
-function CrossingBands() {
-  return (
-    <div
-      aria-hidden="true"
-      className="pointer-events-none select-none relative left-1/2 w-screen -translate-x-1/2 h-36 sm:h-44 my-4"
-    >
-      <div className="absolute -inset-x-[5%] top-6 sm:top-7 z-10 -rotate-2 overflow-hidden bg-bt-red text-white shadow-[0_6px_0_#0B1320]">
-        <div className="sft-marquee py-1.5 font-display text-2xl sm:text-4xl uppercase tracking-wide">
-          <BandRow items={BAND_ONE} />
-        </div>
-      </div>
-      <div className="absolute -inset-x-[5%] top-[5.25rem] sm:top-[6.25rem] -rotate-1 overflow-hidden bg-white text-[#0B1320]">
-        <div className="sft-marquee sft-marquee-reverse py-1.5 font-display text-2xl sm:text-4xl uppercase tracking-wide">
-          <BandRow items={BAND_TWO} />
-        </div>
       </div>
     </div>
   );
@@ -307,9 +243,7 @@ export function StartScreen({
         </div>
       </div>
 
-      <CrossingBands />
-
-      <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
+      <div className="mt-6 grid grid-cols-1 md:grid-cols-3 gap-3">
         {FEATURES.map(({ title, detail }, i) => (
           <div
             key={title}

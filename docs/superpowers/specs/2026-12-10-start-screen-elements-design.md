@@ -11,6 +11,8 @@
 2. **Two crossing banners** between the hero and the feature cards, full viewport width, slanted opposite ways, scrolling slowly in opposite directions. Theme red band and a white band. Text is site facts only: shared library, who owns what, who's carrying, seats lock for a year, know when they open, find a family, free. Reduced motion: static.
 3. **Feature cards:** big outlined `01/02/03` numerals behind each card, titles in the display font with a theme red offset shadow and a slight tilt. Body copy unchanged.
 
+**Cut after seeing it live:** the crossing banners and the 230 games / seat-free stickers. Only the gold `MVP CARRIES 30%` sticker stays.
+
 **Rejected:** background ghost word (hurts headline legibility on phones), game shelf (adds a whole section).
 
 **Constraints:** follow the theme variables (`bt-red`, accent) so every theme works; no horizontal scroll on phones; no em-dashes in copy; decorative elements are `aria-hidden`.
