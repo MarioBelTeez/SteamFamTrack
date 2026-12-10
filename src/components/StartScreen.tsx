@@ -80,16 +80,18 @@ function SlackerChart() {
                   }}
                 >
                   <span>{games}</span>
-                  {/* eslint-disable-next-line @next/next/no-img-element */}
-                  <img
-                    src={avatar}
-                    alt=""
-                    width={184}
-                    height={184}
-                    loading="lazy"
-                    className="block aspect-square border-2 border-[#0B1320] object-cover"
-                    style={{ width: `${style.avatar}%`, height: "auto" }}
-                  />
+                  <div className="relative" style={{ width: `${style.avatar}%` }}>
+                    {/* eslint-disable-next-line @next/next/no-img-element */}
+                    <img
+                      src={avatar}
+                      alt=""
+                      width={184}
+                      height={184}
+                      loading="lazy"
+                      className="block aspect-square w-full h-auto border-2 border-[#0B1320] object-cover"
+                    />
+                    {i === count - 1 ? <TargetLock /> : null}
+                  </div>
                 </div>
                 <div
                   className={`mt-1.5 max-w-full truncate font-condensed text-xs sm:text-sm ${
@@ -123,6 +125,32 @@ function SlackerChart() {
         <span className="text-lg sm:text-xl">Slacker carries {slackerShare}%</span>
       </Sticker>
     </div>
+  );
+}
+
+// Same target-lock crosshair as the dashboard's "Up next to buy" avatar,
+// in white so it reads on the red slacker bar.
+function TargetLock() {
+  const corner = "pointer-events-none absolute h-2 w-2 sm:h-2.5 sm:w-2.5 border-white";
+  return (
+    <>
+      <span className={`${corner} -top-1 -left-1 border-t-2 border-l-2`} />
+      <span className={`${corner} -top-1 -right-1 border-t-2 border-r-2`} />
+      <span className={`${corner} -bottom-1 -left-1 border-b-2 border-l-2`} />
+      <span className={`${corner} -bottom-1 -right-1 border-b-2 border-r-2`} />
+      <svg
+        viewBox="0 0 112 112"
+        className="sft-pop-lock pointer-events-none absolute inset-0 h-full w-full text-white drop-shadow-[0_0_3px_rgba(11,19,32,0.9)]"
+        fill="none"
+      >
+        <circle cx="56" cy="56" r="38" stroke="currentColor" strokeWidth="3" strokeDasharray="10 7" opacity="0.95" />
+        <circle cx="56" cy="56" r="12" stroke="currentColor" strokeWidth="3" />
+        <line x1="56" y1="4" x2="56" y2="26" stroke="currentColor" strokeWidth="3.5" />
+        <line x1="56" y1="86" x2="56" y2="108" stroke="currentColor" strokeWidth="3.5" />
+        <line x1="4" y1="56" x2="26" y2="56" stroke="currentColor" strokeWidth="3.5" />
+        <line x1="86" y1="56" x2="108" y2="56" stroke="currentColor" strokeWidth="3.5" />
+      </svg>
+    </>
   );
 }
 
