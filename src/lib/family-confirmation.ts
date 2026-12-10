@@ -133,7 +133,7 @@ export function soloPoolBlocker(args: {
     const names = args.unconfirmedFamilies.map((f) => `"${f.familyName}"`).join(", ");
     return {
       code: "unconfirmed_family",
-      error: `You're on the roster of ${names}. If it's your family, ask the owner for the invite link and confirm. If not, remove yourself first.`,
+      error: `You're on the roster of ${names}. Confirm it if it's your family, or remove yourself if it isn't, before joining the pool.`,
     };
   }
   return null;

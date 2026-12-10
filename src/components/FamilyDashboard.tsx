@@ -1220,7 +1220,7 @@ export function FamilyDashboard({
       <main className="relative z-10 mx-auto w-full max-w-[1720px] flex-1 px-4 sm:px-6 lg:px-8 py-6 lg:py-8">
         {/* A stranger may have put this account on their roster: offer the way out here too. */}
         {steamUser && !isDiscordActivity && (
-          <UnconfirmedSeatsNotice className="mb-6" onChanged={() => window.location.reload()} />
+          <UnconfirmedSeatsNotice className="mb-6" dismissible onChanged={() => window.location.reload()} />
         )}
         {isDiscordActivity && discordUnlinked && !steamUser && (
           <div className="mb-6 border border-[#5865F2]/60 bg-bt-surface p-4 flex flex-wrap items-center justify-between gap-4">

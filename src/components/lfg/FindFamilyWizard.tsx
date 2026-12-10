@@ -298,7 +298,7 @@ export function FindFamilyWizard() {
     body = (
       <StepFrame
         title="Is this your family?"
-        lead="Someone put your Steam account on a family roster. Sort that out before joining the LFG pool."
+        lead="Your Steam account is on a family roster. Confirm it or remove yourself before joining the LFG pool."
       >
         <UnconfirmedSeatsNotice families={check.unconfirmedFamilies} onChanged={() => void loadCheck()} />
       </StepFrame>
