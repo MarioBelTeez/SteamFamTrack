@@ -32,6 +32,7 @@ interface CheckResponse {
   inFamily: boolean;
   familyRole: "owner" | "member" | null;
   profile: LfgProfileRow | null;
+  unconfirmedFamilies?: Array<{ familyId: string; familyName: string }>;
 }
 
 type Step = "country" | "profile" | "seeking" | "discord";
@@ -144,6 +145,27 @@ export function FindFamilyWizard() {
     setError(null);
     void loadCheck();
   }, [loadCheck]);
+
+  const [declining, setDeclining] = useState<string | null>(null);
+  const declineFamily = async (familyId: string) => {
+    setDeclining(familyId);
+    setError(null);
+    try {
+      const res = await fetch("/api/me/memberships/decline", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ familyId }),
+      });
+      if (!res.ok) {
+        const data = await res.json().catch(() => null);
+        setError(data?.error ?? "Couldn't remove you from that family. Try again.");
+        return;
+      }
+      await loadCheck();
+    } finally {
+      setDeclining(null);
+    }
+  };
 
   useEffect(() => {
     if (!restored.current) return;
@@ -402,6 +424,21 @@ export function FindFamilyWizard() {
           {error}
         </div>
       )}
+      {check?.signedIn &&
+        (check.unconfirmedFamilies ?? []).map((f) => (
+          <div key={f.familyId} className="flex flex-wrap items-center justify-between gap-3 border border-amber-400/50 bg-amber-400/10 px-4 py-3 text-sm text-white">
+            <span>Someone added you to &quot;{f.familyName}&quot;. Not your family?</span>
+            <button
+              type="button"
+              className={secondaryBtn}
+              disabled={declining !== null}
+              onClick={() => void declineFamily(f.familyId)}
+            >
+              {declining === f.familyId && <Loader2 className="h-4 w-4 animate-spin" />}
+              Remove me from it
+            </button>
+          </div>
+        ))}
       {body}
     </div>
   );

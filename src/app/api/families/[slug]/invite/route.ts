@@ -1,6 +1,8 @@
 import type { NextRequest } from "next/server";
 import { getSteamUserFromRequest } from "@/lib/family-access";
+import { splitByConfirmation } from "@/lib/family-confirmation";
 import {
+  getConfirmedSteamIds,
   getOrCreateInviteToken,
   rotateInviteToken,
 } from "@/lib/family-confirmation-store";
@@ -43,10 +45,34 @@ async function handle(req: NextRequest, context: RouteContext, rotate: boolean) 
   }
 
   try {
-    const token = rotate
-      ? await rotateInviteToken(db, family.id)
-      : await getOrCreateInviteToken(db, family.id);
-    return lfgJson({ token });
+    if (rotate) {
+      return lfgJson({ token: await rotateInviteToken(db, family.id) });
+    }
+    const [token, confirmedSteamIds, rows] = await Promise.all([
+      getOrCreateInviteToken(db, family.id),
+      getConfirmedSteamIds(db, family.id),
+      db
+        .from("family_members")
+        .select("steam_id64, display_name, persona_name, position")
+        .eq("family_id", family.id)
+        .eq("is_waitlist", false)
+        .order("position", { ascending: true }),
+    ]);
+    if (rows.error) throw new Error(rows.error.message);
+    const roster = (rows.data ?? []).map((r) => ({
+      steamId64: typeof r.steam_id64 === "string" && r.steam_id64 ? r.steam_id64 : null,
+      name: String(r.persona_name || r.display_name || r.steam_id64 || "Member"),
+    }));
+    const { pending } = splitByConfirmation({
+      ownerSteamId64: family.owner_steam_id64,
+      members: roster,
+      confirmedSteamIds,
+    });
+    const pendingSet = new Set(pending);
+    return lfgJson({
+      token,
+      members: roster.map((m) => ({ ...m, confirmed: !pendingSet.has(m) })),
+    });
   } catch {
     return lfgError(500, "invite_failed", "Could not load the invite link. Try again.");
   }

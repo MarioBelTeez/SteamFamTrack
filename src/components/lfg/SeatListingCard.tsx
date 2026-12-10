@@ -3,6 +3,7 @@
 import { useState } from "react";
 import { Check, ChevronDown, ChevronUp, Loader2, Plus, Trash2, UserPlus, X } from "lucide-react";
 import { CountryPicker } from "@/components/lfg/CountryPicker";
+import { InviteLinkControls } from "@/components/lfg/InviteLinkControls";
 import { PrivacyGuide } from "@/components/lfg/PrivacyGuide";
 import { DISCORD_SERVER_URL } from "@/lib/community-links";
 import { countryName, MAX_FAMILY_MEMBERS, seatsComplete, type LfgVisibility, type OpenSeat } from "@/lib/lfg";
@@ -10,8 +11,9 @@ import type { LfgProfileRow } from "@/lib/lfg-store";
 
 interface ListingState {
   family: { id: string; name: string; activeMembers: number };
-  members: Array<{ steamId64: string | null; name: string; visibility: LfgVisibility }>;
+  members: Array<{ steamId64: string | null; name: string; visibility: LfgVisibility; confirmed: boolean }>;
   listing: LfgProfileRow | null;
+  invite: { token: string };
   discord: { linked: boolean; username: string | null; belteezMember: boolean | null };
 }
 
@@ -25,7 +27,7 @@ function formatSeat(seat: OpenSeat): string {
   return seat.unlocksOn ? `Unlocks ${seat.unlocksOn}` : "Free now";
 }
 
-export function SeatListingCard({ familyId }: { familyId: string }) {
+export function SeatListingCard({ familyId, slug }: { familyId: string; slug: string }) {
   const [open, setOpen] = useState(false);
   const [state, setState] = useState<ListingState | null>(null);
   const [loading, setLoading] = useState(false);
@@ -72,7 +74,11 @@ export function SeatListingCard({ familyId }: { familyId: string }) {
       });
       const data = await res.json();
       if (!res.ok) {
-        const names = Array.isArray(data?.privateMembers) ? ` Not public: ${data.privateMembers.join(", ")}.` : "";
+        const names = Array.isArray(data?.privateMembers)
+          ? ` Not public: ${data.privateMembers.join(", ")}.`
+          : Array.isArray(data?.pendingMembers)
+            ? ` Waiting for: ${data.pendingMembers.join(", ")}.`
+            : "";
         setError(`${data?.error ?? "Couldn't save your listing."}${names}`);
         return;
       }
@@ -102,11 +108,13 @@ export function SeatListingCard({ familyId }: { familyId: string }) {
   const maxSeats = state ? MAX_FAMILY_MEMBERS - state.family.activeMembers : 0;
   const privateMembers = state?.members.filter((m) => !m.visibility.allPublic) ?? [];
   const firstPrivate = privateMembers[0];
+  const pendingMembers = state?.members.filter((m) => !m.confirmed) ?? [];
   const discordHref = `/api/auth/discord?returnTo=${encodeURIComponent(RETURN_TO)}`;
   const ready =
     Boolean(country) &&
     seatsComplete(seats) &&
     privateMembers.length === 0 &&
+    pendingMembers.length === 0 &&
     state?.discord.linked === true &&
     state.discord.belteezMember === true;
 
@@ -156,17 +164,37 @@ export function SeatListingCard({ familyId }: { familyId: string }) {
             {state && (!state.listing || editing) && (
               <>
                 <div className="space-y-2">
-                  <div className="font-condensed text-xs font-bold uppercase tracking-[0.18em] text-white">Every member must be fully public</div>
+                  <div className="font-condensed text-xs font-bold uppercase tracking-[0.18em] text-white">Every member must be fully public and confirmed</div>
                   <ul className="space-y-1 text-xs">
                     {state.members.map((m) => (
                       <li key={`${m.steamId64}-${m.name}`} className="flex items-center gap-2 text-bt-muted">
                         {m.visibility.allPublic ? <Check className="h-3.5 w-3.5 text-emerald-400" /> : <X className="h-3.5 w-3.5 text-bt-red" />}
                         <span className={m.visibility.allPublic ? "" : "text-white"}>{m.name}</span>
+                        {!m.confirmed && (
+                          <span className="border border-amber-400/50 px-1.5 py-0.5 font-condensed text-[10px] font-bold uppercase tracking-wider text-amber-300">
+                            Waiting for confirmation
+                          </span>
+                        )}
                       </li>
                     ))}
                   </ul>
                   {firstPrivate && (
                     <PrivacyGuide visibility={firstPrivate.visibility} checking={loading} onRecheck={() => void load()} />
+                  )}
+                  {pendingMembers.length > 0 && (
+                    <div className="space-y-2 pt-1">
+                      <p className="text-xs text-bt-muted">
+                        Send the invite link to each pending member. They sign in with Steam and confirm.
+                      </p>
+                      <InviteLinkControls
+                        slug={slug}
+                        token={state.invite.token}
+                        onRotated={(token) => setState((prev) => (prev ? { ...prev, invite: { token } } : prev))}
+                      />
+                      <button type="button" className={btn} disabled={loading} onClick={() => void load()}>
+                        Re-check
+                      </button>
+                    </div>
                   )}
                 </div>
 

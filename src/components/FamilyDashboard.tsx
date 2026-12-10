@@ -30,6 +30,7 @@ import { SiteFooter } from "@/components/SiteFooter";
 import { StartScreen } from "@/components/StartScreen";
 import { authErrorMessage, shouldShowStartScreen } from "@/lib/start-screen";
 import { SeatListingCard } from "@/components/lfg/SeatListingCard";
+import { MemberConfirmationsCard } from "@/components/MemberConfirmationsCard";
 import { SwapSimulator } from "@/components/SwapSimulator";
 import {
   HeaderThemeSwitcher,
@@ -1673,7 +1674,15 @@ export function FamilyDashboard({
 
               {/* LFG: owners with free seats can list them */}
               {activeSavedFamily && isOwner && members.length < 6 && (
-                <SeatListingCard familyId={activeSavedFamily.id} />
+                <SeatListingCard familyId={activeSavedFamily.id} slug={activeSavedFamily.slug} />
+              )}
+
+              {/* Owner-only: who confirmed through the invite link (needed only for LFG) */}
+              {activeSavedFamily && isOwner && members.length > 1 && (
+                <MemberConfirmationsCard
+                  slug={activeSavedFamily.slug}
+                  rosterKey={members.map((m) => m.steamUrlOrId).join("|")}
+                />
               )}
 
               {/* 6. Community & Project Links */}

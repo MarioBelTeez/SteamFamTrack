@@ -2,6 +2,15 @@
 
 All notable releases of **SteamFamTrack** (Web App, Discord Activity, and `SteamFT` Discord Bot) are documented here.
 
+## [v1.3.1] - 2026-12-10
+### Added
+- **Member confirmation for LFG:** Every member of a family now confirms they're in it through the family's private invite link before the family can list open seats. Owners copy the link from the dashboard and can make a new one at any time; the old link stops working.
+- **"Remove me from it":** If someone added your Steam account to a family you're not in, the LFG page shows it and lets you remove yourself, so a stranger can no longer lock you out of LFG or out of creating your own family.
+
+### Changed
+- Tracking is unchanged: owners can still add any Steam account to a roster, and unconfirmed members count everywhere except LFG.
+- Existing families are not confirmed automatically. Send the invite link to your members before listing open seats.
+
 ## [v1.3.0] - 2026-12-09
 ### Added
 - **New start screen:** First-time visitors now see one question, "Got a Steam Family yet?", with two buttons: **Not yet, find me one** and **Yes, let's track it**. The feature list and FAQ moved below the fold.
