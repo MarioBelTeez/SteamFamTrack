@@ -5,21 +5,24 @@ import { ArrowRight, Clock, Library, Scale } from "lucide-react";
 import { SteamFamilyFaq } from "@/components/SteamFamilyFaq";
 import { SAMPLE_FAMILY, barTone, type BarTone } from "@/lib/sample-family";
 
-const BAR_MAX_PX = 200;
-const MIN_BAR_PX = 64;
+// Every bar gets room for its avatar (a share of the column width) plus the
+// count line, then grows by its game count on top of that, so avatars never
+// spill out of short bars on wide screens.
+const BAR_EXTRA_MAX_PX = 140;
+const BAR_BASE_REM = 2.75;
 
 const TONES: Record<
   BarTone,
-  { bar: string; ink: string; name: string; avatar: string }
+  { bar: string; ink: string; name: string; avatar: number }
 > = {
-  mvp: { bar: "#E8B923", ink: "#1A1204", name: "#F5C518", avatar: "78%" },
+  mvp: { bar: "#E8B923", ink: "#1A1204", name: "#F5C518", avatar: 78 },
   mid: {
     bar: "rgb(var(--bt-accent-rgb))",
     ink: "#FFFFFF",
     name: "#A9C1DC",
-    avatar: "78%",
+    avatar: 78,
   },
-  slack: { bar: "#E0283F", ink: "#FFFFFF", name: "#FF5A6E", avatar: "70%" },
+  slack: { bar: "#E0283F", ink: "#FFFFFF", name: "#FF5A6E", avatar: 70 },
 };
 
 function SlackerChart() {
@@ -41,14 +44,12 @@ function SlackerChart() {
             const style = TONES[tone];
             const label =
               tone === "mvp" ? "MVP" : i === count - 1 ? "bro..." : null;
-            const height = Math.max(
-              MIN_BAR_PX,
-              Math.round((games / max) * BAR_MAX_PX),
-            );
+            const extra = Math.round((games / max) * BAR_EXTRA_MAX_PX);
+            const height = `calc(${style.avatar}cqw + ${BAR_BASE_REM}rem + ${extra}px)`;
             return (
               <div
                 key={name}
-                className="flex flex-col items-center min-w-0"
+                className="flex flex-col items-center min-w-0 [container-type:inline-size]"
               >
                 {label ? (
                   <span
@@ -62,7 +63,7 @@ function SlackerChart() {
                   </span>
                 ) : null}
                 <div
-                  className="sft-bar-grow flex w-full flex-col items-center justify-between pt-1 pb-[11%] font-condensed text-sm sm:text-lg font-bold"
+                  className="sft-bar-grow flex w-full flex-col items-center justify-between gap-1 pt-1 pb-2 font-condensed text-sm sm:text-lg font-bold"
                   style={{
                     height,
                     color: style.ink,
@@ -79,7 +80,7 @@ function SlackerChart() {
                     height={184}
                     loading="lazy"
                     className="block aspect-square border-2 border-[#0B1320] object-cover"
-                    style={{ width: style.avatar, height: "auto" }}
+                    style={{ width: `${style.avatar}%`, height: "auto" }}
                   />
                 </div>
                 <div
