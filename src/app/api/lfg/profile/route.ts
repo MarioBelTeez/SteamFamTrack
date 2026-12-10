@@ -12,7 +12,8 @@ import {
   deleteProfile,
   getDiscordLinkWithMembership,
   getSoloProfile,
-  isActiveFamilyMember,
+  isConfirmedFamilyMember,
+  listUnconfirmedMemberships,
   resetWelcomeDm,
   setProfileStatus,
   upsertSoloProfile,
@@ -45,7 +46,7 @@ export async function POST(req: NextRequest) {
   if ("error" in input) return lfgError(400, "invalid_input", input.error);
 
   try {
-    if (await isActiveFamilyMember(db, user.steamId64)) {
+    if (await isConfirmedFamilyMember(db, user.steamId64)) {
       return lfgError(
         409,
         "already_in_family",
@@ -79,7 +80,8 @@ export async function POST(req: NextRequest) {
       ownedAppids: snapshot.ownedAppids,
       wishlistAppids: snapshot.wishlistAppids,
     });
-    return lfgJson({ profile }, 201);
+    const unconfirmedFamilies = await listUnconfirmedMemberships(db, user.steamId64);
+    return lfgJson({ profile, unconfirmedFamilies }, 201);
   } catch (err) {
     console.error("LFG profile save failed:", err);
     return lfgError(500, "server_error", "Couldn't save your LFG profile. Try again.");

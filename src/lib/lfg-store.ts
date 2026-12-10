@@ -169,7 +169,7 @@ export async function deleteProfile(db: SteamFamDb, id: string): Promise<void> {
   if (error) fail("delete LFG profile", error.message);
 }
 
-/** "owner" when the account owns a family, "member" for an active (non-waitlist) member, else null. */
+/** "owner" when the account owns a family, "member" for a confirmed active (non-waitlist) member, else null. */
 export async function getFamilyRole(
   db: SteamFamDb,
   steamId64: string
@@ -181,26 +181,68 @@ export async function getFamilyRole(
     .limit(1);
   if (error) fail("check family ownership", error.message);
   if ((data?.length ?? 0) > 0) return "owner";
-  return (await isActiveFamilyMember(db, steamId64)) ? "member" : null;
+  return (await isConfirmedFamilyMember(db, steamId64)) ? "member" : null;
 }
 
-/** True when the account owns a family or is an active (non-waitlist) member of one. */
-export async function isActiveFamilyMember(
-  db: SteamFamDb,
-  steamId64: string
-): Promise<boolean> {
-  const [owned, member] = await Promise.all([
-    db.from("families").select("id").eq("owner_steam_id64", steamId64).limit(1),
+interface MembershipRows {
+  ownedIds: Set<string>;
+  activeFamilyIds: string[];
+  confirmedFamilyIds: Set<string>;
+}
+
+async function loadMembershipRows(db: SteamFamDb, steamId64: string): Promise<MembershipRows> {
+  const [owned, member, confirmations] = await Promise.all([
+    db.from("families").select("id").eq("owner_steam_id64", steamId64),
     db
       .from("family_members")
-      .select("id")
+      .select("family_id")
       .eq("steam_id64", steamId64)
-      .eq("is_waitlist", false)
-      .limit(1),
+      .eq("is_waitlist", false),
+    db.from("family_member_confirmations").select("family_id").eq("steam_id64", steamId64),
   ]);
   if (owned.error) fail("check family ownership", owned.error.message);
   if (member.error) fail("check family membership", member.error.message);
-  return (owned.data?.length ?? 0) > 0 || (member.data?.length ?? 0) > 0;
+  if (confirmations.error) fail("check member confirmations", confirmations.error.message);
+  return {
+    ownedIds: new Set((owned.data ?? []).map((r: { id: unknown }) => String(r.id))),
+    activeFamilyIds: [
+      ...new Set((member.data ?? []).map((r: { family_id: unknown }) => String(r.family_id))),
+    ],
+    confirmedFamilyIds: new Set(
+      (confirmations.data ?? []).map((r: { family_id: unknown }) => String(r.family_id))
+    ),
+  };
+}
+
+/**
+ * True when the account owns a family, or holds an active (non-waitlist) seat it
+ * confirmed through the invite link. Unconfirmed seats added by someone else never count.
+ */
+export async function isConfirmedFamilyMember(
+  db: SteamFamDb,
+  steamId64: string
+): Promise<boolean> {
+  const rows = await loadMembershipRows(db, steamId64);
+  if (rows.ownedIds.size > 0) return true;
+  return rows.activeFamilyIds.some((id) => rows.confirmedFamilyIds.has(id));
+}
+
+/** Active seats in families the account does not own and has not confirmed. */
+export async function listUnconfirmedMemberships(
+  db: SteamFamDb,
+  steamId64: string
+): Promise<Array<{ familyId: string; familyName: string }>> {
+  const rows = await loadMembershipRows(db, steamId64);
+  const ids = rows.activeFamilyIds.filter(
+    (id) => !rows.ownedIds.has(id) && !rows.confirmedFamilyIds.has(id)
+  );
+  if (ids.length === 0) return [];
+  const { data, error } = await db.from("families").select("id, name").in("id", ids);
+  if (error) fail("load family names", error.message);
+  return (data ?? []).map((r: { id: unknown; name: unknown }) => ({
+    familyId: String(r.id),
+    familyName: String(r.name ?? ""),
+  }));
 }
 
 export async function setBelteezMembership(

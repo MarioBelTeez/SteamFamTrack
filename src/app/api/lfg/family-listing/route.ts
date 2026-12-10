@@ -1,6 +1,11 @@
 import { NextRequest, NextResponse } from "next/server";
 import { checkRateLimit } from "@/lib/rate-limit";
 import type { SteamFamDb } from "@/lib/family-access";
+import { splitByConfirmation } from "@/lib/family-confirmation";
+import {
+  getConfirmedSteamIds,
+  getOrCreateInviteToken,
+} from "@/lib/family-confirmation-store";
 import { normalizeCountry, parseOpenSeats, type LfgVisibility } from "@/lib/lfg";
 import {
   getLfgContext,
@@ -15,13 +20,14 @@ import {
   deleteProfile,
   getDiscordLinkWithMembership,
   getFamilyListing,
-  isActiveFamilyMember,
+  isConfirmedFamilyMember,
   upsertFamilyListing,
 } from "@/lib/lfg-store";
 
 interface OwnedFamily {
   id: string;
   name: string;
+  ownerSteamId64: string;
   members: Array<{ steamId64: string | null; name: string }>;
 }
 
@@ -49,6 +55,7 @@ async function loadOwnedFamily(
   return {
     id: String(family.id),
     name: String(family.name),
+    ownerSteamId64,
     members: (rows ?? []).map((r) => ({
       steamId64: typeof r.steam_id64 === "string" ? r.steam_id64 : null,
       name: String(r.persona_name || r.display_name || r.steam_id64 || "Member"),
@@ -88,7 +95,7 @@ async function resolveOwner(
 ): Promise<OwnedFamily | NextResponse> {
   const family = await loadOwnedFamily(db, steamId64);
   if (family) return family;
-  if (await isActiveFamilyMember(db, steamId64)) {
+  if (await isConfirmedFamilyMember(db, steamId64)) {
     return lfgError(403, "not_owner", "Only the family owner can list open seats.");
   }
   return lfgError(404, "no_family", "Create a family first.");
@@ -105,19 +112,30 @@ export async function GET(req: NextRequest) {
   try {
     const family = await resolveOwner(db, user.steamId64);
     if (family instanceof NextResponse) return family;
-    const [members, listing, link] = await Promise.all([
+    const [members, listing, link, confirmedSteamIds, inviteToken] = await Promise.all([
       snapshotMembers(family, apiKey),
       getFamilyListing(db, family.id),
       getDiscordLinkWithMembership(db, user.steamId64),
+      getConfirmedSteamIds(db, family.id),
+      getOrCreateInviteToken(db, family.id),
     ]);
+    const { pending } = splitByConfirmation({
+      ownerSteamId64: family.ownerSteamId64,
+      members: family.members,
+      confirmedSteamIds,
+    });
+    // snapshotMembers keeps family.members order, so index i maps back to the roster entry.
+    const pendingSet = new Set(pending);
     return lfgJson({
       family: { id: family.id, name: family.name, activeMembers: family.members.length },
-      members: members.map((m) => ({
+      members: members.map((m, i) => ({
         steamId64: m.steamId64,
         name: m.name,
         visibility: m.snapshot?.visibility ?? PRIVATE_VISIBILITY,
+        confirmed: !pendingSet.has(family.members[i]),
       })),
       listing,
+      invite: { token: inviteToken },
       discord: {
         linked: Boolean(link),
         username: link?.discordUsername ?? null,
@@ -161,6 +179,20 @@ export async function POST(req: NextRequest) {
     if (!link) return lfgError(412, "discord_not_linked", "Link your Discord account first.");
     if (link.belteezMember !== true) {
       return lfgError(412, "not_in_guild", "Join the BelTeez Studio Discord server first.");
+    }
+
+    const { pending } = splitByConfirmation({
+      ownerSteamId64: family.ownerSteamId64,
+      members: family.members,
+      confirmedSteamIds: await getConfirmedSteamIds(db, family.id),
+    });
+    if (pending.length > 0) {
+      return lfgError(
+        412,
+        "members_not_confirmed",
+        "Every member must confirm they're in this family before you can list open seats.",
+        { pendingMembers: pending.map((m) => m.name) }
+      );
     }
 
     const members = await snapshotMembers(family, apiKey);

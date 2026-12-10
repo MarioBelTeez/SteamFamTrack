@@ -5,6 +5,7 @@ import {
   getDiscordLinkWithMembership,
   getFamilyRole,
   getSoloProfile,
+  listUnconfirmedMemberships,
 } from "@/lib/lfg-store";
 
 export async function GET(req: NextRequest) {
@@ -21,15 +22,17 @@ export async function GET(req: NextRequest) {
       inFamily: false,
       familyRole: null,
       profile: null,
+      unconfirmedFamilies: [],
     });
   }
 
   try {
-    const [snapshot, link, familyRole, profile] = await Promise.all([
+    const [snapshot, link, familyRole, profile, unconfirmedFamilies] = await Promise.all([
       fetchLfgSteamSnapshot(user.steamId64, apiKey),
       getDiscordLinkWithMembership(db, user.steamId64),
       getFamilyRole(db, user.steamId64),
       getSoloProfile(db, user.steamId64),
+      listUnconfirmedMemberships(db, user.steamId64),
     ]);
     return lfgJson({
       signedIn: true,
@@ -43,6 +46,7 @@ export async function GET(req: NextRequest) {
       inFamily: familyRole !== null,
       familyRole,
       profile,
+      unconfirmedFamilies,
     });
   } catch (err) {
     console.error("LFG check failed:", err);
