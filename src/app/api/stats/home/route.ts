@@ -1,5 +1,6 @@
 import { NextResponse, type NextRequest } from "next/server";
 import {
+  countLfg,
   countPlayers,
   pickLfgTeasers,
   type HomeStats,
@@ -33,10 +34,12 @@ export async function GET(req: NextRequest) {
   }
 
   const lfgRows = (lfg.data ?? []) as LfgRow[];
+  const { looking, openSpots } = countLfg(lfgRows);
   const body: HomeStats = {
     families: families.count ?? 0,
     players: countPlayers(members.data ?? []),
-    lfgOpen: lfgRows.length,
+    lookingForFamily: looking,
+    openSpots,
     lfgTeasers: pickLfgTeasers(lfgRows),
   };
   return NextResponse.json(body, { headers: CACHE });

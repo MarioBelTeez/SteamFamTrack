@@ -23,12 +23,23 @@ export interface LfgTeaser {
 export interface HomeStats {
   families: number;
   players: number;
-  lfgOpen: number;
+  lookingForFamily: number;
+  openSpots: number;
   lfgTeasers: LfgTeaser[];
 }
 
 export function countPlayers(rows: { steam_id64: string | null }[]): number {
   return new Set(rows.map((r) => r.steam_id64).filter(Boolean)).size;
+}
+
+export function countLfg(rows: LfgRow[]): { looking: number; openSpots: number } {
+  let looking = 0;
+  let openSpots = 0;
+  for (const r of rows) {
+    if (r.kind === "solo") looking += 1;
+    else if (Array.isArray(r.open_seats)) openSpots += r.open_seats.length;
+  }
+  return { looking, openSpots };
 }
 
 /** Newest-first rows in; nothing out until enough people are looking. */

@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 
-const { countPlayers, pickLfgTeasers, LFG_TEASER_MIN } = (await import(
+const { countPlayers, countLfg, pickLfgTeasers, LFG_TEASER_MIN } = (await import(
   `./home-stats${".ts"}`
 )) as typeof import("./home-stats");
 
@@ -41,4 +41,18 @@ test("pickLfgTeasers returns at most three anonymous teasers", () => {
   for (const t of teasers) {
     assert.deepEqual(Object.keys(t).sort(), ["country", "gamesOwned", "kind", "openSeats", "seeking"]);
   }
+});
+
+test("countLfg counts solo players looking and open seats across family listings", () => {
+  assert.deepEqual(
+    countLfg([
+      solo("IT", "join_family", []),
+      solo("FR", "either", []),
+      { kind: "family" as const, country: "MA", seeking: null, open_seats: [{}, {}], owned_appids: [] },
+      { kind: "family" as const, country: "BE", seeking: null, open_seats: [{}], owned_appids: [] },
+      { kind: "family" as const, country: "NL", seeking: null, open_seats: null, owned_appids: [] },
+    ]),
+    { looking: 2, openSpots: 3 },
+  );
+  assert.deepEqual(countLfg([]), { looking: 0, openSpots: 0 });
 });
