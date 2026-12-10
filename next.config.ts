@@ -6,7 +6,7 @@ const nextConfig: NextConfig = {
   partialPrefetching: true,
   // Bundled OFL fonts read at runtime by the profile & Wrapped OG card renderers.
   outputFileTracingIncludes: {
-    "/opengraph-image": ["./assets/fonts/**/*", "./src/app/apple-icon.png"],
+    "/opengraph-image": ["./assets/fonts/**/*", "./src/app/apple-icon.png", "./public/sample-family/**/*"],
     "/api/og/profile": ["./assets/fonts/**/*"],
     "/api/og/wrapped": ["./assets/fonts/**/*"],
     "/api/og/wrapped/family": ["./assets/fonts/**/*"],

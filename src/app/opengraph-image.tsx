@@ -1,6 +1,7 @@
 import { readFile } from "node:fs/promises";
 import path from "node:path";
 import { ImageResponse } from "next/og";
+import { SAMPLE_FAMILY, barTone, type BarTone } from "@/lib/sample-family";
 
 export const alt =
   "SteamFT: got a Steam Family yet? Find one, or find out who's slacking in yours";
@@ -14,56 +15,29 @@ export const contentType = "image/png";
 
 const RED = "#FF2D4A";
 const BLUE = "#2AA8FF";
-const GOLD = "#FFC83D";
 const NAVY = "#0B1320";
 
-type Mood = "happy" | "ok" | "meh" | "sleep";
+const BAR_MAX = 270;
+const BAR_MIN = 92;
 
-// A made-up family: the joke is the last bar.
-const CREW: { name: string; games: number; height: number; mood: Mood }[] = [
-  { name: "Mario", games: 142, height: 282, mood: "happy" },
-  { name: "Smoky", games: 118, height: 240, mood: "ok" },
-  { name: "Noor", games: 96, height: 202, mood: "ok" },
-  { name: "Leo", games: 71, height: 160, mood: "meh" },
-  { name: "Mia", games: 54, height: 130, mood: "meh" },
-  { name: "Kevin", games: 0, height: 10, mood: "sleep" },
-];
-
-const FACES: Record<Mood, string> = {
-  happy: '<path d="M17 26q4-6 8 0M35 26q4-6 8 0M18 37q12 13 24 0"/>',
-  ok: '<path d="M21 24v2M39 24v2M20 39q10 7 20 0"/>',
-  meh: '<path d="M21 24v2M39 24v2M21 40h18"/>',
-  sleep: '<path d="M15 27h11M34 27h11"/><circle cx="30" cy="42" r="4"/>',
+const TONES: Record<BarTone, { bar: string; ink: string; name: string; avatar: number }> = {
+  mvp: { bar: "#E8B923", ink: "#1A1204", name: "#F5C518", avatar: 50 },
+  mid: { bar: "#2F8FDC", ink: "#FFFFFF", name: "#A9C1DC", avatar: 50 },
+  slack: { bar: "#E0283F", ink: "#FFFFFF", name: "#FF5A6E", avatar: 44 },
 };
-
-function svg(width: number, height: number, body: string) {
-  const markup = `<svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="${height}" viewBox="0 0 ${width} ${height}" fill="none">${body}</svg>`;
-  return `data:image/svg+xml;base64,${Buffer.from(markup).toString("base64")}`;
-}
-
-const CROWN = svg(
-  64,
-  48,
-  `<path d="M6 40 2 8l18 14L32 2l12 20 18-14-4 32z" fill="${GOLD}" stroke="${GOLD}" stroke-width="3" stroke-linejoin="round"/><rect x="6" y="42" width="52" height="6" rx="3" fill="${GOLD}"/>`,
-);
-
-function face(mood: Mood, color: string) {
-  return svg(
-    60,
-    60,
-    `<circle cx="30" cy="30" r="28" fill="${color}"/><g stroke="${NAVY}" stroke-width="4" stroke-linecap="round" stroke-linejoin="round">${FACES[mood]}</g>`,
-  );
-}
 
 /* eslint-disable @next/next/no-img-element, jsx-a11y/alt-text */
 
 export default async function OpenGraphImage() {
   const root = process.cwd();
-  const [mark, bold, medium] = await Promise.all([
+  const [mark, bold, medium, ...avatars] = await Promise.all([
     readFile(path.join(root, "src/app/apple-icon.png")),
     readFile(path.join(root, "assets/fonts/BarlowCondensed-Bold.ttf")),
     readFile(path.join(root, "assets/fonts/BarlowCondensed-Medium.ttf")),
+    ...SAMPLE_FAMILY.map(({ avatar }) => readFile(path.join(root, "public", avatar))),
   ]);
+  const max = SAMPLE_FAMILY[0].games;
+  const count = SAMPLE_FAMILY.length;
 
   return new ImageResponse(
     (
@@ -109,45 +83,58 @@ export default async function OpenGraphImage() {
           <div style={{ display: "flex", width: 444, height: 4, borderRadius: 2, marginTop: 10, background: "#25486E" }} />
         </div>
 
-        <div style={{ display: "flex", position: "absolute", right: 48, bottom: 44, alignItems: "flex-end", gap: 12 }}>
-          {CREW.map(({ name, games, height, mood }) => {
-            const slacker = mood === "sleep";
-            const top = name === CREW[0].name;
+        <div style={{ display: "flex", position: "absolute", right: 48, bottom: 40, alignItems: "flex-end", gap: 12 }}>
+          {SAMPLE_FAMILY.map(({ name, games }, i) => {
+            const tone = barTone(i, count);
+            const style = TONES[tone];
+            const label = tone === "mvp" ? "MVP" : i === count - 1 ? "bro…" : null;
+            const height = Math.max(BAR_MIN, Math.round((games / max) * BAR_MAX));
             return (
               <div key={name} style={{ display: "flex", flexDirection: "column", alignItems: "center", width: 64 }}>
-                {top ? <img src={CROWN} width={52} height={39} style={{ marginBottom: 4 }} /> : null}
-                <img
-                  src={face(mood, slacker ? RED : top ? GOLD : "#D6E6F7")}
-                  width={56}
-                  height={56}
-                  style={{ marginBottom: 10, transform: slacker ? "rotate(-18deg)" : "rotate(0deg)" }}
-                />
+                {label ? (
+                  <div style={{ display: "flex", fontSize: 30, fontWeight: 700, marginBottom: 4, color: style.name, letterSpacing: 1 }}>
+                    {label}
+                  </div>
+                ) : null}
                 <div
                   style={{
                     display: "flex",
-                    justifyContent: "center",
-                    width: 58,
+                    flexDirection: "column",
+                    alignItems: "center",
+                    justifyContent: "space-between",
+                    width: 64,
                     height,
-                    borderRadius: 12,
-                    paddingTop: 10,
-                    fontSize: 30,
+                    paddingTop: 4,
+                    paddingBottom: 8,
+                    fontSize: 28,
                     fontWeight: 700,
-                    color: NAVY,
-                    background: slacker ? RED : "linear-gradient(180deg, #4FBBFF 0%, #1B6FB8 100%)",
+                    color: style.ink,
+                    background: style.bar,
                   }}
                 >
-                  {slacker ? "" : String(games)}
+                  <div style={{ display: "flex" }}>{String(games)}</div>
+                  <img
+                    src={`data:image/jpeg;base64,${avatars[i].toString("base64")}`}
+                    width={style.avatar}
+                    height={style.avatar}
+                    style={{ border: "2px solid #0B1320" }}
+                  />
                 </div>
-                <div style={{ display: "flex", fontSize: 28, marginTop: 10, fontWeight: slacker ? 700 : 500, color: slacker ? RED : "#A9C1DC" }}>
-                  {name}
+                <div
+                  style={{
+                    display: "flex",
+                    whiteSpace: "nowrap",
+                    fontSize: 18,
+                    marginTop: 8,
+                    fontWeight: tone === "mid" ? 500 : 700,
+                    color: style.name,
+                  }}
+                >
+                  {name.length > 9 ? `${name.slice(0, 8)}…` : name}
                 </div>
               </div>
             );
           })}
-        </div>
-
-        <div style={{ display: "flex", justifyContent: "center", position: "absolute", right: 48, top: 420, width: 64, whiteSpace: "nowrap", fontSize: 36, fontWeight: 700, color: RED, transform: "rotate(-9deg)" }}>
-          bro…
         </div>
       </div>
     ),
