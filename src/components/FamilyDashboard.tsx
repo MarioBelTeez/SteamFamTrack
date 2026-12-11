@@ -1656,9 +1656,13 @@ export function FamilyDashboard({
                 </button>
               )}
 
-              {/* LFG: owners with free seats can list them */}
-              {activeSavedFamily && isOwner && members.length < 6 && (
-                <SeatListingCard familyId={activeSavedFamily.id} slug={activeSavedFamily.slug} />
+              {/* LFG: owners can list open seats, or (full family) list to replace a member */}
+              {activeSavedFamily && isOwner && (
+                <SeatListingCard
+                  familyId={activeSavedFamily.id}
+                  slug={activeSavedFamily.slug}
+                  memberCount={members.length}
+                />
               )}
 
               {/* Owner-only: who confirmed through the invite link (needed only for LFG) */}

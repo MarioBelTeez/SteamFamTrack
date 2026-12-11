@@ -93,8 +93,32 @@ export function InboxBell({
         setError(data?.error ?? failMsg);
         return;
       }
-      setItems((prev) => prev.filter((i) => i.family.id !== familyId));
+      // Only the waitlist item for that family goes; a replacement notice from the same family stays.
+      setItems((prev) => prev.filter((i) => !(i.type === "waitlist_added" && i.family.id === familyId)));
       onChanged?.();
+    } catch {
+      setError(failMsg);
+    } finally {
+      setBusy(null);
+    }
+  };
+
+  const dismiss = async (id: string) => {
+    setBusy(id);
+    setError(null);
+    const failMsg = "Couldn't dismiss that. Try again.";
+    try {
+      const res = await fetch("/api/me/inbox/dismiss", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ id }),
+      });
+      if (!res.ok) {
+        const data = await res.json().catch(() => null);
+        setError(data?.error ?? failMsg);
+        return;
+      }
+      setItems((prev) => prev.filter((i) => i.id !== id));
     } catch {
       setError(failMsg);
     } finally {
@@ -132,18 +156,37 @@ export function InboxBell({
           ) : (
             items.map((item) => (
               <div key={item.id} className="space-y-2 border-b border-bt-border pb-3 last:border-b-0 last:pb-0">
-                <p>
-                  You were added to the waitlist of &quot;{item.family.name}&quot;.
-                </p>
-                <button
-                  type="button"
-                  className={btn}
-                  disabled={busy !== null}
-                  onClick={() => void leave(item.family.id)}
-                >
-                  {busy === item.family.id && <Loader2 className="h-3.5 w-3.5 animate-spin" />}
-                  Remove me from it
-                </button>
+                {item.type === "replacement_notice" ? (
+                  <>
+                    <p>
+                      The owner of &quot;{item.family.name}&quot; is looking for someone to take your seat.
+                    </p>
+                    <button
+                      type="button"
+                      className={btn}
+                      disabled={busy !== null}
+                      onClick={() => void dismiss(item.id)}
+                    >
+                      {busy === item.id && <Loader2 className="h-3.5 w-3.5 animate-spin" />}
+                      Dismiss
+                    </button>
+                  </>
+                ) : (
+                  <>
+                    <p>
+                      You were added to the waitlist of &quot;{item.family.name}&quot;.
+                    </p>
+                    <button
+                      type="button"
+                      className={btn}
+                      disabled={busy !== null}
+                      onClick={() => void leave(item.family.id)}
+                    >
+                      {busy === item.family.id && <Loader2 className="h-3.5 w-3.5 animate-spin" />}
+                      Remove me from it
+                    </button>
+                  </>
+                )}
               </div>
             ))
           )}

@@ -8,11 +8,19 @@ import { InviteLinkControls } from "@/components/lfg/InviteLinkControls";
 import { PrivacyGuide } from "@/components/lfg/PrivacyGuide";
 import { DISCORD_SERVER_URL } from "@/lib/community-links";
 import { countryName, MAX_FAMILY_MEMBERS, seatsComplete, type LfgVisibility, type OpenSeat } from "@/lib/lfg";
+import { replacementSeat } from "@/lib/lfg-replace";
 import type { LfgProfileRow } from "@/lib/lfg-store";
 
 interface ListingState {
   family: { id: string; name: string; activeMembers: number };
-  members: Array<{ steamId64: string | null; name: string; visibility: LfgVisibility; confirmed: boolean }>;
+  members: Array<{
+    steamId64: string | null;
+    name: string;
+    visibility: LfgVisibility;
+    confirmed: boolean;
+    joinDate: string | null;
+  }>;
+  suggestedReplaceSteamId64: string | null;
   listing: LfgProfileRow | null;
   invite: { token: string };
   discord: { linked: boolean; username: string | null; belteezMember: boolean | null };
@@ -28,7 +36,16 @@ function formatSeat(seat: OpenSeat): string {
   return seat.unlocksOn ? `Unlocks ${seat.unlocksOn}` : "Free now";
 }
 
-export function SeatListingCard({ familyId, slug }: { familyId: string; slug: string }) {
+export function SeatListingCard({
+  familyId,
+  slug,
+  memberCount,
+}: {
+  familyId: string;
+  slug: string;
+  /** Active members, known before the card loads, so a full family sees the right title straight away. */
+  memberCount?: number;
+}) {
   const [open, setOpen] = useState(false);
   const [state, setState] = useState<ListingState | null>(null);
   const [loading, setLoading] = useState(false);
@@ -37,6 +54,8 @@ export function SeatListingCard({ familyId, slug }: { familyId: string; slug: st
   const [error, setError] = useState<string | null>(null);
   const [country, setCountry] = useState<string | null>(null);
   const [seats, setSeats] = useState<OpenSeat[]>([{ unlocksOn: null }]);
+  const [replaceId, setReplaceId] = useState<string | null>(null);
+  const [notify, setNotify] = useState(false);
 
   const load = async () => {
     setLoading(true);
@@ -47,9 +66,11 @@ export function SeatListingCard({ familyId, slug }: { familyId: string; slug: st
       if (!res.ok) throw new Error(data?.error ?? "Couldn't load your listing.");
       const next = data as ListingState;
       setState(next);
+      // Keep the owner's own pick across a re-check; otherwise start from the saved or suggested member.
+      setReplaceId((cur) => cur ?? next.listing?.replaceMemberSteamId64 ?? next.suggestedReplaceSteamId64 ?? null);
       if (next.listing) {
         setCountry(next.listing.country);
-        setSeats(next.listing.openSeats ?? [{ unlocksOn: null }]);
+        if (!next.listing.replaceMemberSteamId64) setSeats(next.listing.openSeats ?? [{ unlocksOn: null }]);
       }
     } catch (err) {
       setError(err instanceof Error ? err.message : "Couldn't load your listing.");
@@ -64,6 +85,8 @@ export function SeatListingCard({ familyId, slug }: { familyId: string; slug: st
     if (next && !state) void load();
   };
 
+  const isFull = (state?.family.activeMembers ?? memberCount ?? 0) >= MAX_FAMILY_MEMBERS;
+
   const save = async () => {
     setSaving(true);
     setError(null);
@@ -71,7 +94,11 @@ export function SeatListingCard({ familyId, slug }: { familyId: string; slug: st
       const res = await fetch("/api/lfg/family-listing", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ country, openSeats: seats }),
+        body: JSON.stringify(
+          isFull
+            ? { country, mode: "replace_member", replaceSteamId64: replaceId, notify }
+            : { country, openSeats: seats }
+        ),
       });
       const data = await res.json();
       if (!res.ok) {
@@ -91,7 +118,7 @@ export function SeatListingCard({ familyId, slug }: { familyId: string; slug: st
   };
 
   const remove = async () => {
-    if (!window.confirm("Remove your family's open-seat listing?")) return;
+    if (!window.confirm("Remove your family's listing?")) return;
     setSaving(true);
     try {
       const res = await fetch("/api/lfg/family-listing", { method: "DELETE" });
@@ -110,14 +137,33 @@ export function SeatListingCard({ familyId, slug }: { familyId: string; slug: st
   const privateMembers = state?.members.filter((m) => !m.visibility.allPublic) ?? [];
   const firstPrivate = privateMembers[0];
   const pendingMembers = state?.members.filter((m) => !m.confirmed) ?? [];
+  const missingDates = state?.members.filter((m) => !m.joinDate) ?? [];
+  const chosen = state?.members.find((m) => m.steamId64 !== null && m.steamId64 === replaceId) ?? null;
+  // Read the clock only once a member is picked (after the card has loaded), never during the first render.
+  const replacePreview = chosen?.joinDate
+    ? replacementSeat(chosen.joinDate, new Date().toISOString().slice(0, 10))
+    : null;
+  const listedReplacement = state?.listing?.replaceMemberSteamId64
+    ? (state.members.find((m) => m.steamId64 === state.listing?.replaceMemberSteamId64) ?? null)
+    : null;
   const discordHref = `/api/auth/discord?returnTo=${encodeURIComponent(RETURN_TO)}`;
+  const choiceReady = isFull ? chosen !== null : seatsComplete(seats);
   const ready =
     Boolean(country) &&
-    seatsComplete(seats) &&
+    choiceReady &&
+    missingDates.length === 0 &&
     privateMembers.length === 0 &&
     pendingMembers.length === 0 &&
     state?.discord.linked === true &&
     state.discord.belteezMember === true;
+
+  const title = isFull
+    ? state?.listing
+      ? "Your replacement listing is live"
+      : "List to replace a member"
+    : state?.listing
+      ? "Your open seats are listed"
+      : "List your open seats";
 
   return (
     <div className="p5-frame bg-bt-border" data-family-id={familyId}>
@@ -125,15 +171,17 @@ export function SeatListingCard({ familyId, slug }: { familyId: string; slug: st
         <button type="button" onClick={toggle} className="cursor-pointer flex w-full items-center justify-between gap-2 text-left">
           <span className="flex items-center gap-2">
             <UserPlus className="h-4 w-4 text-bt-red" />
-            <span className="font-condensed text-sm font-bold uppercase tracking-[0.18em] text-white">
-              {state?.listing ? "Your open seats are listed" : "List your open seats"}
-            </span>
+            <span className="font-condensed text-sm font-bold uppercase tracking-[0.18em] text-white">{title}</span>
           </span>
           {open ? <ChevronUp className="h-4 w-4 text-bt-muted" /> : <ChevronDown className="h-4 w-4 text-bt-muted" />}
         </button>
 
         {!open && !state?.listing && (
-          <p className="text-xs text-bt-muted">Let players in your country who want your games find your family.</p>
+          <p className="text-xs text-bt-muted">
+            {isFull
+              ? "Full family? Let players in your country who want your games find you when you want to swap a member."
+              : "Let players in your country who want your games find your family."}
+          </p>
         )}
 
         {open && (
@@ -148,9 +196,14 @@ export function SeatListingCard({ familyId, slug }: { familyId: string; slug: st
             {state && state.listing && !editing && (
               <div className="space-y-3 text-sm text-bt-muted">
                 <div className="text-white">{countryName(state.listing.country)}</div>
+                {listedReplacement && (
+                  <p>
+                    Looking to replace <span className="text-white">{listedReplacement.name}</span>. Only you can see who.
+                  </p>
+                )}
                 <ul className="space-y-1">
                   {(state.listing.openSeats ?? []).map((seat, i) => (
-                    <li key={i}>Seat {i + 1}: {formatSeat(seat)}</li>
+                    <li key={i}>{listedReplacement ? "Seat" : `Seat ${i + 1}`}: {formatSeat(seat)}</li>
                   ))}
                 </ul>
                 <div className="flex gap-2">
@@ -199,50 +252,111 @@ export function SeatListingCard({ familyId, slug }: { familyId: string; slug: st
                   )}
                 </div>
 
+                {missingDates.length > 0 && (
+                  <div className="space-y-2 border border-amber-400/50 bg-amber-400/10 px-3 py-2 text-xs text-white">
+                    <p>
+                      Add join dates to list: <span className="font-semibold">{missingDates.map((m) => m.name).join(", ")}</span>.
+                    </p>
+                    <p className="text-bt-muted">
+                      Open the member editor, fill in the Join Date column, save, then check again. They are only needed to list on LFG.
+                    </p>
+                    <JoinDateGuide />
+                    <button type="button" className={btn} disabled={loading} onClick={() => void load()}>
+                      Check again
+                    </button>
+                  </div>
+                )}
+
                 <div className="space-y-2">
                   <div className="font-condensed text-xs font-bold uppercase tracking-[0.18em] text-white">Store country</div>
                   <CountryPicker value={country} onChange={setCountry} />
                 </div>
 
-                <div className="space-y-2">
-                  <div className="font-condensed text-xs font-bold uppercase tracking-[0.18em] text-white">Open seats</div>
-                  <p className="text-xs text-bt-dim">Copy the dates from Steam&apos;s family management page.</p>
-                  <JoinDateGuide />
-                  {seats.map((seat, i) => (
-                    <div key={i} className="flex flex-wrap items-center gap-2 text-xs text-bt-muted">
-                      <span className="w-14 text-white">Seat {i + 1}</span>
-                      <label className="flex items-center gap-1">
-                        <input
-                          type="checkbox"
-                          checked={seat.unlocksOn === null}
-                          onChange={(e) =>
-                            setSeats((prev) => prev.map((s, j) => (j === i ? { unlocksOn: e.target.checked ? null : "" } : s)))
-                          }
-                        />
-                        Free now
-                      </label>
-                      {seat.unlocksOn !== null && (
-                        <input
-                          type="date"
-                          value={seat.unlocksOn}
-                          onChange={(e) => setSeats((prev) => prev.map((s, j) => (j === i ? { unlocksOn: e.target.value } : s)))}
-                          className="border border-bt-border bg-bt-elevated px-2 py-1 text-white"
-                          aria-label={`Seat ${i + 1} unlock date`}
-                        />
-                      )}
-                      {seats.length > 1 && (
-                        <button type="button" className="cursor-pointer text-bt-dim hover:text-white" aria-label={`Remove seat ${i + 1}`} onClick={() => setSeats((prev) => prev.filter((_, j) => j !== i))}>
-                          <X className="h-3.5 w-3.5" />
-                        </button>
-                      )}
-                    </div>
-                  ))}
-                  {seats.length < maxSeats && (
-                    <button type="button" className={btn} onClick={() => setSeats((prev) => [...prev, { unlocksOn: null }])}>
-                      <Plus className="h-3.5 w-3.5" /> Add seat
-                    </button>
-                  )}
-                </div>
+                {isFull ? (
+                  <div className="space-y-2">
+                    <div className="font-condensed text-xs font-bold uppercase tracking-[0.18em] text-white">Member to replace</div>
+                    <p className="text-xs text-bt-dim">
+                      Only you can see who. A vacated seat unlocks one year after that member joined.
+                    </p>
+                    <ul className="space-y-1.5 text-xs text-bt-muted">
+                      {state.members.map((m) => (
+                        <li key={`${m.steamId64}-${m.name}-pick`}>
+                          <label className="flex flex-wrap items-center gap-2">
+                            <input
+                              type="radio"
+                              name="replace-member"
+                              checked={m.steamId64 !== null && m.steamId64 === replaceId}
+                              disabled={m.steamId64 === null}
+                              onChange={() => setReplaceId(m.steamId64)}
+                            />
+                            <span className="text-white">{m.name}</span>
+                            <span>{m.joinDate ? `joined ${m.joinDate}` : "no join date"}</span>
+                            {m.steamId64 !== null && m.steamId64 === state.suggestedReplaceSteamId64 && (
+                              <span className="border border-bt-border px-1.5 py-0.5 font-condensed text-[10px] font-bold uppercase tracking-wider text-bt-muted">
+                                Lowest contribution
+                              </span>
+                            )}
+                          </label>
+                        </li>
+                      ))}
+                    </ul>
+                    <p className="text-xs text-white">
+                      {replacePreview
+                        ? replacePreview.unlocksOn
+                          ? `Seat opens on ${replacePreview.unlocksOn}`
+                          : "Seat is free now"
+                        : chosen
+                          ? "Add this member's join date to see when the seat opens."
+                          : "Pick the member you want to replace."}
+                    </p>
+                    <label className="flex items-start gap-2 text-xs text-bt-muted">
+                      <input type="checkbox" className="mt-0.5" checked={notify} onChange={(e) => setNotify(e.target.checked)} />
+                      <span>
+                        <span className="text-white">Tell them.</span> They will see a notice in their SteamFT inbox. Off by default.
+                      </span>
+                    </label>
+                  </div>
+                ) : (
+                  <div className="space-y-2">
+                    <div className="font-condensed text-xs font-bold uppercase tracking-[0.18em] text-white">Open seats</div>
+                    <p className="text-xs text-bt-dim">Copy the dates from Steam&apos;s family management page.</p>
+                    <JoinDateGuide />
+                    {seats.map((seat, i) => (
+                      <div key={i} className="flex flex-wrap items-center gap-2 text-xs text-bt-muted">
+                        <span className="w-14 text-white">Seat {i + 1}</span>
+                        <label className="flex items-center gap-1">
+                          <input
+                            type="checkbox"
+                            checked={seat.unlocksOn === null}
+                            onChange={(e) =>
+                              setSeats((prev) => prev.map((s, j) => (j === i ? { unlocksOn: e.target.checked ? null : "" } : s)))
+                            }
+                          />
+                          Free now
+                        </label>
+                        {seat.unlocksOn !== null && (
+                          <input
+                            type="date"
+                            value={seat.unlocksOn}
+                            onChange={(e) => setSeats((prev) => prev.map((s, j) => (j === i ? { unlocksOn: e.target.value } : s)))}
+                            className="border border-bt-border bg-bt-elevated px-2 py-1 text-white"
+                            aria-label={`Seat ${i + 1} unlock date`}
+                          />
+                        )}
+                        {seats.length > 1 && (
+                          <button type="button" className="cursor-pointer text-bt-dim hover:text-white" aria-label={`Remove seat ${i + 1}`} onClick={() => setSeats((prev) => prev.filter((_, j) => j !== i))}>
+                            <X className="h-3.5 w-3.5" />
+                          </button>
+                        )}
+                      </div>
+                    ))}
+                    {seats.length < maxSeats && (
+                      <button type="button" className={btn} onClick={() => setSeats((prev) => [...prev, { unlocksOn: null }])}>
+                        <Plus className="h-3.5 w-3.5" /> Add seat
+                      </button>
+                    )}
+                  </div>
+                )}
 
                 <div className="space-y-2 text-xs text-bt-muted">
                   {!state.discord.linked ? (
@@ -262,7 +376,7 @@ export function SeatListingCard({ familyId, slug }: { familyId: string; slug: st
 
                 <button type="button" className={primary} disabled={!ready || saving} onClick={() => void save()}>
                   {saving && <Loader2 className="h-4 w-4 animate-spin" />}
-                  {state.listing ? "Save listing" : "List my open seats"}
+                  {state.listing ? "Save listing" : isFull ? "List to replace a member" : "List my open seats"}
                 </button>
               </>
             )}
