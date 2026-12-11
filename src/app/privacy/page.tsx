@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { ArrowLeft, Database, KeyRound, ShieldCheck, Trash2, Users } from "lucide-react";
+import { ArrowLeft, Bell, Database, KeyRound, ShieldCheck, Trash2, Users } from "lucide-react";
 
 export const metadata: Metadata = {
   title: "Privacy & Steam API Data Policy",
@@ -156,9 +156,36 @@ export default function PrivacyPage() {
         <section className="p5-frame bg-bt-border">
           <div className="bg-bt-surface p-6 space-y-3">
             <div className="flex items-center gap-2.5">
+              <Bell className="h-4 w-4 text-bt-red shrink-0" />
+              <h2 className="font-condensed text-lg font-bold uppercase tracking-wider text-white">
+                4. Inbox &amp; Notifications
+              </h2>
+            </div>
+            <p className="text-sm text-bt-muted leading-relaxed">
+              When something on SteamFT needs your answer, for example a family
+              owner adding you to their waitlist, it shows up under the bell in
+              the page header. For each item we store your Steam ID, the type of
+              item, the family it refers to, when it was created, seen and
+              finished, and whether a Discord message about it was sent. An
+              inbox item holds no game library data.
+            </p>
+            <p className="text-sm text-bt-muted leading-relaxed">
+              If you linked Discord and joined the BelTeez Studio server, the
+              SteamFT bot sends you one short direct message saying there is a
+              new item. It never names the family or the owner. Removing
+              yourself from a waitlist closes the item. Closed items stay as a
+              record without any game data, and you can ask for yours to be
+              removed on GitHub.
+            </p>
+          </div>
+        </section>
+
+        <section className="p5-frame bg-bt-border">
+          <div className="bg-bt-surface p-6 space-y-3">
+            <div className="flex items-center gap-2.5">
               <Trash2 className="h-4 w-4 text-bt-red shrink-0" />
               <h2 className="font-condensed text-lg font-bold uppercase tracking-wider text-white">
-                4. Data Deletion &amp; Control
+                5. Data Deletion &amp; Control
               </h2>
             </div>
             <p className="text-sm text-bt-muted leading-relaxed">
@@ -185,7 +212,7 @@ export default function PrivacyPage() {
             <div className="flex items-center gap-2.5">
               <ShieldCheck className="h-4 w-4 text-bt-red shrink-0" />
               <h2 className="font-condensed text-lg font-bold uppercase tracking-wider text-white">
-                5. Valve Trademark &amp; Non-Affiliation Disclaimer
+                6. Valve Trademark &amp; Non-Affiliation Disclaimer
               </h2>
             </div>
             <p className="text-sm text-bt-muted leading-relaxed">

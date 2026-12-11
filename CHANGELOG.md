@@ -2,6 +2,15 @@
 
 All notable releases of **SteamFamTrack** (Web App, Discord Activity, and `SteamFT` Discord Bot) are documented here.
 
+## [v1.4.0] - 2026-12-11
+### Added
+- **Inbox:** A bell in the page header shows things that need your answer, with a badge for new items. Opening it marks them as seen.
+- **Told when you're put on a waitlist:** If a family owner adds your Steam account to their waitlist, you now get a notice in your inbox with a **Remove me from it** button. Removing yourself takes you off that waitlist right away.
+- **Discord heads-up:** If you linked Discord and joined the BelTeez Studio server, the `SteamFT` bot sends one short DM saying you have a new inbox item. It never names the family or the owner.
+
+### Notes
+- Owners can still add any Steam account to a waitlist. Saving the same roster again does not send a second notice, and neither do your own account or accounts that already hold a seat.
+
 ## [v1.3.1] - 2026-12-10
 ### Added
 - **Member confirmation for LFG:** Every member of a family now confirms they're in it through the family's private invite link before the family can list open seats. Owners copy the link from the dashboard and can make a new one at any time; the old link stops working.
