@@ -67,7 +67,20 @@ export function createInboxDmTicker(deps: InboxDmDeps): () => Promise<InboxDmTic
       const rows = await deps.listPending(BATCH_SIZE);
       for (const row of rows) {
         if (!(await deps.claim(row.id))) continue;
-        const recipient = await deps.resolveRecipient(row.steamId64);
+        let recipient: { discordUserId: string } | null;
+        try {
+          recipient = await deps.resolveRecipient(row.steamId64);
+        } catch {
+          // A database hiccup is not "nobody to DM" and nothing was sent yet, so
+          // the row goes back for another try (or is given up on at the limit).
+          result.failed += 1;
+          if (row.attempts + 1 >= MAX_INBOX_DM_ATTEMPTS) {
+            await deps.markBlocked(row.id);
+          } else {
+            await deps.release(row.id);
+          }
+          continue;
+        }
         if (!recipient) {
           await deps.markSkipped(row.id);
           result.skippedItems += 1;
@@ -114,7 +127,7 @@ export function startInboxDmPoller(client: Client, intervalMs = 30_000): void {
         .from("inbox_items")
         .select("id, recipient_steam_id64, type, dm_attempts")
         .eq("dm_status", "pending")
-        .neq("state", "done")
+        .eq("state", "new")
         .order("dm_attempts", { ascending: true })
         .order("created_at", { ascending: true })
         .limit(limit);

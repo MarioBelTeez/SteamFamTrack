@@ -15,6 +15,7 @@ function fakeDeps(
     send?: (userId: string) => Promise<DmResult>;
     recipient?: (steamId64: string) => { discordUserId: string } | null;
     claimable?: (id: string) => boolean;
+    recipientThrows?: boolean;
   } = {}
 ) {
   const calls: string[] = [];
@@ -24,6 +25,7 @@ function fakeDeps(
     listPending: async () => rows,
     resolveRecipient: async (steamId64) => {
       calls.push(`resolve:${steamId64}`);
+      if (opts.recipientThrows) throw new Error("db down");
       return opts.recipient ? opts.recipient(steamId64) : { discordUserId: "d-" + steamId64 };
     },
     claim: async (id) => {
@@ -98,6 +100,21 @@ describe("inbox DM ticker", () => {
     await createInboxDmTicker(last.deps)();
     assert.deepEqual(last.marks.blocked, ["i1"]);
     assert.deepEqual(last.marks.released, []);
+  });
+
+  it("releases the row for retry, without throwing, when the recipient lookup fails", async () => {
+    const f = fakeDeps([ROW], { recipientThrows: true });
+    const result = await createInboxDmTicker(f.deps)();
+    assert.deepEqual(f.marks.released, ["i1"]);
+    assert.deepEqual(f.sent, []);
+    assert.equal(result.failed, 1);
+  });
+
+  it("blocks the row instead of retrying forever when the recipient lookup keeps failing", async () => {
+    const f = fakeDeps([{ ...ROW, attempts: MAX_INBOX_DM_ATTEMPTS - 1 }], { recipientThrows: true });
+    await createInboxDmTicker(f.deps)();
+    assert.deepEqual(f.marks.blocked, ["i1"]);
+    assert.deepEqual(f.marks.released, []);
   });
 
   it("skips a tick that starts while another is still running", async () => {

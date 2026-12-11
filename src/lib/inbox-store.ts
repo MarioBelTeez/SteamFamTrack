@@ -13,6 +13,20 @@ function fail(action: string, message: string): never {
   throw new Error(`Failed to ${action}: ${message}`);
 }
 
+/**
+ * Items the person already saw or closed no longer need the DM pointer, so stop them
+ * waiting for the bot. Best effort: never fails the action that called it.
+ */
+async function retireUndeliveredDms(db: SteamFamDb, steamId64: string): Promise<void> {
+  const { error } = await db
+    .from("inbox_items")
+    .update({ dm_status: "skipped" })
+    .eq("recipient_steam_id64", steamId64)
+    .eq("dm_status", "pending")
+    .neq("state", "new");
+  if (error) console.error("[inbox] retire DMs failed:", error.message);
+}
+
 /** One open item per person and family; an already-open item is left as it is. */
 export async function createWaitlistAddedItems(
   db: SteamFamDb,
@@ -91,6 +105,7 @@ export async function listInboxItems(
       .eq("recipient_steam_id64", steamId64)
       .in("id", stale.map((s) => s.id));
     if (closeErr) fail("close stale inbox items", closeErr.message);
+    await retireUndeliveredDms(db, steamId64);
   }
 
   return keep
@@ -119,6 +134,7 @@ export async function markInboxSeen(
   if (ids) query = query.in("id", ids);
   const { error } = await query;
   if (error) fail("mark inbox items seen", error.message);
+  await retireUndeliveredDms(db, steamId64);
 }
 
 /** Closes the caller's open waitlist items for one family (after they leave it). */
@@ -135,4 +151,5 @@ export async function completeWaitlistItems(
     .eq("ref_id", familyId)
     .neq("state", "done");
   if (error) fail("complete inbox items", error.message);
+  await retireUndeliveredDms(db, steamId64);
 }

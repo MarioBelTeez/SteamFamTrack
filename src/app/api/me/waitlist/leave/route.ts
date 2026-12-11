@@ -25,17 +25,15 @@ export async function POST(req: NextRequest) {
   }
 
   try {
-    const { data, error } = await db
+    const { error } = await db
       .from("family_members")
       .delete()
       .eq("family_id", familyId)
       .eq("steam_id64", user.steamId64)
-      .eq("is_waitlist", true)
-      .select("family_id");
+      .eq("is_waitlist", true);
     if (error) throw new Error(error.message);
-    if (!data || data.length === 0) {
-      return lfgError(404, "not_on_waitlist", "You are not on that family's waitlist.");
-    }
+    // Idempotent: if the spot is already gone (the owner removed them first, or this
+    // is a retry after a partial failure) the notice still closes and the call succeeds.
     await completeWaitlistItems(db, user.steamId64, familyId);
     return lfgJson({ ok: true });
   } catch (err) {
