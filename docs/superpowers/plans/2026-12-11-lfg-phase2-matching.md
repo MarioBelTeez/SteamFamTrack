@@ -79,12 +79,13 @@ Mario has not reviewed these; they are Claude's calls, made to fit the inbox tha
 - [ ] **Step 4: Run** the same command. Expected: all PASS.
 - [ ] **Step 5: Commit** `feat(lfg): pure matching rules`
 
-### Task 2: Migration `011_lfg_matching_inbox.sql`
+### Task 2: Migration `012_lfg_matching_inbox.sql`
 
 **Files:**
-- Create: `supabase/migrations/011_lfg_matching_inbox.sql`
+- Create: `supabase/migrations/012_lfg_matching_inbox.sql`
 
 **Interfaces:**
+- Depends on `2026-12-11-lfg-replacement-listings.md` shipping first (its migration `011` added `'replacement_notice'` to the type CHECK). The recreated constraint here must keep it: allowed types become `'waitlist_added'`, `'replacement_notice'`, `'match_offer'`, `'match_revealed'`.
 - Produces: `inbox_items.type` also allows `'match_offer'` and `'match_revealed'`; `inbox_items.ref_type` also allows `'match'`. Drop and recreate the two CHECK constraints (`inbox_items_type_check`, `inbox_items_ref_type_check`; confirm the real names with `\d steamfam.inbox_items` before writing). Add `idx_lfg_matches_status_created ON steamfam.lfg_matches(status, created_at)`. No other schema change (`lfg_matches` already has the response, notified and message columns).
 
 - [ ] **Step 1: Write the migration** (idempotent: `DROP CONSTRAINT IF EXISTS`, then `ADD CONSTRAINT`).
@@ -204,19 +205,19 @@ Mario has not reviewed these; they are Claude's calls, made to fit the inbox tha
 ### Task 9: Copy, privacy, changelog
 
 **Files:**
-- Modify: `src/app/privacy/page.tsx`, `CHANGELOG.md`, `package.json` (version `1.5.0`)
+- Modify: `src/app/privacy/page.tsx`, `CHANGELOG.md`, `package.json` (version `1.6.0`)
 - Modify: the LFG done screen copy in `src/components/lfg/FindFamilyWizard.tsx` (it says matching opens in a later release), and `src/components/lfg/SeatListingCard.tsx` if it has the same line
 - Modify: `docs/superpowers/specs/2026-12-09-lfg-and-onboarding-design.md` (add a dated note under Non-goals: the on-site inbox is no longer a non-goal and match cards live there)
 
 - [ ] **Step 1: Edit** the privacy LFG section so it matches reality: match history (who was suggested to whom and each answer) is kept as ids and timestamps; handles are revealed only after both accept; matches expire after 7 days.
-- [ ] **Step 2: Add** the `## [v1.5.0] - <date>` changelog section (Added: matching, match cards in the inbox, daily refresh; Notes: caps of 3 new matches per day, matches expire after 7 days) and bump `package.json`.
+- [ ] **Step 2: Add** the `## [v1.6.0] - <date>` changelog section (Added: matching, match cards in the inbox, daily refresh; Notes: caps of 3 new matches per day, matches expire after 7 days) and bump `package.json`.
 - [ ] **Step 3: Run** `npm test`, `npm run lint`, `npx tsc --noEmit`, `npm run build`. Expected: all clean (this includes `scripts/changelog.test.mjs`).
 - [ ] **Step 4: Commit** `docs: LFG matching copy, privacy and changelog`
 
 ### Task 10: Ship (needs Mario's go-ahead and Tailscale on)
 
-- [ ] **Step 1: Ask Mario.** Then apply `011_lfg_matching_inbox.sql` on VM 110 (`ssh pve`, `qm guest exec 110 --pass-stdin 1 -- docker exec -i supabase-db psql -U postgres -v ON_ERROR_STOP=1 -1 -f -`, append `NOTIFY pgrst, 'reload schema';`) and check the new CHECK constraints.
+- [ ] **Step 1: Ask Mario.** Then apply `012_lfg_matching_inbox.sql` on VM 110 (`ssh pve`, `qm guest exec 110 --pass-stdin 1 -- docker exec -i supabase-db psql -U postgres -v ON_ERROR_STOP=1 -1 -f -`, append `NOTIFY pgrst, 'reload schema';`) and check the new CHECK constraints.
 - [ ] **Step 2: Merge to `main` and push**; confirm the Vercel deploy is `READY` and `get_runtime_errors` is empty (use the Vercel connector; `curl` from the Main PC fails its certificate check).
 - [ ] **Step 3: CT 104:** `git pull --ff-only`, `npm run build` in `discord-bot`, `systemctl restart steamfam-bot`; add a daily `steamfam-lfg.service` and `.timer` modeled on `steamfam-snapshots.*` that POSTs `https://steamft.com/api/cron/lfg` with the same Bearer secret; run it once by hand and read the JSON counts.
-- [ ] **Step 4: `npm run release`** for `v1.5.0` (dry run first).
+- [ ] **Step 4: `npm run release`** for `v1.6.0` (dry run first).
 - [ ] **Step 5: Live check with Mario:** two test accounts in one country, one solo and one family with an open seat, both fully public, each wanting something the other owns: the cron creates a match, both see the card in the bell, both Accept, and each sees the other's Discord name and Steam link.
