@@ -150,7 +150,7 @@ export async function PUT(req: NextRequest, context: RouteContext) {
       const waitlistMembers = (body.waitlist ?? []).slice(0, 6);
       const apiKey = process.env.STEAM_API_KEY;
 
-      const [freshActive, resolvedWaitlist, { data: previousRows }] =
+      const [freshActive, freshWaitlist, { data: previousRows }] =
         await Promise.all([
           resolveMembersWithSteamIds(activeMembers, apiKey),
           resolveMembersWithSteamIds(waitlistMembers, apiKey),
@@ -164,6 +164,9 @@ export async function PUT(req: NextRequest, context: RouteContext) {
 
       // A Steam resolve failure must not look like a removed member (it would drop consent).
       const resolvedActive = keepPreviousSteamIds(freshActive, previousRows ?? []);
+      // Same for the waitlist: a Steam hiccup must not blank someone's stored ID,
+      // which would hide their inbox item and send a second notice on the next save.
+      const resolvedWaitlist = keepPreviousSteamIds(freshWaitlist, previousRows ?? []);
 
       await db.from("family_members").delete().eq("family_id", family.id);
 

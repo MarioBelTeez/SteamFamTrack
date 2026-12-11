@@ -103,7 +103,7 @@ export function InboxBell({
   };
 
   return (
-    <div ref={rootRef} className={`relative inline-flex ${className}`}>
+    <div ref={rootRef} className={`sm:relative inline-flex ${className}`}>
       <button
         type="button"
         onClick={toggle}
@@ -125,7 +125,7 @@ export function InboxBell({
         <div
           role="dialog"
           aria-label="Inbox"
-          className="absolute right-0 top-full z-40 mt-3 w-[min(20rem,calc(100vw-2rem))] space-y-3 border border-bt-border bg-bt-surface p-3 text-sm text-white shadow-lg"
+          className="absolute inset-x-4 top-full z-40 space-y-3 border border-bt-border bg-bt-surface p-3 text-sm text-white shadow-lg sm:inset-x-auto sm:right-0 sm:mt-3 sm:w-80"
         >
           {items.length === 0 ? (
             <p className="text-bt-muted">Nothing new.</p>

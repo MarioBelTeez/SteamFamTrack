@@ -5,6 +5,10 @@ const { newWaitlistSteamIds, filterRelevantItems, inboxDmText } = (await import(
   `./inbox${".ts"}`
 )) as typeof import("./inbox");
 
+const { keepPreviousSteamIds } = (await import(
+  `./family-confirmation${".ts"}`
+)) as typeof import("./family-confirmation");
+
 const EXPECTED_DM =
   "Someone added you to a Steam Family waitlist on SteamFT. Open the site to review it or remove yourself: https://steamft.com";
 
@@ -52,6 +56,28 @@ describe("newWaitlistSteamIds", () => {
     assert.deepEqual(
       newWaitlistSteamIds({ ...base, ownerSteamId64: null, nextWaitlistIds: ["3"] }),
       ["3"]
+    );
+  });
+});
+
+describe("waitlist entry whose Steam lookup failed on a re-save", () => {
+  it("keeps its previous Steam ID, so it is not reported as newly added", () => {
+    const previousRows = [
+      { steam_input: "somevanity", steam_id64: "76561198000000001", is_waitlist: true },
+    ];
+    const fresh = [{ steamUrlOrId: "somevanity", steamId64: null as string | null }];
+    const kept = keepPreviousSteamIds(fresh, previousRows);
+    assert.deepEqual(
+      kept.map((m) => m.steamId64),
+      ["76561198000000001"]
+    );
+    assert.deepEqual(
+      newWaitlistSteamIds({
+        ...base,
+        previousWaitlistIds: ["76561198000000001"],
+        nextWaitlistIds: kept.map((m) => m.steamId64),
+      }),
+      []
     );
   });
 });
