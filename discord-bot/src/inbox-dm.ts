@@ -44,6 +44,13 @@ const BATCH_SIZE = 20;
 export const MAX_INBOX_DM_ATTEMPTS = 5;
 const DISCORD_CANNOT_DM = 50007;
 
+const KNOWN_DM_TYPES: readonly InboxDmType[] = ["waitlist_added", "replacement_notice"];
+
+/** The DM type for a stored item type, or null when this bot has no message for it (so it is never sent the wrong one). */
+export function parseInboxDmType(raw: unknown): InboxDmType | null {
+  return KNOWN_DM_TYPES.find((t) => t === raw) ?? null;
+}
+
 export function buildInboxDm(type: InboxDmType): string {
   switch (type) {
     case "waitlist_added":
@@ -130,16 +137,23 @@ export function startInboxDmPoller(client: Client, intervalMs = 30_000): void {
         .select("id, recipient_steam_id64, type, dm_attempts")
         .eq("dm_status", "pending")
         .eq("state", "new")
+        .in("type", [...KNOWN_DM_TYPES])
         .order("dm_attempts", { ascending: true })
         .order("created_at", { ascending: true })
         .limit(limit);
       if (error) throw new Error(`Inbox DM pending query failed: ${error.message}`);
-      return (data ?? []).map((r) => ({
-        id: String(r.id),
-        steamId64: String(r.recipient_steam_id64),
-        type: (r.type === "replacement_notice" ? "replacement_notice" : "waitlist_added") as InboxDmType,
-        attempts: Number(r.dm_attempts) || 0,
-      }));
+      return (data ?? []).flatMap((r) => {
+        const type = parseInboxDmType(r.type);
+        if (!type) return [];
+        return [
+          {
+            id: String(r.id),
+            steamId64: String(r.recipient_steam_id64),
+            type,
+            attempts: Number(r.dm_attempts) || 0,
+          },
+        ];
+      });
     },
     async resolveRecipient(steamId64) {
       const { data, error } = await db

@@ -42,6 +42,21 @@ export function suggestWeakest(
   return weakest;
 }
 
+/**
+ * Whether saving this listing should send the replaced member a notice. Only when the
+ * owner opted in, the member is not the owner, and they were not already the listing's
+ * target: re-saving the same listing (or editing only the country) never re-notifies,
+ * even after the member dismissed the first notice.
+ */
+export function shouldNotifyMember(args: {
+  optedIn: boolean;
+  targetId: string;
+  previousTargetId: string | null;
+  ownerId: string;
+}): boolean {
+  return args.optedIn && args.targetId !== args.ownerId && args.targetId !== args.previousTargetId;
+}
+
 /** Validates a "replace a member" request body against the current active roster. */
 export function parseReplacementInput(
   raw: unknown,

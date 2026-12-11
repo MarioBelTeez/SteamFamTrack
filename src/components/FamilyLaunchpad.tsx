@@ -1710,7 +1710,7 @@ export function FamilyLaunchpad({
                   Steam URL, Vanity or SteamID64
                 </span>
                 <span className="sm:col-span-3">
-                  Join Date <span className="text-bt-red">*</span>
+                  Join Date (Optional)
                 </span>
                 <span
                   className={

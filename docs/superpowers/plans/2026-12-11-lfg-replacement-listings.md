@@ -152,6 +152,6 @@ Mario decided the first three; the rest are Claude's calls.
 
 - [ ] **Step 1: Ask Mario.** Then apply `011_lfg_replacement.sql` on VM 110 (`ssh pve`, `qm guest exec 110 --pass-stdin 1 -- docker exec -i supabase-db psql -U postgres -v ON_ERROR_STOP=1 -1 -f -`, append `NOTIFY pgrst, 'reload schema';`) and check the column and the new CHECK.
 - [ ] **Step 2: Merge to `main` and push**; confirm the Vercel deploy is `READY` and `get_runtime_errors` is empty (use the Vercel connector; `curl` from the Main PC fails its certificate check).
-- [ ] **Step 3: CT 104:** `git pull --ff-only`, `npm run build` in `discord-bot`, `systemctl restart steamfam-bot`; confirm both pollers start.
+- [ ] **Step 3: CT 104, immediately after Step 2:** `git pull --ff-only`, `npm run build` in `discord-bot`, `systemctl restart steamfam-bot`; confirm both pollers start. CT 104 can only get the new bot code from `main`, so Steps 2 and 3 run back to back. Until the bot is restarted the old bot would send the waitlist DM for a replacement notice, so do not use or announce the feature before this step is done. Migration 011 (Step 1) must already be applied, or the family listing routes fail.
 - [ ] **Step 4: `npm run release`** for `v1.5.0` (dry run first).
 - [ ] **Step 5: Live check with Mario:** a 6/6 family owner lists to replace a member with "Tell them" on; the member sees the notice in the bell and can dismiss it; with "Tell them" off nothing appears for the member; saving a family with blank join dates works, and listing without them is refused with the names.

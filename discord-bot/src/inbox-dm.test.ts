@@ -4,6 +4,7 @@ import {
   MAX_INBOX_DM_ATTEMPTS,
   buildInboxDm,
   createInboxDmTicker,
+  parseInboxDmType,
   type InboxDmDeps,
   type PendingInboxDm,
 } from "./inbox-dm";
@@ -130,6 +131,20 @@ describe("inbox DM ticker", () => {
     release();
     const firstResult = await first;
     assert.equal(firstResult.sent, 1);
+  });
+});
+
+describe("parseInboxDmType", () => {
+  it("knows the two types this bot has a message for", () => {
+    assert.equal(parseInboxDmType("waitlist_added"), "waitlist_added");
+    assert.equal(parseInboxDmType("replacement_notice"), "replacement_notice");
+  });
+
+  it("returns null for any other type, so an unknown item never gets the wrong message", () => {
+    assert.equal(parseInboxDmType("match_offer"), null);
+    assert.equal(parseInboxDmType(""), null);
+    assert.equal(parseInboxDmType(undefined), null);
+    assert.equal(parseInboxDmType(42), null);
   });
 });
 

@@ -112,6 +112,8 @@ export function SeatListingCard({
       }
       setState((prev) => (prev ? { ...prev, listing: data.listing as LfgProfileRow } : prev));
       setEditing(false);
+      // The notice goes out once per newly chosen member; start the next edit unticked.
+      setNotify(false);
     } finally {
       setSaving(false);
     }

@@ -15,7 +15,12 @@ import {
   type LfgVisibility,
   type OpenSeat,
 } from "@/lib/lfg";
-import { parseReplacementInput, replacementSeat, suggestWeakest } from "@/lib/lfg-replace";
+import {
+  parseReplacementInput,
+  replacementSeat,
+  shouldNotifyMember,
+  suggestWeakest,
+} from "@/lib/lfg-replace";
 import {
   getLfgContext,
   lfgError,
@@ -286,6 +291,9 @@ export async function POST(req: NextRequest) {
       m.snapshot?.wishlistAppids.forEach((id) => wishlist.add(id));
     }
 
+    // Who the listing named before this save, so re-saving never re-notifies the same member.
+    const previousTargetId = (await getFamilyListing(db, family.id))?.replaceMemberSteamId64 ?? null;
+
     const listing = await upsertFamilyListing(db, {
       familyId: family.id,
       discordUserId: link.discordUserId,
@@ -296,7 +304,15 @@ export async function POST(req: NextRequest) {
       wishlistAppids: [...wishlist],
     });
     // The owner chose to tell the member being replaced. Best effort: never fails the save.
-    if (replaceMemberSteamId64 && notifyMember && replaceMemberSteamId64 !== user.steamId64) {
+    if (
+      replaceMemberSteamId64 &&
+      shouldNotifyMember({
+        optedIn: notifyMember,
+        targetId: replaceMemberSteamId64,
+        previousTargetId,
+        ownerId: user.steamId64,
+      })
+    ) {
       try {
         await createReplacementNotice(db, family.id, replaceMemberSteamId64);
       } catch (noticeErr) {

@@ -20,8 +20,11 @@ export interface LfgProfileRow {
   replaceMemberSteamId64: string | null;
 }
 
-const PROFILE_COLUMNS =
-  "id, kind, steam_id64, family_id, discord_user_id, country, seeking, open_seats, status, paused_reason, welcome_dm_at, replace_member_steam_id64";
+// Solo reads never select the replace-member column, so solo LFG keeps working even if
+// the code is deployed before migration 011 has been applied.
+export const SOLO_PROFILE_COLUMNS =
+  "id, kind, steam_id64, family_id, discord_user_id, country, seeking, open_seats, status, paused_reason, welcome_dm_at";
+export const FAMILY_PROFILE_COLUMNS = `${SOLO_PROFILE_COLUMNS}, replace_member_steam_id64`;
 
 function toRow(r: Record<string, unknown>): LfgProfileRow {
   return {
@@ -51,7 +54,7 @@ export async function getSoloProfile(
 ): Promise<LfgProfileRow | null> {
   const { data, error } = await db
     .from("lfg_profiles")
-    .select(PROFILE_COLUMNS)
+    .select(SOLO_PROFILE_COLUMNS)
     .eq("kind", "solo")
     .eq("steam_id64", steamId64)
     .maybeSingle();
@@ -65,7 +68,7 @@ export async function getFamilyListing(
 ): Promise<LfgProfileRow | null> {
   const { data, error } = await db
     .from("lfg_profiles")
-    .select(PROFILE_COLUMNS)
+    .select(FAMILY_PROFILE_COLUMNS)
     .eq("kind", "family")
     .eq("family_id", familyId)
     .maybeSingle();
@@ -100,7 +103,7 @@ export async function upsertSoloProfile(
   const query = existing
     ? db.from("lfg_profiles").update(values).eq("id", existing.id)
     : db.from("lfg_profiles").insert({ kind: "solo", steam_id64: p.steamId64, ...values });
-  const { data, error } = await query.select(PROFILE_COLUMNS).single();
+  const { data, error } = await query.select(SOLO_PROFILE_COLUMNS).single();
   if (error || !data) fail("save LFG profile", error?.message ?? "no row");
   return toRow(data);
 }
@@ -135,7 +138,7 @@ export async function upsertFamilyListing(
   const query = existing
     ? db.from("lfg_profiles").update(values).eq("id", existing.id)
     : db.from("lfg_profiles").insert({ kind: "family", family_id: p.familyId, ...values });
-  const { data, error } = await query.select(PROFILE_COLUMNS).single();
+  const { data, error } = await query.select(FAMILY_PROFILE_COLUMNS).single();
   if (error || !data) fail("save family listing", error?.message ?? "no row");
   return toRow(data);
 }

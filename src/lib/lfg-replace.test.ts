@@ -1,7 +1,7 @@
 import { describe, it } from "node:test";
 import assert from "node:assert/strict";
 
-const { replacementSeat, suggestWeakest, parseReplacementInput } = (await import(
+const { replacementSeat, suggestWeakest, parseReplacementInput, shouldNotifyMember } = (await import(
   `./lfg-replace${".ts"}`
 )) as typeof import("./lfg-replace");
 
@@ -77,6 +77,30 @@ describe("suggestWeakest", () => {
       ),
       "a"
     );
+  });
+});
+
+describe("shouldNotifyMember", () => {
+  const base = { optedIn: true, targetId: "3", previousTargetId: null as string | null, ownerId: "1" };
+
+  it("tells a newly chosen member when the owner opted in", () => {
+    assert.equal(shouldNotifyMember(base), true);
+  });
+
+  it("does not tell anyone when the owner did not opt in", () => {
+    assert.equal(shouldNotifyMember({ ...base, optedIn: false }), false);
+  });
+
+  it("does not tell the same member again when the owner re-saves the listing", () => {
+    assert.equal(shouldNotifyMember({ ...base, previousTargetId: "3" }), false);
+  });
+
+  it("tells the new member when the owner switches to someone else", () => {
+    assert.equal(shouldNotifyMember({ ...base, previousTargetId: "2" }), true);
+  });
+
+  it("never tells the owner about their own seat", () => {
+    assert.equal(shouldNotifyMember({ ...base, targetId: "1" }), false);
   });
 });
 
