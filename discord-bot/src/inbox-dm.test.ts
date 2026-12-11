@@ -1,0 +1,128 @@
+import { describe, it } from "node:test";
+import assert from "node:assert/strict";
+import {
+  MAX_INBOX_DM_ATTEMPTS,
+  buildInboxDm,
+  createInboxDmTicker,
+  type InboxDmDeps,
+  type PendingInboxDm,
+} from "./inbox-dm";
+import type { DmResult } from "./lfg-welcome";
+
+function fakeDeps(
+  rows: PendingInboxDm[],
+  opts: {
+    send?: (userId: string) => Promise<DmResult>;
+    recipient?: (steamId64: string) => { discordUserId: string } | null;
+    claimable?: (id: string) => boolean;
+  } = {}
+) {
+  const calls: string[] = [];
+  const sent: string[] = [];
+  const marks = { sent: [] as string[], skipped: [] as string[], blocked: [] as string[], released: [] as string[] };
+  const deps: InboxDmDeps = {
+    listPending: async () => rows,
+    resolveRecipient: async (steamId64) => {
+      calls.push(`resolve:${steamId64}`);
+      return opts.recipient ? opts.recipient(steamId64) : { discordUserId: "d-" + steamId64 };
+    },
+    claim: async (id) => {
+      const ok = opts.claimable ? opts.claimable(id) : true;
+      calls.push(`claim:${id}:${ok}`);
+      return ok;
+    },
+    release: async (id) => {
+      marks.released.push(id);
+    },
+    markSent: async (id) => {
+      marks.sent.push(id);
+    },
+    markSkipped: async (id) => {
+      marks.skipped.push(id);
+    },
+    markBlocked: async (id) => {
+      marks.blocked.push(id);
+    },
+    sendDm: async (userId) => {
+      calls.push(`send:${userId}`);
+      sent.push(userId);
+      return opts.send ? opts.send(userId) : "ok";
+    },
+  };
+  return { deps, calls, sent, marks };
+}
+
+const ROW: PendingInboxDm = { id: "i1", steamId64: "s1", type: "waitlist_added", attempts: 0 };
+
+describe("inbox DM ticker", () => {
+  it("claims, then resolves the recipient, then sends, then marks sent", async () => {
+    const f = fakeDeps([ROW]);
+    const result = await createInboxDmTicker(f.deps)();
+    assert.deepEqual(f.calls, ["claim:i1:true", "resolve:s1", "send:d-s1"]);
+    assert.deepEqual(f.marks.sent, ["i1"]);
+    assert.deepEqual(result, { sent: 1, skippedItems: 0, blocked: 0, failed: 0, skipped: false });
+  });
+
+  it("skips people with no linked Discord or who are not in BelTeez Studio, without sending", async () => {
+    const f = fakeDeps([ROW], { recipient: () => null });
+    const result = await createInboxDmTicker(f.deps)();
+    assert.deepEqual(f.sent, []);
+    assert.deepEqual(f.marks.skipped, ["i1"]);
+    assert.deepEqual(f.marks.released, []);
+    assert.equal(result.skippedItems, 1);
+  });
+
+  it("does not resolve or send when another process already claimed the row", async () => {
+    const f = fakeDeps([ROW], { claimable: () => false });
+    const result = await createInboxDmTicker(f.deps)();
+    assert.deepEqual(f.calls, ["claim:i1:false"]);
+    assert.equal(result.sent, 0);
+  });
+
+  it("marks DM-disabled users as blocked and never retries them", async () => {
+    const f = fakeDeps([ROW], { send: async () => "blocked" });
+    const result = await createInboxDmTicker(f.deps)();
+    assert.deepEqual(f.marks.blocked, ["i1"]);
+    assert.deepEqual(f.marks.released, []);
+    assert.equal(result.blocked, 1);
+  });
+
+  it("releases a transient failure for retry until the attempt limit, then blocks it", async () => {
+    const retry = fakeDeps([{ ...ROW, attempts: MAX_INBOX_DM_ATTEMPTS - 2 }], { send: async () => "error" });
+    const r1 = await createInboxDmTicker(retry.deps)();
+    assert.deepEqual(retry.marks.released, ["i1"]);
+    assert.deepEqual(retry.marks.blocked, []);
+    assert.equal(r1.failed, 1);
+
+    const last = fakeDeps([{ ...ROW, attempts: MAX_INBOX_DM_ATTEMPTS - 1 }], { send: async () => "error" });
+    await createInboxDmTicker(last.deps)();
+    assert.deepEqual(last.marks.blocked, ["i1"]);
+    assert.deepEqual(last.marks.released, []);
+  });
+
+  it("skips a tick that starts while another is still running", async () => {
+    let release: () => void = () => undefined;
+    const gate = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    const f = fakeDeps([ROW], { send: async () => (await gate, "ok") });
+    const tick = createInboxDmTicker(f.deps);
+    const first = tick();
+    const second = await tick();
+    assert.equal(second.skipped, true);
+    release();
+    const firstResult = await first;
+    assert.equal(firstResult.sent, 1);
+  });
+});
+
+describe("buildInboxDm", () => {
+  it("is the generic waitlist pointer: links to the site, no em-dash", () => {
+    const text = buildInboxDm("waitlist_added");
+    assert.equal(
+      text,
+      "Someone added you to a Steam Family waitlist on SteamFT. Open the site to review it or remove yourself: https://steamft.com"
+    );
+    assert.ok(!text.includes("—"));
+  });
+});

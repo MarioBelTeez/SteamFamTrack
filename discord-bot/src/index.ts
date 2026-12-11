@@ -3,6 +3,7 @@ import { Client, Events, GatewayIntentBits, MessageFlags } from "discord.js";
 import { handleInteraction } from "./handlers";
 import { handleProfileComponent } from "./profile";
 import { isProfileCustomId } from "./profile-state";
+import { startInboxDmPoller } from "./inbox-dm";
 import { startLfgWelcomePoller } from "./lfg-welcome";
 
 const token = process.env.DISCORD_TOKEN?.trim();
@@ -19,6 +20,7 @@ const client = new Client({
 client.once(Events.ClientReady, (readyClient) => {
   console.log(`SteamFamTrack bot logged in as ${readyClient.user.tag}`);
   startLfgWelcomePoller(readyClient);
+  startInboxDmPoller(readyClient);
 });
 
 client.on(Events.InteractionCreate, async (interaction) => {
