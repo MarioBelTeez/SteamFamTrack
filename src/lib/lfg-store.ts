@@ -16,10 +16,12 @@ export interface LfgProfileRow {
   status: LfgStatus;
   pausedReason: LfgPausedReason;
   welcomeDmAt: string | null;
+  /** Family listings only: the member the owner wants to replace. Owner-only; never shown in matches. */
+  replaceMemberSteamId64: string | null;
 }
 
 const PROFILE_COLUMNS =
-  "id, kind, steam_id64, family_id, discord_user_id, country, seeking, open_seats, status, paused_reason, welcome_dm_at";
+  "id, kind, steam_id64, family_id, discord_user_id, country, seeking, open_seats, status, paused_reason, welcome_dm_at, replace_member_steam_id64";
 
 function toRow(r: Record<string, unknown>): LfgProfileRow {
   return {
@@ -34,6 +36,8 @@ function toRow(r: Record<string, unknown>): LfgProfileRow {
     status: (r.status as LfgStatus) ?? "active",
     pausedReason: (r.paused_reason as LfgPausedReason) ?? null,
     welcomeDmAt: typeof r.welcome_dm_at === "string" ? r.welcome_dm_at : null,
+    replaceMemberSteamId64:
+      typeof r.replace_member_steam_id64 === "string" ? r.replace_member_steam_id64 : null,
   };
 }
 
@@ -110,6 +114,8 @@ export async function upsertFamilyListing(
     openSeats: OpenSeat[];
     ownedAppids: number[];
     wishlistAppids: number[];
+    /** Set for a "replace a member" listing; omitted or null for a plain open-seats one. */
+    replaceMemberSteamId64?: string | null;
   }
 ): Promise<LfgProfileRow> {
   const now = new Date().toISOString();
@@ -118,6 +124,7 @@ export async function upsertFamilyListing(
     discord_user_id: p.discordUserId,
     country: p.country,
     open_seats: p.openSeats,
+    replace_member_steam_id64: p.replaceMemberSteamId64 ?? null,
     owned_appids: p.ownedAppids,
     wishlist_appids: p.wishlistAppids,
     status: "active",

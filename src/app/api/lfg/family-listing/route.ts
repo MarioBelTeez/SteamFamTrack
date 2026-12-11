@@ -6,7 +6,15 @@ import {
   getConfirmedSteamIds,
   getOrCreateInviteToken,
 } from "@/lib/family-confirmation-store";
-import { normalizeCountry, parseOpenSeats, type LfgVisibility } from "@/lib/lfg";
+import { latestAllowedJoinDate, validateJoinDates } from "@/lib/join-dates";
+import {
+  MAX_FAMILY_MEMBERS,
+  normalizeCountry,
+  parseOpenSeats,
+  type LfgVisibility,
+  type OpenSeat,
+} from "@/lib/lfg";
+import { parseReplacementInput, replacementSeat, suggestWeakest } from "@/lib/lfg-replace";
 import {
   getLfgContext,
   lfgError,
@@ -28,7 +36,7 @@ interface OwnedFamily {
   id: string;
   name: string;
   ownerSteamId64: string;
-  members: Array<{ steamId64: string | null; name: string }>;
+  members: Array<{ steamId64: string | null; name: string; joinDate: string | null }>;
 }
 
 async function loadOwnedFamily(
@@ -46,7 +54,7 @@ async function loadOwnedFamily(
 
   const { data: rows, error: memErr } = await db
     .from("family_members")
-    .select("steam_id64, display_name, persona_name, position")
+    .select("steam_id64, display_name, persona_name, position, join_date")
     .eq("family_id", family.id)
     .eq("is_waitlist", false)
     .order("position", { ascending: true });
@@ -59,6 +67,7 @@ async function loadOwnedFamily(
     members: (rows ?? []).map((r) => ({
       steamId64: typeof r.steam_id64 === "string" ? r.steam_id64 : null,
       name: String(r.persona_name || r.display_name || r.steam_id64 || "Member"),
+      joinDate: typeof r.join_date === "string" && r.join_date.trim() ? r.join_date.trim() : null,
     })),
   };
 }
@@ -69,6 +78,22 @@ const PRIVATE_VISIBILITY: LfgVisibility = {
   wishlist: false,
   allPublic: false,
 };
+
+/** Latest monthly snapshot's per-member breakdown, for the "lowest contribution" suggestion. Best effort. */
+async function latestBreakdown(
+  db: SteamFamDb,
+  familyId: string
+): Promise<Array<{ steamId64?: string | null; sharePercent?: number | null }>> {
+  const { data, error } = await db
+    .from("monthly_snapshots")
+    .select("member_breakdown")
+    .eq("family_id", familyId)
+    .order("snapshot_month", { ascending: false })
+    .limit(1)
+    .maybeSingle();
+  if (error || !data || !Array.isArray(data.member_breakdown)) return [];
+  return data.member_breakdown as Array<{ steamId64?: string | null; sharePercent?: number | null }>;
+}
 
 async function snapshotMembers(
   family: OwnedFamily,
@@ -112,12 +137,13 @@ export async function GET(req: NextRequest) {
   try {
     const family = await resolveOwner(db, user.steamId64);
     if (family instanceof NextResponse) return family;
-    const [members, listing, link, confirmedSteamIds, inviteToken] = await Promise.all([
+    const [members, listing, link, confirmedSteamIds, inviteToken, breakdown] = await Promise.all([
       snapshotMembers(family, apiKey),
       getFamilyListing(db, family.id),
       getDiscordLinkWithMembership(db, user.steamId64),
       getConfirmedSteamIds(db, family.id),
       getOrCreateInviteToken(db, family.id),
+      latestBreakdown(db, family.id),
     ]);
     const { pending } = splitByConfirmation({
       ownerSteamId64: family.ownerSteamId64,
@@ -133,7 +159,13 @@ export async function GET(req: NextRequest) {
         name: m.name,
         visibility: m.snapshot?.visibility ?? PRIVATE_VISIBILITY,
         confirmed: !pendingSet.has(family.members[i]),
+        joinDate: family.members[i].joinDate,
       })),
+      // Owner-only response: the member with the lowest contribution share, if known.
+      suggestedReplaceSteamId64: suggestWeakest(
+        breakdown,
+        family.members.map((m) => m.steamId64).filter((id): id is string => Boolean(id))
+      ),
       listing,
       invite: { token: inviteToken },
       discord: {
@@ -154,7 +186,11 @@ export async function POST(req: NextRequest) {
   const { user, db, apiKey } = ctx;
   if (!user) return lfgError(401, "not_signed_in", "Sign in with Steam first.");
 
-  const body = (await readJsonBody(req)) as { country?: unknown; openSeats?: unknown } | null;
+  const body = (await readJsonBody(req)) as {
+    country?: unknown;
+    openSeats?: unknown;
+    mode?: unknown;
+  } | null;
   if (!body || typeof body !== "object") {
     return lfgError(400, "invalid_input", "Invalid request payload.");
   }
@@ -169,11 +205,43 @@ export async function POST(req: NextRequest) {
     if (!country) {
       return lfgError(400, "invalid_input", "Pick the country your family's Steam store is set to.");
     }
-    const seats = parseOpenSeats(body.openSeats, {
-      activeMembers: family.members.length,
-      today: todayIso(),
-    });
-    if ("error" in seats) return lfgError(400, "invalid_seats", seats.error);
+    // Listing on LFG is where join dates become required (saving a family leaves them optional).
+    const dateCheck = validateJoinDates(
+      family.members.map((m) => ({ name: m.name, joinDate: m.joinDate })),
+      latestAllowedJoinDate()
+    );
+    if (!dateCheck.ok) {
+      return lfgError(412, "join_dates_missing", dateCheck.error, { missing: dateCheck.names });
+    }
+
+    let seats: OpenSeat[];
+    let replaceMemberSteamId64: string | null = null;
+    if (body.mode === "replace_member") {
+      const replacement = parseReplacementInput(body, { activeMembers: family.members });
+      if ("error" in replacement) return lfgError(400, "invalid_replacement", replacement.error);
+      const chosen = family.members.find((m) => m.steamId64 === replacement.replaceSteamId64);
+      if (!chosen?.joinDate) {
+        return lfgError(412, "join_dates_missing", "Add a join date for the member you want to replace.", {
+          missing: chosen ? [chosen.name] : [],
+        });
+      }
+      seats = [replacementSeat(chosen.joinDate, todayIso())];
+      replaceMemberSteamId64 = replacement.replaceSteamId64;
+    } else {
+      if (family.members.length >= MAX_FAMILY_MEMBERS) {
+        return lfgError(
+          400,
+          "family_full",
+          "Your family has 6 members, so it has no open seats. List it to replace a member instead."
+        );
+      }
+      const parsed = parseOpenSeats(body.openSeats, {
+        activeMembers: family.members.length,
+        today: todayIso(),
+      });
+      if ("error" in parsed) return lfgError(400, "invalid_seats", parsed.error);
+      seats = parsed.seats;
+    }
 
     const link = await getDiscordLinkWithMembership(db, user.steamId64);
     if (!link) return lfgError(412, "discord_not_linked", "Link your Discord account first.");
@@ -219,7 +287,8 @@ export async function POST(req: NextRequest) {
       familyId: family.id,
       discordUserId: link.discordUserId,
       country,
-      openSeats: seats.seats,
+      openSeats: seats,
+      replaceMemberSteamId64,
       ownedAppids: [...owned],
       wishlistAppids: [...wishlist],
     });
