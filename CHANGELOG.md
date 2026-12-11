@@ -2,6 +2,15 @@
 
 All notable releases of **SteamFamTrack** (Web App, Discord Activity, and `SteamFT` Discord Bot) are documented here.
 
+## [v1.5.0] - 2026-12-11
+### Added
+- **Replace a member:** A full family (6 of 6) can now list on LFG to replace one member. The owner picks who, with the lowest contributor suggested, and the app works out when the seat unlocks (a year after that member joined). Only the owner can see who it is.
+- **Tell them, if you want:** The owner can tick "Tell them" so the member being replaced gets a notice in their inbox, with a Dismiss button. It is off by default, and the Discord message that points to it never mentions replacing anyone.
+
+### Changed
+- **Join dates are optional when you save a family.** They are now needed only to list on LFG. This reverses the v1.3.1 rule that every member needed one just to save. A date you do fill in must still be a real date that is not in the future.
+- Listing on LFG, with open seats or to replace a member, needs every member's join date, and the card tells you who is missing.
+
 ## [v1.4.0] - 2026-12-11
 ### Added
 - **Inbox:** A bell in the page header shows things that need your answer, with a badge for new items. Opening it marks them as seen.

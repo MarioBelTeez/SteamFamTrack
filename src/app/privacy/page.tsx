@@ -150,6 +150,14 @@ export default function PrivacyPage() {
               </a>
               . Leaving deletes your LFG profile and any open matches.
             </p>
+            <p className="text-sm text-bt-muted leading-relaxed">
+              A full family can list to replace one member. Which member is
+              visible only to the family owner and, if the owner chooses to
+              tell them, to that member through a notice in their inbox. It
+              never appears on a match card. Join dates are optional when you
+              save a family; they are needed only to list on LFG, where they
+              are used to work out when a seat unlocks.
+            </p>
           </div>
         </section>
 
