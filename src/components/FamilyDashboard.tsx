@@ -31,6 +31,7 @@ import { StartScreen } from "@/components/StartScreen";
 import { authErrorMessage, shouldShowStartScreen } from "@/lib/start-screen";
 import { SeatListingCard } from "@/components/lfg/SeatListingCard";
 import { MemberConfirmationsCard } from "@/components/MemberConfirmationsCard";
+import { InboxBell } from "@/components/InboxBell";
 import { UnconfirmedSeatsNotice } from "@/components/UnconfirmedSeatsNotice";
 import { SwapSimulator } from "@/components/SwapSimulator";
 import {
@@ -867,6 +868,10 @@ export function FamilyDashboard({
       <span className="font-condensed font-bold uppercase tracking-wide text-xs text-white max-w-[120px] sm:max-w-[140px] truncate">
         {steamUser.personaName}
       </span>
+      <InboxBell
+        className="border-l border-bt-border pl-2 ml-0.5"
+        onChanged={() => window.location.reload()}
+      />
       {canUseDiscordAuth &&
         (discordLink ? (
           <div className="inline-flex items-center gap-1.5 border-l border-bt-border pl-2 ml-0.5">
