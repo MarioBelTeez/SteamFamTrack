@@ -36,7 +36,7 @@ export type InboxItemView =
         otherKind: "solo" | "family";
         seats: OpenSeat[] | null;
         youGain: MatchGainSummary;
-        theyGain: MatchGainSummary;
+        theyGain: { count: number };
       };
     }
   | {
@@ -53,14 +53,17 @@ export type InboxItemView =
       };
     };
 
-export function orientCard<T>(
+export function orientCard(
   viewerSide: Side,
-  aGains: T,
-  bGains: T
-): { youGain: T; theyGain: T } {
-  return viewerSide === "a"
-    ? { youGain: aGains, theyGain: bGains }
-    : { youGain: bGains, theyGain: aGains };
+  aGains: MatchGainSummary,
+  bGains: MatchGainSummary
+): { youGain: MatchGainSummary; theyGain: { count: number } } {
+  const own = viewerSide === "a" ? aGains : bGains;
+  const other = viewerSide === "a" ? bGains : aGains;
+  return {
+    youGain: own,
+    theyGain: { count: other.count },
+  };
 }
 
 /**

@@ -144,18 +144,20 @@ describe("inboxDmText", () => {
 });
 
 describe("orientCard", () => {
-  it("returns youGain from the viewer's side with exact keys", () => {
+  it("returns youGain from the viewer's side and strips examples from theyGain", () => {
     const aGains = { count: 3, examples: ["Hades"] };
     const bGains = { count: 1, examples: ["Celeste"] };
 
     const asA = orientCard("a", aGains, bGains);
     assert.deepEqual(Object.keys(asA).sort(), ["theyGain", "youGain"]);
     assert.deepEqual(asA.youGain, aGains);
-    assert.deepEqual(asA.theyGain, bGains);
+    assert.deepEqual(Object.keys(asA.theyGain), ["count"]);
+    assert.deepEqual(asA.theyGain, { count: 1 });
 
     const asB = orientCard("b", aGains, bGains);
     assert.deepEqual(Object.keys(asB).sort(), ["theyGain", "youGain"]);
     assert.deepEqual(asB.youGain, bGains);
-    assert.deepEqual(asB.theyGain, aGains);
+    assert.deepEqual(Object.keys(asB.theyGain), ["count"]);
+    assert.deepEqual(asB.theyGain, { count: 3 });
   });
 });

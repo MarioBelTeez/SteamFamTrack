@@ -96,7 +96,8 @@ async function fetchStoreBatch(
 
 export async function lookupAppInfo(
   db: SteamFamDb,
-  appids: number[]
+  appids: number[],
+  opts?: { requireName?: boolean }
 ): Promise<Map<number, AppInfo>> {
   const unique = Array.from(
     new Set(appids.filter((id) => Number.isInteger(id) && id > 0))
@@ -127,7 +128,12 @@ export async function lookupAppInfo(
     }
   }
 
-  const missing = unique.filter((id) => !result.has(id));
+  const requireName = opts?.requireName === true;
+  const missing = unique.filter((id) => {
+    const cached = result.get(id);
+    if (!cached) return true;
+    return requireName && cached.name === null;
+  });
   if (missing.length === 0) return result;
 
   const nowIso = new Date().toISOString();

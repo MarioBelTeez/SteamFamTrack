@@ -175,6 +175,37 @@ export async function resetWelcomeDm(db: SteamFamDb, id: string): Promise<void> 
 }
 
 export async function deleteProfile(db: SteamFamDb, id: string): Promise<void> {
+  // Close open inbox items & skip pending DMs for any matches on this profile before
+  // ON DELETE CASCADE removes the lfg_matches rows.
+  const [asA, asB] = await Promise.all([
+    db.from("lfg_matches").select("id").eq("a_profile_id", id),
+    db.from("lfg_matches").select("id").eq("b_profile_id", id),
+  ]);
+  if (asA.error) fail("load profile matches", asA.error.message);
+  if (asB.error) fail("load profile matches", asB.error.message);
+
+  const matchIds = Array.from(
+    new Set([...(asA.data ?? []), ...(asB.data ?? [])].map((r) => String(r.id)))
+  );
+  if (matchIds.length > 0) {
+    const now = new Date().toISOString();
+    const { error: closeErr } = await db
+      .from("inbox_items")
+      .update({ state: "done", done_at: now })
+      .eq("ref_type", "match")
+      .in("ref_id", matchIds)
+      .neq("state", "done");
+    if (closeErr) fail("close profile match inbox items", closeErr.message);
+
+    const { error: dmErr } = await db
+      .from("inbox_items")
+      .update({ dm_status: "skipped" })
+      .eq("ref_type", "match")
+      .in("ref_id", matchIds)
+      .eq("dm_status", "pending");
+    if (dmErr) console.error("[lfg-store] retire match DMs failed:", dmErr.message);
+  }
+
   const { error } = await db.from("lfg_profiles").delete().eq("id", id);
   if (error) fail("delete LFG profile", error.message);
 }

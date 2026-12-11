@@ -1,8 +1,10 @@
 import type { SteamFamDb } from "./family-access";
 import { createMatchItems } from "./inbox-store";
+import type { OpenSeat } from "./lfg";
 import { lookupAppInfo, shareableGains } from "./lfg-games";
 import {
   gainsFor,
+  isFamilyRosterListable,
   isPairAllowed,
   orderPair,
   scoreMatch,
@@ -17,10 +19,20 @@ import {
   type ActiveMatchProfile,
 } from "./lfg-match-store";
 import { fetchLfgSteamSnapshot } from "./lfg-steam";
-import { setProfileStatus } from "./lfg-store";
+import { isConfirmedFamilyMember, setProfileStatus } from "./lfg-store";
 
 const DAILY_CAP = 3;
 const OPEN_CAP = 3;
+
+async function touchRefreshedAt(db: SteamFamDb, id: string): Promise<void> {
+  const { error } = await db
+    .from("lfg_profiles")
+    .update({ data_refreshed_at: new Date().toISOString() })
+    .eq("id", id);
+  if (error) {
+    console.error(`[lfg-refresh] touch ${id} failed:`, error.message);
+  }
+}
 
 export async function refreshProfiles(
   db: SteamFamDb,
@@ -30,7 +42,7 @@ export async function refreshProfiles(
   const maxCalls = Math.max(1, opts.maxCalls);
   const { data, error } = await db
     .from("lfg_profiles")
-    .select("id, kind, steam_id64, family_id")
+    .select("id, kind, steam_id64, family_id, open_seats, replace_member_steam_id64")
     .eq("status", "active")
     .order("data_refreshed_at", { ascending: true })
     .limit(maxCalls);
@@ -42,13 +54,22 @@ export async function refreshProfiles(
   let pausedPrivate = 0;
 
   for (const row of data ?? []) {
+    if (callsUsed >= maxCalls) break;
     const id = String(row.id);
     const kind = row.kind === "family" ? "family" : "solo";
 
     if (kind === "solo") {
       const steamId64 = typeof row.steam_id64 === "string" ? row.steam_id64 : null;
-      if (!steamId64) continue;
-      if (callsUsed + 1 > maxCalls) break;
+      if (!steamId64) {
+        await touchRefreshedAt(db, id);
+        continue;
+      }
+      if (await isConfirmedFamilyMember(db, steamId64)) {
+        // Already owns or confirmed a family seat; skip Steam calls and advance queue.
+        await touchRefreshedAt(db, id);
+        continue;
+      }
+      if (callsUsed + 1 > maxCalls) continue;
       try {
         const snap = await fetchLfgSteamSnapshot(steamId64, apiKey);
         callsUsed += 1;
@@ -71,28 +92,75 @@ export async function refreshProfiles(
         refreshed += 1;
       } catch (err) {
         console.error(`[lfg-refresh] solo ${id} failed:`, err instanceof Error ? err.message : err);
+        await touchRefreshedAt(db, id);
       }
     } else {
       const familyId = typeof row.family_id === "string" ? row.family_id : null;
-      if (!familyId) continue;
-      const { data: members, error: mErr } = await db
-        .from("family_members")
-        .select("steam_id64")
-        .eq("family_id", familyId)
-        .eq("is_waitlist", false);
-      if (mErr) {
-        console.error(`[lfg-refresh] family ${id} members failed:`, mErr.message);
+      if (!familyId) {
+        await touchRefreshedAt(db, id);
         continue;
       }
-      const memberIds = Array.from(
-        new Set(
-          (members ?? [])
-            .map((m) => (typeof m.steam_id64 === "string" ? m.steam_id64 : null))
-            .filter((s): s is string => Boolean(s))
-        )
+
+      const [famRes, membersRes, confirmsRes] = await Promise.all([
+        db.from("families").select("owner_steam_id64").eq("id", familyId).maybeSingle(),
+        db
+          .from("family_members")
+          .select("steam_id64")
+          .eq("family_id", familyId)
+          .eq("is_waitlist", false),
+        db
+          .from("family_member_confirmations")
+          .select("steam_id64")
+          .eq("family_id", familyId),
+      ]);
+      if (famRes.error || membersRes.error || confirmsRes.error) {
+        console.error(
+          `[lfg-refresh] family ${id} roster query failed:`,
+          famRes.error?.message ?? membersRes.error?.message ?? confirmsRes.error?.message
+        );
+        await touchRefreshedAt(db, id);
+        continue;
+      }
+
+      const ownerSteamId64 =
+        typeof famRes.data?.owner_steam_id64 === "string"
+          ? famRes.data.owner_steam_id64
+          : null;
+      const activeMemberSteamIds = (membersRes.data ?? []).map((m) =>
+        typeof m.steam_id64 === "string" && m.steam_id64.length > 0 ? m.steam_id64 : null
       );
-      if (memberIds.length === 0) continue;
-      if (callsUsed + memberIds.length > maxCalls) break;
+      const confirmedSteamIds = new Set<string>(
+        (confirmsRes.data ?? [])
+          .map((c) => (typeof c.steam_id64 === "string" ? c.steam_id64 : null))
+          .filter((s): s is string => Boolean(s))
+      );
+      const openSeats = Array.isArray(row.open_seats) ? (row.open_seats as OpenSeat[]) : [];
+      const replaceMemberSteamId64 =
+        typeof row.replace_member_steam_id64 === "string"
+          ? row.replace_member_steam_id64
+          : null;
+
+      // Never pull unconfirmed members' libraries or starve the queue on invalid rosters.
+      if (
+        !isFamilyRosterListable({
+          ownerSteamId64,
+          activeMemberSteamIds,
+          confirmedSteamIds,
+          openSeatsCount: openSeats.length,
+          replaceMemberSteamId64,
+        })
+      ) {
+        await touchRefreshedAt(db, id);
+        continue;
+      }
+
+      const memberIds = Array.from(
+        new Set(activeMemberSteamIds.filter((s): s is string => Boolean(s)))
+      );
+      if (callsUsed > 0 && callsUsed + memberIds.length > maxCalls) {
+        // Leave this family at the front for next run, but let 1-call solo rows use leftover budget.
+        continue;
+      }
 
       try {
         const snaps = await Promise.all(
@@ -124,6 +192,7 @@ export async function refreshProfiles(
         refreshed += 1;
       } catch (err) {
         console.error(`[lfg-refresh] family ${id} failed:`, err instanceof Error ? err.message : err);
+        await touchRefreshedAt(db, id);
       }
     }
   }

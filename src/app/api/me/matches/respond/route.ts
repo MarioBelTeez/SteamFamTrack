@@ -1,6 +1,11 @@
 import type { NextRequest } from "next/server";
 import { getSteamUserFromRequest } from "@/lib/family-access";
-import { closeMatchItems, createRevealItems } from "@/lib/inbox-store";
+import {
+  closeCallerMatchOffer,
+  closeCallerStaleMatchItems,
+  closeMatchItems,
+  createRevealItems,
+} from "@/lib/inbox-store";
 import { lfgError, lfgJson, readJsonBody } from "@/lib/lfg-api";
 import { decideResponse, type Response, type Side } from "@/lib/lfg-match";
 import {
@@ -13,20 +18,6 @@ import { checkRateLimit, getClientIp } from "@/lib/rate-limit";
 import { getSteamFamDb } from "@/lib/supabase";
 
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
-
-async function closeStaleCallerMatchItems(
-  db: NonNullable<ReturnType<typeof getSteamFamDb>>,
-  steamId64: string,
-  matchId: string
-): Promise<void> {
-  await db
-    .from("inbox_items")
-    .update({ state: "done", done_at: new Date().toISOString() })
-    .eq("recipient_steam_id64", steamId64)
-    .eq("ref_type", "match")
-    .eq("ref_id", matchId)
-    .neq("state", "done");
-}
 
 export async function POST(req: NextRequest) {
   if (!checkRateLimit(`me-matches-respond:${getClientIp(req.headers)}`, 10, 60_000).allowed) {
@@ -49,7 +40,7 @@ export async function POST(req: NextRequest) {
   try {
     const match = await loadMatchForResponse(db, matchId);
     if (!match) {
-      await closeStaleCallerMatchItems(db, user.steamId64, matchId);
+      await closeCallerStaleMatchItems(db, user.steamId64, matchId);
       return lfgError(404, "match_not_found", "This match closed.");
     }
 
@@ -60,7 +51,7 @@ export async function POST(req: NextRequest) {
           ? "b"
           : null;
     if (!side) {
-      await closeStaleCallerMatchItems(db, user.steamId64, matchId);
+      await closeCallerStaleMatchItems(db, user.steamId64, matchId);
       return lfgError(404, "match_not_found", "This match closed.");
     }
 
@@ -99,7 +90,6 @@ export async function POST(req: NextRequest) {
     if (latest.aResponse === "accept" && latest.bResponse === "accept") {
       const won = await finalizeMatch(db, matchId, "matched");
       if (won) {
-        // Close offer items first so the newly created reveal items stay open.
         await closeMatchItems(db, matchId);
         await createRevealItems(db, matchId, [
           latest.a.contactSteamId64,
@@ -115,6 +105,7 @@ export async function POST(req: NextRequest) {
       return lfgJson({ ok: true, status: "matched" });
     }
 
+    await closeCallerMatchOffer(db, user.steamId64, matchId);
     return lfgJson({ ok: true, status: "notified" });
   } catch (err) {
     console.error("Match respond failed:", err instanceof Error ? err.message : err);

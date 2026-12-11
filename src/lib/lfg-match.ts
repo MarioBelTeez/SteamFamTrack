@@ -3,6 +3,8 @@
 
 import type { LfgSeeking, OpenSeat } from "./lfg";
 
+const MAX_FAMILY_MEMBERS = 6;
+
 export interface MatchProfile {
   id: string;
   kind: "solo" | "family";
@@ -12,6 +14,8 @@ export interface MatchProfile {
   openSeats: OpenSeat[] | null;
   ownedAppids: number[];
   wishlistAppids: number[];
+  contactSteamId64?: string;
+  memberSteamIds?: string[];
 }
 
 export interface Candidate {
@@ -56,6 +60,50 @@ function hasSeatSoon(openSeats: OpenSeat[] | null, today: string): boolean {
   });
 }
 
+export function isFamilyRosterListable(args: {
+  ownerSteamId64: string | null;
+  activeMemberSteamIds: Array<string | null>;
+  confirmedSteamIds: Set<string>;
+  openSeatsCount: number;
+  replaceMemberSteamId64: string | null;
+}): boolean {
+  const {
+    ownerSteamId64,
+    activeMemberSteamIds,
+    confirmedSteamIds,
+    openSeatsCount,
+    replaceMemberSteamId64,
+  } = args;
+  if (!ownerSteamId64) return false;
+  if (
+    activeMemberSteamIds.length < 1 ||
+    activeMemberSteamIds.length > MAX_FAMILY_MEMBERS
+  ) {
+    return false;
+  }
+  if (openSeatsCount < 1) return false;
+
+  const resolved: string[] = [];
+  for (const sid of activeMemberSteamIds) {
+    if (!sid) return false;
+    if (sid !== ownerSteamId64 && !confirmedSteamIds.has(sid)) return false;
+    resolved.push(sid);
+  }
+
+  if (replaceMemberSteamId64 !== null) {
+    return (
+      resolved.length === MAX_FAMILY_MEMBERS &&
+      openSeatsCount === 1 &&
+      resolved.includes(replaceMemberSteamId64)
+    );
+  }
+
+  return (
+    resolved.length < MAX_FAMILY_MEMBERS &&
+    openSeatsCount <= MAX_FAMILY_MEMBERS - resolved.length
+  );
+}
+
 export function isPairAllowed(
   a: MatchProfile,
   b: MatchProfile,
@@ -64,6 +112,13 @@ export function isPairAllowed(
   if (a.id === b.id) return false;
   if (a.status !== "active" || b.status !== "active") return false;
   if (a.country !== b.country) return false;
+  if (
+    a.contactSteamId64 &&
+    b.contactSteamId64 &&
+    a.contactSteamId64 === b.contactSteamId64
+  ) {
+    return false;
+  }
 
   if (a.kind === "family" && b.kind === "family") return false;
 
@@ -75,6 +130,12 @@ export function isPairAllowed(
 
   const solo = a.kind === "solo" ? a : b;
   const family = a.kind === "family" ? a : b;
+  if (
+    solo.contactSteamId64 &&
+    family.memberSteamIds?.includes(solo.contactSteamId64)
+  ) {
+    return false;
+  }
   if (solo.seeking !== "join_family" && solo.seeking !== "either") {
     return false;
   }

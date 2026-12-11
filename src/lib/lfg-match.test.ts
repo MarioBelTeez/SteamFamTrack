@@ -4,6 +4,7 @@ import type { MatchProfile } from "./lfg-match";
 
 const {
   isPairAllowed,
+  isFamilyRosterListable,
   gainsFor,
   scoreMatch,
   orderPair,
@@ -110,6 +111,125 @@ describe("isPairAllowed", () => {
     );
     assert.equal(
       isPairAllowed(solo({ seeking: "start_family" }), family(), TODAY),
+      false
+    );
+  });
+
+  it("blocks self-matches and solo players already on the family roster", () => {
+    assert.equal(
+      isPairAllowed(
+        solo({ id: "s1", contactSteamId64: "76561198000000001" }),
+        family({ id: "f1", contactSteamId64: "76561198000000001" }),
+        TODAY
+      ),
+      false
+    );
+    assert.equal(
+      isPairAllowed(
+        solo({ id: "s2", contactSteamId64: "76561198000000002" }),
+        family({
+          id: "f1",
+          contactSteamId64: "76561198000000001",
+          memberSteamIds: ["76561198000000001", "76561198000000002"],
+        }),
+        TODAY
+      ),
+      false
+    );
+  });
+});
+
+describe("isFamilyRosterListable", () => {
+  it("accepts a fully confirmed under-capacity family with valid open seats", () => {
+    assert.equal(
+      isFamilyRosterListable({
+        ownerSteamId64: "owner",
+        activeMemberSteamIds: ["owner", "m2", "m3", "m4"],
+        confirmedSteamIds: new Set(["m2", "m3", "m4"]),
+        openSeatsCount: 2,
+        replaceMemberSteamId64: null,
+      }),
+      true
+    );
+  });
+
+  it("rejects unconfirmed or unresolved active members", () => {
+    assert.equal(
+      isFamilyRosterListable({
+        ownerSteamId64: "owner",
+        activeMemberSteamIds: ["owner", "m2", "stranger"],
+        confirmedSteamIds: new Set(["m2"]),
+        openSeatsCount: 1,
+        replaceMemberSteamId64: null,
+      }),
+      false
+    );
+    assert.equal(
+      isFamilyRosterListable({
+        ownerSteamId64: "owner",
+        activeMemberSteamIds: ["owner", null],
+        confirmedSteamIds: new Set(),
+        openSeatsCount: 1,
+        replaceMemberSteamId64: null,
+      }),
+      false
+    );
+  });
+
+  it("rejects plain listings at 6/6 or with more open seats than free slots", () => {
+    const six = ["owner", "m2", "m3", "m4", "m5", "m6"];
+    assert.equal(
+      isFamilyRosterListable({
+        ownerSteamId64: "owner",
+        activeMemberSteamIds: six,
+        confirmedSteamIds: new Set(six),
+        openSeatsCount: 1,
+        replaceMemberSteamId64: null,
+      }),
+      false
+    );
+    assert.equal(
+      isFamilyRosterListable({
+        ownerSteamId64: "owner",
+        activeMemberSteamIds: ["owner", "m2", "m3", "m4", "m5"],
+        confirmedSteamIds: new Set(["m2", "m3", "m4", "m5"]),
+        openSeatsCount: 2,
+        replaceMemberSteamId64: null,
+      }),
+      false
+    );
+  });
+
+  it("validates 6/6 replacement listings require an active confirmed target and 1 seat", () => {
+    const six = ["owner", "m2", "m3", "m4", "m5", "m6"];
+    assert.equal(
+      isFamilyRosterListable({
+        ownerSteamId64: "owner",
+        activeMemberSteamIds: six,
+        confirmedSteamIds: new Set(six),
+        openSeatsCount: 1,
+        replaceMemberSteamId64: "m6",
+      }),
+      true
+    );
+    assert.equal(
+      isFamilyRosterListable({
+        ownerSteamId64: "owner",
+        activeMemberSteamIds: six,
+        confirmedSteamIds: new Set(six),
+        openSeatsCount: 1,
+        replaceMemberSteamId64: "gone",
+      }),
+      false
+    );
+    assert.equal(
+      isFamilyRosterListable({
+        ownerSteamId64: "owner",
+        activeMemberSteamIds: six.slice(0, 5),
+        confirmedSteamIds: new Set(six),
+        openSeatsCount: 1,
+        replaceMemberSteamId64: "m5",
+      }),
       false
     );
   });

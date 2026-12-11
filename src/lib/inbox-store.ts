@@ -109,6 +109,7 @@ export async function closeMatchItems(
     .update({ state: "done", done_at: now })
     .eq("ref_type", "match")
     .eq("ref_id", matchId)
+    .eq("type", "match_offer")
     .neq("state", "done");
   if (error) fail("close match inbox items", error.message);
 
@@ -117,8 +118,42 @@ export async function closeMatchItems(
     .update({ dm_status: "skipped" })
     .eq("ref_type", "match")
     .eq("ref_id", matchId)
+    .eq("type", "match_offer")
     .eq("dm_status", "pending");
   if (dmErr) console.error("[inbox] retire match DMs failed:", dmErr.message);
+}
+
+export async function closeCallerMatchOffer(
+  db: SteamFamDb,
+  steamId64: string,
+  matchId: string
+): Promise<void> {
+  const { error } = await db
+    .from("inbox_items")
+    .update({ state: "done", done_at: new Date().toISOString() })
+    .eq("recipient_steam_id64", steamId64)
+    .eq("ref_type", "match")
+    .eq("ref_id", matchId)
+    .eq("type", "match_offer")
+    .neq("state", "done");
+  if (error) fail("close caller match offer", error.message);
+  await retireUndeliveredDms(db, steamId64);
+}
+
+export async function closeCallerStaleMatchItems(
+  db: SteamFamDb,
+  steamId64: string,
+  matchId: string
+): Promise<void> {
+  const { error } = await db
+    .from("inbox_items")
+    .update({ state: "done", done_at: new Date().toISOString() })
+    .eq("recipient_steam_id64", steamId64)
+    .eq("ref_type", "match")
+    .eq("ref_id", matchId)
+    .neq("state", "done");
+  if (error) fail("close stale caller match items", error.message);
+  await retireUndeliveredDms(db, steamId64);
 }
 
 interface RawInboxRow {
@@ -291,7 +326,7 @@ export async function listInboxItems(
     if (profileIds.size > 0) {
       const { data: pData, error: pErr } = await db
         .from("lfg_profiles")
-        .select("id, kind, steam_id64, family_id, discord_user_id, country, open_seats")
+        .select("id, kind, steam_id64, family_id, discord_user_id, country, open_seats, status")
         .in("id", Array.from(profileIds));
       if (pErr) fail("load inbox match profiles", pErr.message);
       for (const p of pData ?? []) {
@@ -361,12 +396,12 @@ export async function listInboxItems(
         }
         const ownResp = viewerSide === "a" ? match.a_response : match.b_response;
         if (ownResp !== null) {
-          // Viewer already accepted and is waiting on the other side.
+          // Viewer already answered; close any lingering offer item and skip pending DM.
+          staleIds.push(row.id);
           continue;
         }
-        const aGain = parseGain(match.a_gains);
-        const bGain = parseGain(match.b_gains);
-        exampleAppids.push(...aGain.appids.slice(0, 10), ...bGain.appids.slice(0, 10));
+        const ownGain = parseGain(viewerSide === "a" ? match.a_gains : match.b_gains);
+        exampleAppids.push(...ownGain.appids.slice(0, 10));
       } else if (row.type === "match_revealed") {
         if (match.status !== "matched") {
           staleIds.push(row.id);
@@ -390,7 +425,7 @@ export async function listInboxItems(
 
     const [appInfo, discordRes] = await Promise.all([
       exampleAppids.length > 0
-        ? lookupAppInfo(db, exampleAppids)
+        ? lookupAppInfo(db, exampleAppids, { requireName: true })
         : Promise.resolve(new Map<number, AppInfo>()),
       revealDiscordIds.length > 0
         ? db
@@ -450,7 +485,9 @@ export async function listInboxItems(
             country: String(item.otherProfile.country ?? ""),
             contactDiscord: discordByUserId.get(otherDiscordId) ?? null,
             steamProfileUrl: `https://steamcommunity.com/profiles/${item.otherContact}`,
-            canResume: item.viewerProfile.kind === "solo",
+            canResume:
+              item.viewerProfile.kind === "solo" &&
+              item.viewerProfile.status === "paused",
           },
         });
       }
