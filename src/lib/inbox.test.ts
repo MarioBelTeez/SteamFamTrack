@@ -1,7 +1,7 @@
 import { describe, it } from "node:test";
 import assert from "node:assert/strict";
 
-const { newWaitlistSteamIds, filterRelevantItems, inboxDmText } = (await import(
+const { newWaitlistSteamIds, filterRelevantItems, inboxDmText, orientCard } = (await import(
   `./inbox${".ts"}`
 )) as typeof import("./inbox");
 
@@ -120,5 +120,44 @@ describe("inboxDmText", () => {
     assert.equal(text, EXPECTED_DM);
     assert.ok(text.includes("https://steamft.com"));
     assert.ok(!text.includes("—"));
+  });
+
+  it("returns generic match_offer and match_revealed pointers without em-dash or digits-only ids", () => {
+    const offer = inboxDmText("match_offer");
+    assert.equal(
+      offer,
+      "You have a new LFG match on SteamFT. Open the site to see it and answer: https://steamft.com"
+    );
+    assert.ok(offer.includes("https://steamft.com"));
+    assert.ok(!offer.includes("—"));
+    assert.ok(!/\b\d{5,}\b/.test(offer));
+
+    const revealed = inboxDmText("match_revealed");
+    assert.equal(
+      revealed,
+      "Both of you said yes on SteamFT. Open the site to see how to reach each other: https://steamft.com"
+    );
+    assert.ok(revealed.includes("https://steamft.com"));
+    assert.ok(!revealed.includes("—"));
+    assert.ok(!/\b\d{5,}\b/.test(revealed));
+  });
+});
+
+describe("orientCard", () => {
+  it("returns youGain from the viewer's side and strips examples from theyGain", () => {
+    const aGains = { count: 3, examples: ["Hades"] };
+    const bGains = { count: 1, examples: ["Celeste"] };
+
+    const asA = orientCard("a", aGains, bGains);
+    assert.deepEqual(Object.keys(asA).sort(), ["theyGain", "youGain"]);
+    assert.deepEqual(asA.youGain, aGains);
+    assert.deepEqual(Object.keys(asA.theyGain), ["count"]);
+    assert.deepEqual(asA.theyGain, { count: 1 });
+
+    const asB = orientCard("b", aGains, bGains);
+    assert.deepEqual(Object.keys(asB).sort(), ["theyGain", "youGain"]);
+    assert.deepEqual(asB.youGain, bGains);
+    assert.deepEqual(Object.keys(asB.theyGain), ["count"]);
+    assert.deepEqual(asB.theyGain, { count: 3 });
   });
 });

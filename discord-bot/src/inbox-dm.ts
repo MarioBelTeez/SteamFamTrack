@@ -6,7 +6,11 @@ import type { DmResult } from "./lfg-welcome";
 // record; this is only a pointer, so the text never names the family or the owner.
 // A row is claimed before sending, so a crash or a second bot process never double-DMs.
 
-export type InboxDmType = "waitlist_added" | "replacement_notice";
+export type InboxDmType =
+  | "waitlist_added"
+  | "replacement_notice"
+  | "match_offer"
+  | "match_revealed";
 
 export interface PendingInboxDm {
   id: string;
@@ -44,7 +48,12 @@ const BATCH_SIZE = 20;
 export const MAX_INBOX_DM_ATTEMPTS = 5;
 const DISCORD_CANNOT_DM = 50007;
 
-const KNOWN_DM_TYPES: readonly InboxDmType[] = ["waitlist_added", "replacement_notice"];
+const KNOWN_DM_TYPES: readonly InboxDmType[] = [
+  "waitlist_added",
+  "replacement_notice",
+  "match_offer",
+  "match_revealed",
+];
 
 /** The DM type for a stored item type, or null when this bot has no message for it (so it is never sent the wrong one). */
 export function parseInboxDmType(raw: unknown): InboxDmType | null {
@@ -57,6 +66,10 @@ export function buildInboxDm(type: InboxDmType): string {
       return "Someone added you to a Steam Family waitlist on SteamFT. Open the site to review it or remove yourself: https://steamft.com";
     case "replacement_notice":
       return "You have a new notice about your Steam Family on SteamFT. Open the site to read it: https://steamft.com";
+    case "match_offer":
+      return "You have a new LFG match on SteamFT. Open the site to see it and answer: https://steamft.com";
+    case "match_revealed":
+      return "Both of you said yes on SteamFT. Open the site to see how to reach each other: https://steamft.com";
   }
 }
 

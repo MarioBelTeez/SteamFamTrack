@@ -2,15 +2,68 @@
 // answer this" prompts; Discord only DMs a generic pointer to it. Database access
 // lives in inbox-store.ts, never here.
 
-export type InboxItemType = "waitlist_added" | "replacement_notice";
+import type { OpenSeat } from "./lfg";
+import type { Side } from "./lfg-match";
+
+export type InboxItemType =
+  | "waitlist_added"
+  | "replacement_notice"
+  | "match_offer"
+  | "match_revealed";
 export type InboxState = "new" | "seen" | "done";
 
-export interface InboxItemView {
-  id: string;
-  type: InboxItemType;
-  state: InboxState;
-  createdAt: string;
-  family: { id: string; name: string };
+export interface MatchGainSummary {
+  count: number;
+  examples: string[];
+}
+
+export type InboxItemView =
+  | {
+      id: string;
+      type: "waitlist_added" | "replacement_notice";
+      state: InboxState;
+      createdAt: string;
+      family: { id: string; name: string };
+    }
+  | {
+      id: string;
+      type: "match_offer";
+      state: InboxState;
+      createdAt: string;
+      match: {
+        id: string;
+        country: string;
+        otherKind: "solo" | "family";
+        seats: OpenSeat[] | null;
+        youGain: MatchGainSummary;
+        theyGain: { count: number };
+      };
+    }
+  | {
+      id: string;
+      type: "match_revealed";
+      state: InboxState;
+      createdAt: string;
+      match: {
+        id: string;
+        country: string;
+        contactDiscord: string | null;
+        steamProfileUrl: string;
+        canResume: boolean;
+      };
+    };
+
+export function orientCard(
+  viewerSide: Side,
+  aGains: MatchGainSummary,
+  bGains: MatchGainSummary
+): { youGain: MatchGainSummary; theyGain: { count: number } } {
+  const own = viewerSide === "a" ? aGains : bGains;
+  const other = viewerSide === "a" ? bGains : aGains;
+  return {
+    youGain: own,
+    theyGain: { count: other.count },
+  };
 }
 
 /**
@@ -56,5 +109,9 @@ export function inboxDmText(type: InboxItemType): string {
       return "Someone added you to a Steam Family waitlist on SteamFT. Open the site to review it or remove yourself: https://steamft.com";
     case "replacement_notice":
       return "You have a new notice about your Steam Family on SteamFT. Open the site to read it: https://steamft.com";
+    case "match_offer":
+      return "You have a new LFG match on SteamFT. Open the site to see it and answer: https://steamft.com";
+    case "match_revealed":
+      return "Both of you said yes on SteamFT. Open the site to see how to reach each other: https://steamft.com";
   }
 }
