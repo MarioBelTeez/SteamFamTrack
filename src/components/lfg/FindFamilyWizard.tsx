@@ -509,7 +509,7 @@ function DoneStep({
       lead={
         paused
           ? "You won't get new match cards until you resume."
-          : "Matching opens soon. When someone in your country is a good fit, the SteamFT bot DMs you a match card."
+          : "When someone in your country is a good fit, you'll get a match card in your inbox (and a Discord DM heads-up)."
       }
     >
       {blocked ? (

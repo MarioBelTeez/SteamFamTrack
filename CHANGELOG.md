@@ -2,6 +2,15 @@
 
 All notable releases of **SteamFamTrack** (Web App, Discord Activity, and `SteamFT` Discord Bot) are documented here.
 
+## [v1.6.0] - 2026-12-11
+### Added
+- **LFG matching:** Solo players and families with open seats in the same country are paired by shareable games each side owns that the other wants.
+- **Match cards in the inbox:** Each new match lands in your inbox bell (with a generic Discord DM heads-up). Both sides see only country, seat info, and wishlist overlap until both accept, when Discord username and Steam profile link are revealed.
+- **Daily refresh & expiry:** Active LFG profiles are refreshed daily (pausing profiles that go private), and unanswered matches expire after 7 days.
+
+### Notes
+- Profiles receive at most 3 new matches per day and hold at most 3 open matches at once. Passed or expired pairs are never suggested again.
+
 ## [v1.5.0] - 2026-12-11
 ### Added
 - **Replace a member:** A full family (6 of 6) can now list on LFG to replace one member. The owner picks who, with the lowest contributor suggested, and the app works out when the seat unlocks (a year after that member joined). Only the owner can see who it is.

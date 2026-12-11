@@ -134,7 +134,7 @@ export default function PrivacyPage() {
               of the games you own and the games on your wishlist, and, for
               families, the open seats and unlock dates the owner enters. Match
               history (who was suggested to whom, and each side&apos;s answer)
-              is stored as well.
+              is kept as IDs and timestamps; open matches expire after 7 days.
             </p>
             <p className="text-sm text-bt-muted leading-relaxed">
               We use this only to suggest matches with people in the same

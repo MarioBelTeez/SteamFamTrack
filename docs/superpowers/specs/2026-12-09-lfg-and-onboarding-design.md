@@ -22,6 +22,8 @@ Success: a new visitor understands in one glance that SteamFT either finds them 
 
 ## Non-goals (v1)
 
+> **Note (2026-12-11):** An on-site inbox is no longer a non-goal (shipped in v1.4.0); LFG match cards and reveal details live in the inbox bell, with Discord DMs pointing to them.
+
 - An on-site inbox or chat. Discord is the only notification and contact channel.
 - Cross-country matching.
 - Creating or managing the actual Steam Family on Steam (impossible via API; users do it on Steam after matching).
