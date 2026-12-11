@@ -2,7 +2,7 @@
 
 import { useEffect, useMemo, useRef, useState } from "react";
 import { JoinDateGuide } from "@/components/JoinDateGuide";
-import { isValidJoinDate, validateJoinDates } from "@/lib/join-dates";
+import { isValidJoinDate, validateFilledJoinDates } from "@/lib/join-dates";
 import { FamilyMemberInput } from "@/lib/types";
 import {
   AlertTriangle,
@@ -44,7 +44,7 @@ export interface MemberEditorModalProps {
     members: FamilyMemberInput[],
     waitlist: FamilyMemberInput[]
   ) => void;
-  /** Block saving until every active member has a valid join date (saving to a stored family). */
+  /** Block saving while a join date that was filled in is not a real date (saving to a stored family). Blank dates are fine. */
   requireJoinDates?: boolean;
 }
 
@@ -667,7 +667,8 @@ export function MemberEditorModal({
   const verifiableActiveCount = cleanActivePreview.length;
 
   const todayLocal = localTodayIso();
-  const joinDateCheck = validateJoinDates(cleanActivePreview, todayLocal);
+  // Join dates are optional when saving; a date that is filled in must still be real.
+  const joinDateCheck = validateFilledJoinDates(cleanActivePreview, todayLocal);
   const joinDatesBlocking = requireJoinDates && !joinDateCheck.ok;
 
   const handleSubmit = () => {
@@ -1212,7 +1213,7 @@ export function MemberEditorModal({
                 <JoinDateGuide />
                 {!joinDateCheck.ok && cleanActivePreview.length > 0 && (
                   <p className={`font-mono text-xs ${requireJoinDates ? "text-bt-red" : "text-bt-muted"}`}>
-                    Needs a join date: {joinDateCheck.names.join(", ")}
+                    Check the join date for: {joinDateCheck.names.join(", ")}
                   </p>
                 )}
               </div>
@@ -1289,9 +1290,9 @@ export function MemberEditorModal({
                           aria-label={`Member ${idx + 1} join date`}
                           aria-invalid={
                             m.steamUrlOrId.trim() !== "" &&
+                            (m.joinDate ?? "").trim() !== "" &&
                             !isValidJoinDate(m.joinDate, todayLocal)
                           }
-                          required
                           max={todayLocal}
                           className="sm:col-span-3 border border-bt-border aria-[invalid=true]:border-bt-red bg-bt-bg px-2 py-1.5 font-mono text-xs sm:text-sm text-white [color-scheme:dark] focus:border-bt-red focus:outline-none"
                         />

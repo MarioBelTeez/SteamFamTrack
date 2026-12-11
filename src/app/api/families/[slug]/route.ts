@@ -12,7 +12,7 @@ import {
 } from "@/lib/family-confirmation-store";
 import { newWaitlistSteamIds } from "@/lib/inbox";
 import { createWaitlistAddedItems } from "@/lib/inbox-store";
-import { latestAllowedJoinDate, validateJoinDates } from "@/lib/join-dates";
+import { latestAllowedJoinDate, validateFilledJoinDates } from "@/lib/join-dates";
 import { checkRateLimit, getClientIp } from "@/lib/rate-limit";
 import { getSteamFamDb } from "@/lib/supabase";
 import { FamilyMemberInput, STEAM_REGIONS, SteamRegion } from "@/lib/types";
@@ -123,7 +123,8 @@ export async function PUT(req: NextRequest, context: RouteContext) {
   try {
     const body = (await req.json()) as UpdateFamilyBody;
     if (body.members) {
-      const joinDates = validateJoinDates(
+      // Join dates are optional when saving; one that is filled in must be real.
+      const joinDates = validateFilledJoinDates(
         body.members.slice(0, 6).map((m, idx) => ({
           name: m.name?.trim() || `Member ${idx + 1}`,
           joinDate: m.joinDate,

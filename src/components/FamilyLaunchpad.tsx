@@ -4,7 +4,7 @@ import { FormEvent, useEffect, useMemo, useRef, useState } from "react";
 import { CommunityLinksCard } from "@/components/CommunityLinksCard";
 import { DiscordMark } from "@/components/DiscordMark";
 import { JoinDateGuide } from "@/components/JoinDateGuide";
-import { isValidJoinDate, validateJoinDates } from "@/lib/join-dates";
+import { isValidJoinDate, validateFilledJoinDates } from "@/lib/join-dates";
 import type { DiscordAccountLinkInfo } from "@/lib/steam-auth";
 import { SteamFamilyFaq } from "@/components/SteamFamilyFaq";
 import { RegionSelect } from "@/components/RegionSelect";
@@ -840,8 +840,8 @@ export function FamilyLaunchpad({
     const d = new Date();
     return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
   })();
-  const joinDateCheck = validateJoinDates(cleanActiveMembers, todayLocal);
-  // The guided "track it" path saves the family next, so it needs every join date.
+  // Join dates are optional when saving; one that is filled in must still be real.
+  const joinDateCheck = validateFilledJoinDates(cleanActiveMembers, todayLocal);
   const joinDatesBlocking = guided && !joinDateCheck.ok;
 
   const handleAnalyze = () => {
@@ -968,10 +968,10 @@ export function FamilyLaunchpad({
                 Step 2 of 2
               </div>
               <div className="font-condensed text-base font-bold uppercase tracking-wider text-white">
-                Join dates
+                Join dates (optional)
               </div>
               <p className="text-sm text-bt-muted">
-                Add when each member joined in the Join Date column. Every member needs one. It shows when seats unlock.
+                Add when each member joined in the Join Date column if you know it. It shows when seats unlock, and you will need it to list on LFG.
               </p>
             </li>
           </ol>
@@ -1701,7 +1701,7 @@ export function FamilyLaunchpad({
               <JoinDateGuide />
               {!joinDateCheck.ok && cleanActiveMembers.length > 0 && (
                 <p className={`font-mono text-xs ${guided ? "text-bt-red" : "text-bt-muted"}`}>
-                  Needs a join date: {joinDateCheck.names.join(", ")}
+                  Check the join date for: {joinDateCheck.names.join(", ")}
                 </p>
               )}
               <div className="hidden sm:grid sm:grid-cols-12 gap-2 px-2.5 pb-1 font-condensed text-[10px] font-bold uppercase tracking-widest text-bt-muted">
@@ -1776,9 +1776,9 @@ export function FamilyLaunchpad({
                         aria-label={`Slot ${idx + 1} join date`}
                         aria-invalid={
                           m.steamUrlOrId.trim() !== "" &&
+                          (m.joinDate ?? "").trim() !== "" &&
                           !isValidJoinDate(m.joinDate, todayLocal)
                         }
-                        required
                         max={todayLocal}
                         className="sm:col-span-3 border border-bt-border aria-[invalid=true]:border-bt-red bg-bt-bg px-2 py-2 font-mono text-xs sm:text-sm text-white [color-scheme:dark] focus:border-bt-red focus:outline-none"
                       />

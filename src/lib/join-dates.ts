@@ -1,5 +1,6 @@
-// Join dates are mandatory for every active member: they drive the slot unlock
-// date (join date + 1 year). Waitlist members are exempt; callers pass active members only.
+// Join dates drive the slot unlock date (join date + 1 year). They are optional when
+// saving a family (validateFilledJoinDates) and required only to list on LFG
+// (validateJoinDates). Waitlist members are exempt; callers pass active members only.
 
 const ISO_DATE_RE = /^(\d{4})-(\d{2})-(\d{2})$/;
 
@@ -32,6 +33,25 @@ export function validateJoinDates(
   return {
     ok: false,
     error: `Add a join date for every member: ${names.join(", ")}. You can find them in Steam under Family Management.`,
+    names,
+  };
+}
+
+/**
+ * The save-time check: a blank join date is fine, but one that is filled in must be a
+ * real calendar date that is not in the future.
+ */
+export function validateFilledJoinDates(
+  members: Array<{ name: string; joinDate?: string | null }>,
+  today: string
+): { ok: true } | { ok: false; error: string; names: string[] } {
+  const names = members
+    .filter((m) => (m.joinDate ?? "").trim() !== "" && !isValidJoinDate(m.joinDate, today))
+    .map((m) => m.name);
+  if (names.length === 0) return { ok: true };
+  return {
+    ok: false,
+    error: `Check the join date for: ${names.join(", ")}. It must be a real date that is not in the future.`,
     names,
   };
 }

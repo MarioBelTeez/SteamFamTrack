@@ -10,7 +10,7 @@ import {
 } from "@/lib/family-access";
 import { newWaitlistSteamIds } from "@/lib/inbox";
 import { createWaitlistAddedItems } from "@/lib/inbox-store";
-import { latestAllowedJoinDate, validateJoinDates } from "@/lib/join-dates";
+import { latestAllowedJoinDate, validateFilledJoinDates } from "@/lib/join-dates";
 import { checkRateLimit, getClientIp } from "@/lib/rate-limit";
 import { generateSlug, getSteamFamDb } from "@/lib/supabase";
 import {
@@ -83,7 +83,8 @@ export async function POST(req: NextRequest) {
       );
     }
 
-    const joinDates = validateJoinDates(
+    // Join dates are optional when saving; one that is filled in must be real.
+    const joinDates = validateFilledJoinDates(
       activeMembers.map((m, idx) => ({
         name: m.name?.trim() || `Member ${idx + 1}`,
         joinDate: m.joinDate,
