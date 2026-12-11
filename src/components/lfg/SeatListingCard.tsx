@@ -235,7 +235,12 @@ export function SeatListingCard({
                     ))}
                   </ul>
                   {firstPrivate && (
-                    <PrivacyGuide visibility={firstPrivate.visibility} checking={loading} onRecheck={() => void load()} />
+                    <PrivacyGuide
+                      visibility={firstPrivate.visibility}
+                      memberName={firstPrivate.name}
+                      checking={loading}
+                      onRecheck={() => void load()}
+                    />
                   )}
                   {pendingMembers.length > 0 && (
                     <div className="space-y-2 pt-1">

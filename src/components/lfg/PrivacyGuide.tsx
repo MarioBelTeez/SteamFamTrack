@@ -3,27 +3,40 @@
 import { Check, ExternalLink, Loader2, RefreshCw, X } from "lucide-react";
 import type { LfgVisibility } from "@/lib/lfg";
 
-const ROWS: Array<{ key: "profile" | "gameDetails" | "wishlist"; label: string; fail: string }> = [
-  { key: "profile", label: "Profile", fail: "Your profile is private." },
-  { key: "gameDetails", label: "Game details", fail: "Your game list is private." },
-  {
-    key: "wishlist",
-    label: "Wishlist",
-    fail: "Your wishlist is private or empty. Make it public and add at least one game.",
-  },
+type RowKey = "profile" | "gameDetails" | "wishlist";
+
+const ROWS: Array<{ key: RowKey; label: string }> = [
+  { key: "profile", label: "Profile" },
+  { key: "gameDetails", label: "Game details" },
+  { key: "wishlist", label: "Wishlist" },
 ];
+
+function failText(key: RowKey, memberName: string | undefined): string {
+  const whose = memberName ? `${memberName}'s` : "Your";
+  if (key === "profile") return `${whose} profile is private.`;
+  if (key === "gameDetails") return `${whose} game list is private.`;
+  return `${whose} wishlist is private or empty. Steam shows a wishlist only when Game details is Public, and it needs at least one game.`;
+}
 
 export function PrivacyGuide({
   visibility,
   onRecheck,
   checking,
+  memberName,
 }: {
   visibility: LfgVisibility;
   onRecheck: () => void;
   checking: boolean;
+  /** Set when the check is about another family member, not the signed-in person. */
+  memberName?: string;
 }) {
   return (
     <div className="space-y-4">
+      {memberName && (
+        <div className="font-condensed text-xs font-bold uppercase tracking-[0.18em] text-white">
+          {memberName}&apos;s Steam settings
+        </div>
+      )}
       <ul className="space-y-2">
         {ROWS.map((row) => {
           const ok = visibility[row.key];
@@ -43,7 +56,7 @@ export function PrivacyGuide({
                 <div className="font-condensed text-sm font-bold uppercase tracking-wider text-white">
                   {row.label}: {ok ? "Public" : "Not public"}
                 </div>
-                {!ok && <p className="text-xs text-bt-muted">{row.fail}</p>}
+                {!ok && <p className="text-xs text-bt-muted">{failText(row.key, memberName)}</p>}
               </div>
             </li>
           );
@@ -53,7 +66,7 @@ export function PrivacyGuide({
       {!visibility.allPublic && (
         <div className="border border-bt-border bg-bt-elevated p-4 space-y-2 text-sm text-bt-muted">
           <div className="font-condensed text-xs font-bold uppercase tracking-[0.18em] text-white">
-            How to fix it on Steam
+            {memberName ? `Send ${memberName} these steps` : "How to fix it on Steam"}
           </div>
           <ol className="list-decimal space-y-1 pl-5">
             <li>Open your Steam profile and click Edit Profile.</li>
