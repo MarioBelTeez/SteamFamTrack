@@ -140,8 +140,10 @@ describe("parseInboxDmType", () => {
     assert.equal(parseInboxDmType("replacement_notice"), "replacement_notice");
   });
 
-  it("returns null for any other type, so an unknown item never gets the wrong message", () => {
-    assert.equal(parseInboxDmType("match_offer"), null);
+  it("accepts match_offer and match_revealed, and returns null for any other unknown type", () => {
+    assert.equal(parseInboxDmType("match_offer"), "match_offer");
+    assert.equal(parseInboxDmType("match_revealed"), "match_revealed");
+    assert.equal(parseInboxDmType("unknown_future_type"), null);
     assert.equal(parseInboxDmType(""), null);
     assert.equal(parseInboxDmType(undefined), null);
     assert.equal(parseInboxDmType(42), null);
@@ -168,5 +170,21 @@ describe("buildInboxDm", () => {
       "Someone added you to a Steam Family waitlist on SteamFT. Open the site to review it or remove yourself: https://steamft.com"
     );
     assert.ok(!text.includes("—"));
+  });
+
+  it("matches the site's generic match_offer and match_revealed strings", () => {
+    const offer = buildInboxDm("match_offer");
+    assert.equal(
+      offer,
+      "You have a new LFG match on SteamFT. Open the site to see it and answer: https://steamft.com"
+    );
+    assert.ok(!offer.includes("—"));
+
+    const revealed = buildInboxDm("match_revealed");
+    assert.equal(
+      revealed,
+      "Both of you said yes on SteamFT. Open the site to see how to reach each other: https://steamft.com"
+    );
+    assert.ok(!revealed.includes("—"));
   });
 });
