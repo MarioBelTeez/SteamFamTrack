@@ -1,0 +1,85 @@
+import { describe, it } from "node:test";
+import assert from "node:assert/strict";
+
+const { newWaitlistSteamIds, filterRelevantItems, inboxDmText } = (await import(
+  `./inbox${".ts"}`
+)) as typeof import("./inbox");
+
+const EXPECTED_DM =
+  "Someone added you to a Steam Family waitlist on SteamFT. Open the site to review it or remove yourself: https://steamft.com";
+
+const base = {
+  previousWaitlistIds: [] as string[],
+  nextWaitlistIds: [] as Array<string | null>,
+  ownerSteamId64: "owner",
+  activeSteamIds: [] as string[],
+};
+
+describe("newWaitlistSteamIds", () => {
+  it("returns only ids that were not on the waitlist before", () => {
+    assert.deepEqual(
+      newWaitlistSteamIds({ ...base, previousWaitlistIds: ["1"], nextWaitlistIds: ["1", "2"] }),
+      ["2"]
+    );
+  });
+
+  it("returns nothing when the waitlist did not change", () => {
+    assert.deepEqual(
+      newWaitlistSteamIds({ ...base, previousWaitlistIds: ["1", "2"], nextWaitlistIds: ["2", "1"] }),
+      []
+    );
+  });
+
+  it("drops entries whose Steam ID did not resolve and collapses duplicates", () => {
+    assert.deepEqual(
+      newWaitlistSteamIds({ ...base, nextWaitlistIds: [null, "7", "7", null, "8"] }),
+      ["7", "8"]
+    );
+  });
+
+  it("never notifies the owner or someone who holds an active seat", () => {
+    assert.deepEqual(
+      newWaitlistSteamIds({
+        ...base,
+        nextWaitlistIds: ["owner", "active1", "9"],
+        activeSteamIds: ["active1"],
+      }),
+      ["9"]
+    );
+  });
+
+  it("still works when the family has no owner id", () => {
+    assert.deepEqual(
+      newWaitlistSteamIds({ ...base, ownerSteamId64: null, nextWaitlistIds: ["3"] }),
+      ["3"]
+    );
+  });
+});
+
+describe("filterRelevantItems", () => {
+  it("keeps items for families the person is still waitlisted on and marks the rest stale", () => {
+    const items = [
+      { id: "a", familyId: "f1" },
+      { id: "b", familyId: "f2" },
+      { id: "c", familyId: "f1" },
+    ];
+    const result = filterRelevantItems(items, new Set(["f1"]));
+    assert.deepEqual(result.keep.map((i) => i.id), ["a", "c"]);
+    assert.deepEqual(result.stale.map((i) => i.id), ["b"]);
+  });
+
+  it("marks everything stale when the person is on no waitlist", () => {
+    const result = filterRelevantItems([{ familyId: "f1" }], new Set());
+    assert.equal(result.keep.length, 0);
+    assert.equal(result.stale.length, 1);
+  });
+});
+
+describe("inboxDmText", () => {
+  it("is the generic waitlist pointer, links to the site and has no em-dash", () => {
+    const text = inboxDmText("waitlist_added");
+    assert.equal(text, EXPECTED_DM);
+    assert.ok(text.includes("https://steamft.com"));
+    assert.ok(!text.includes("—"));
+  });
+});

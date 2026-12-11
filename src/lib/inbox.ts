@@ -1,0 +1,58 @@
+// Pure rules for the SteamFT inbox. The inbox is the record of "someone needs to
+// answer this" prompts; Discord only DMs a generic pointer to it. Database access
+// lives in inbox-store.ts, never here.
+
+export type InboxItemType = "waitlist_added";
+export type InboxState = "new" | "seen" | "done";
+
+export interface InboxItemView {
+  id: string;
+  type: InboxItemType;
+  state: InboxState;
+  createdAt: string;
+  family: { id: string; name: string };
+}
+
+/**
+ * Steam IDs an owner has newly put on a waitlist. Someone already on it, the owner
+ * themselves, anyone with an active seat, and entries whose Steam ID did not
+ * resolve are never notified, so saving the same roster twice stays silent.
+ */
+export function newWaitlistSteamIds(args: {
+  previousWaitlistIds: string[];
+  nextWaitlistIds: Array<string | null>;
+  ownerSteamId64: string | null;
+  activeSteamIds: string[];
+}): string[] {
+  const skip = new Set<string>([...args.previousWaitlistIds, ...args.activeSteamIds]);
+  if (args.ownerSteamId64) skip.add(args.ownerSteamId64);
+
+  const result: string[] = [];
+  for (const id of args.nextWaitlistIds) {
+    if (!id || skip.has(id)) continue;
+    skip.add(id);
+    result.push(id);
+  }
+  return result;
+}
+
+/** Splits items into those still worth showing and those whose family or waitlist spot is gone. */
+export function filterRelevantItems<T extends { familyId: string }>(
+  items: T[],
+  waitlistedFamilyIds: Set<string>
+): { keep: T[]; stale: T[] } {
+  const keep: T[] = [];
+  const stale: T[] = [];
+  for (const item of items) {
+    (waitlistedFamilyIds.has(item.familyId) ? keep : stale).push(item);
+  }
+  return { keep, stale };
+}
+
+/** Generic on purpose: no family name, owner or library data in a DM. */
+export function inboxDmText(type: InboxItemType): string {
+  switch (type) {
+    case "waitlist_added":
+      return "Someone added you to a Steam Family waitlist on SteamFT. Open the site to review it or remove yourself: https://steamft.com";
+  }
+}
