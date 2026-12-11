@@ -101,6 +101,19 @@ describe("filterRelevantItems", () => {
   });
 });
 
+describe("inboxDmText for a replacement notice", () => {
+  it("is a generic pointer that never says what the notice is about", () => {
+    const text = inboxDmText("replacement_notice");
+    assert.equal(
+      text,
+      "You have a new notice about your Steam Family on SteamFT. Open the site to read it: https://steamft.com"
+    );
+    assert.ok(text.includes("https://steamft.com"));
+    assert.ok(!/replac/i.test(text));
+    assert.ok(!text.includes(String.fromCharCode(0x2014)));
+  });
+});
+
 describe("inboxDmText", () => {
   it("is the generic waitlist pointer, links to the site and has no em-dash", () => {
     const text = inboxDmText("waitlist_added");

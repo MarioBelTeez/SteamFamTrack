@@ -2,7 +2,7 @@
 // answer this" prompts; Discord only DMs a generic pointer to it. Database access
 // lives in inbox-store.ts, never here.
 
-export type InboxItemType = "waitlist_added";
+export type InboxItemType = "waitlist_added" | "replacement_notice";
 export type InboxState = "new" | "seen" | "done";
 
 export interface InboxItemView {
@@ -54,5 +54,7 @@ export function inboxDmText(type: InboxItemType): string {
   switch (type) {
     case "waitlist_added":
       return "Someone added you to a Steam Family waitlist on SteamFT. Open the site to review it or remove yourself: https://steamft.com";
+    case "replacement_notice":
+      return "You have a new notice about your Steam Family on SteamFT. Open the site to read it: https://steamft.com";
   }
 }

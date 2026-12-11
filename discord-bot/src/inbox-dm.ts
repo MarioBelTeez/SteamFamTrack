@@ -6,7 +6,7 @@ import type { DmResult } from "./lfg-welcome";
 // record; this is only a pointer, so the text never names the family or the owner.
 // A row is claimed before sending, so a crash or a second bot process never double-DMs.
 
-export type InboxDmType = "waitlist_added";
+export type InboxDmType = "waitlist_added" | "replacement_notice";
 
 export interface PendingInboxDm {
   id: string;
@@ -48,6 +48,8 @@ export function buildInboxDm(type: InboxDmType): string {
   switch (type) {
     case "waitlist_added":
       return "Someone added you to a Steam Family waitlist on SteamFT. Open the site to review it or remove yourself: https://steamft.com";
+    case "replacement_notice":
+      return "You have a new notice about your Steam Family on SteamFT. Open the site to read it: https://steamft.com";
   }
 }
 
@@ -135,7 +137,7 @@ export function startInboxDmPoller(client: Client, intervalMs = 30_000): void {
       return (data ?? []).map((r) => ({
         id: String(r.id),
         steamId64: String(r.recipient_steam_id64),
-        type: "waitlist_added" as const,
+        type: (r.type === "replacement_notice" ? "replacement_notice" : "waitlist_added") as InboxDmType,
         attempts: Number(r.dm_attempts) || 0,
       }));
     },

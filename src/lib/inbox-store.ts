@@ -45,10 +45,27 @@ export async function createWaitlistAddedItems(
   }
 }
 
+/** One open notice per member and family. Informational: it has no action except Dismiss. */
+export async function createReplacementNotice(
+  db: SteamFamDb,
+  familyId: string,
+  memberSteamId64: string
+): Promise<void> {
+  const { error } = await db.from("inbox_items").insert({
+    recipient_steam_id64: memberSteamId64,
+    type: "replacement_notice",
+    ref_type: "family",
+    ref_id: familyId,
+  });
+  // 23505 = unique violation: an open notice for this member and family exists.
+  if (error && error.code !== "23505") fail("create replacement notice", error.message);
+}
+
 /**
- * Open items for the recipient, newest first. Items whose family is gone, or whose
- * waitlist spot was removed by the owner, are closed and left out, so the bell never
- * offers a "Remove me" that does nothing.
+ * Open items for the recipient, newest first. A waitlist item is closed and left out
+ * when the family is gone or the owner removed the person; a replacement notice is
+ * closed when the family stops listing to replace this member. Either way the bell
+ * never shows a message that is no longer true.
  */
 export async function listInboxItems(
   db: SteamFamDb,
@@ -74,7 +91,10 @@ export async function listInboxItems(
   if (rows.length === 0) return [];
 
   const familyIds = Array.from(new Set(rows.map((r) => r.familyId)));
-  const [familiesRes, membersRes] = await Promise.all([
+  const noticeFamilyIds = Array.from(
+    new Set(rows.filter((r) => r.type === "replacement_notice").map((r) => r.familyId))
+  );
+  const [familiesRes, membersRes, replacingRes] = await Promise.all([
     db.from("families").select("id, name").in("id", familyIds),
     db
       .from("family_members")
@@ -82,9 +102,18 @@ export async function listInboxItems(
       .eq("steam_id64", steamId64)
       .eq("is_waitlist", true)
       .in("family_id", familyIds),
+    noticeFamilyIds.length > 0
+      ? db
+          .from("lfg_profiles")
+          .select("family_id")
+          .eq("kind", "family")
+          .eq("replace_member_steam_id64", steamId64)
+          .in("family_id", noticeFamilyIds)
+      : Promise.resolve({ data: [] as Array<{ family_id: unknown }>, error: null }),
   ]);
   if (familiesRes.error) fail("load inbox families", familiesRes.error.message);
   if (membersRes.error) fail("load inbox waitlists", membersRes.error.message);
+  if (replacingRes.error) fail("load inbox listings", replacingRes.error.message);
 
   const names = new Map<string, string>(
     (familiesRes.data ?? []).map((f: { id: unknown; name: unknown }) => [
@@ -96,7 +125,20 @@ export async function listInboxItems(
     (membersRes.data ?? []).map((m: { family_id: unknown }) => String(m.family_id))
   );
 
-  const { keep, stale } = filterRelevantItems(rows, waitlisted);
+  const replacing = new Set<string>(
+    (replacingRes.data ?? []).map((m: { family_id: unknown }) => String(m.family_id))
+  );
+
+  // Each type has its own "still true" rule: waitlisted on that family, or still the
+  // member the family is listing to replace.
+  const waitlistRows = rows.filter((r) => r.type !== "replacement_notice");
+  const noticeRows = rows.filter((r) => r.type === "replacement_notice");
+  const fromWaitlist = filterRelevantItems(waitlistRows, waitlisted);
+  const fromNotices = filterRelevantItems(noticeRows, replacing);
+  const keep = [...fromWaitlist.keep, ...fromNotices.keep].sort((a, b) =>
+    b.createdAt.localeCompare(a.createdAt)
+  );
+  const stale = [...fromWaitlist.stale, ...fromNotices.stale];
 
   if (stale.length > 0) {
     const { error: closeErr } = await db
@@ -134,6 +176,22 @@ export async function markInboxSeen(
   if (ids) query = query.in("id", ids);
   const { error } = await query;
   if (error) fail("mark inbox items seen", error.message);
+  await retireUndeliveredDms(db, steamId64);
+}
+
+/** Closes one of the caller's own open items (Dismiss). Scoped to the caller; a foreign id changes nothing. */
+export async function dismissInboxItem(
+  db: SteamFamDb,
+  steamId64: string,
+  id: string
+): Promise<void> {
+  const { error } = await db
+    .from("inbox_items")
+    .update({ state: "done", done_at: new Date().toISOString() })
+    .eq("id", id)
+    .eq("recipient_steam_id64", steamId64)
+    .neq("state", "done");
+  if (error) fail("dismiss inbox item", error.message);
   await retireUndeliveredDms(db, steamId64);
 }
 

@@ -133,6 +133,18 @@ describe("inbox DM ticker", () => {
   });
 });
 
+describe("buildInboxDm for a replacement notice", () => {
+  it("is the same generic pointer the site uses, with no mention of replacing", () => {
+    const text = buildInboxDm("replacement_notice");
+    assert.equal(
+      text,
+      "You have a new notice about your Steam Family on SteamFT. Open the site to read it: https://steamft.com"
+    );
+    assert.ok(!/replac/i.test(text));
+    assert.ok(!text.includes(String.fromCharCode(0x2014)));
+  });
+});
+
 describe("buildInboxDm", () => {
   it("is the generic waitlist pointer: links to the site, no em-dash", () => {
     const text = buildInboxDm("waitlist_added");

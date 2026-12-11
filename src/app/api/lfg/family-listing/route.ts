@@ -6,6 +6,7 @@ import {
   getConfirmedSteamIds,
   getOrCreateInviteToken,
 } from "@/lib/family-confirmation-store";
+import { createReplacementNotice } from "@/lib/inbox-store";
 import { latestAllowedJoinDate, validateJoinDates } from "@/lib/join-dates";
 import {
   MAX_FAMILY_MEMBERS,
@@ -216,6 +217,7 @@ export async function POST(req: NextRequest) {
 
     let seats: OpenSeat[];
     let replaceMemberSteamId64: string | null = null;
+    let notifyMember = false;
     if (body.mode === "replace_member") {
       const replacement = parseReplacementInput(body, { activeMembers: family.members });
       if ("error" in replacement) return lfgError(400, "invalid_replacement", replacement.error);
@@ -227,6 +229,7 @@ export async function POST(req: NextRequest) {
       }
       seats = [replacementSeat(chosen.joinDate, todayIso())];
       replaceMemberSteamId64 = replacement.replaceSteamId64;
+      notifyMember = replacement.notify;
     } else {
       if (family.members.length >= MAX_FAMILY_MEMBERS) {
         return lfgError(
@@ -292,6 +295,17 @@ export async function POST(req: NextRequest) {
       ownedAppids: [...owned],
       wishlistAppids: [...wishlist],
     });
+    // The owner chose to tell the member being replaced. Best effort: never fails the save.
+    if (replaceMemberSteamId64 && notifyMember && replaceMemberSteamId64 !== user.steamId64) {
+      try {
+        await createReplacementNotice(db, family.id, replaceMemberSteamId64);
+      } catch (noticeErr) {
+        console.error(
+          "[lfg family-listing] replacement notice failed",
+          noticeErr instanceof Error ? noticeErr.message : noticeErr
+        );
+      }
+    }
     return lfgJson({ listing }, 201);
   } catch (err) {
     console.error("LFG family listing save failed:", err);
