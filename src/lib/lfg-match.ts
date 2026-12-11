@@ -60,48 +60,81 @@ function hasSeatSoon(openSeats: OpenSeat[] | null, today: string): boolean {
   });
 }
 
+/**
+ * Seat math only. Every active roster row takes a seat, confirmed or not; confirmation
+ * decides whose library counts (see libraryContributors), never whether a family can list.
+ */
 export function isFamilyRosterListable(args: {
   ownerSteamId64: string | null;
   activeMemberSteamIds: Array<string | null>;
-  confirmedSteamIds: Set<string>;
   openSeatsCount: number;
   replaceMemberSteamId64: string | null;
 }): boolean {
-  const {
-    ownerSteamId64,
-    activeMemberSteamIds,
-    confirmedSteamIds,
-    openSeatsCount,
-    replaceMemberSteamId64,
-  } = args;
+  const { ownerSteamId64, activeMemberSteamIds, openSeatsCount, replaceMemberSteamId64 } = args;
   if (!ownerSteamId64) return false;
-  if (
-    activeMemberSteamIds.length < 1 ||
-    activeMemberSteamIds.length > MAX_FAMILY_MEMBERS
-  ) {
-    return false;
-  }
+  const size = activeMemberSteamIds.length;
+  if (size < 1 || size > MAX_FAMILY_MEMBERS) return false;
   if (openSeatsCount < 1) return false;
-
-  const resolved: string[] = [];
-  for (const sid of activeMemberSteamIds) {
-    if (!sid) return false;
-    if (sid !== ownerSteamId64 && !confirmedSteamIds.has(sid)) return false;
-    resolved.push(sid);
-  }
 
   if (replaceMemberSteamId64 !== null) {
     return (
-      resolved.length === MAX_FAMILY_MEMBERS &&
+      size === MAX_FAMILY_MEMBERS &&
       openSeatsCount === 1 &&
-      resolved.includes(replaceMemberSteamId64)
+      activeMemberSteamIds.includes(replaceMemberSteamId64)
     );
   }
+  return size < MAX_FAMILY_MEMBERS && openSeatsCount <= MAX_FAMILY_MEMBERS - size;
+}
 
-  return (
-    resolved.length < MAX_FAMILY_MEMBERS &&
-    openSeatsCount <= MAX_FAMILY_MEMBERS - resolved.length
-  );
+/**
+ * Whose Steam data LFG may read for a family: the owner plus members who confirmed
+ * through the invite link. Unconfirmed and unresolved members are never fetched.
+ */
+export function libraryContributors(args: {
+  ownerSteamId64: string;
+  activeMemberSteamIds: Array<string | null>;
+  confirmedSteamIds: Set<string>;
+}): string[] {
+  const out = [args.ownerSteamId64];
+  for (const sid of args.activeMemberSteamIds) {
+    if (sid && sid !== args.ownerSteamId64 && args.confirmedSteamIds.has(sid) && !out.includes(sid)) {
+      out.push(sid);
+    }
+  }
+  return out;
+}
+
+export interface ContributorSnapshot {
+  steamId64: string;
+  visibility: { profile: boolean; gameDetails: boolean; wishlist: boolean; allPublic: boolean };
+  ownedAppids: number[];
+  wishlistAppids: number[];
+}
+
+/**
+ * The family's combined library. The owner must be fully public; other contributors
+ * add whatever Steam shows publicly, and a private one is simply left out.
+ */
+export function familyLibrary(
+  ownerSteamId64: string,
+  snaps: ContributorSnapshot[]
+): { ownerPublic: boolean; ownedAppids: number[]; wishlistAppids: number[]; sharingSteamIds: string[] } {
+  const owner = snaps.find((s) => s.steamId64 === ownerSteamId64);
+  const owned = new Set<number>();
+  const wish = new Set<number>();
+  const sharing: string[] = [];
+  for (const s of snaps) {
+    if (!s.visibility.profile || !s.visibility.gameDetails) continue;
+    s.ownedAppids.forEach((id) => owned.add(id));
+    if (s.visibility.wishlist) s.wishlistAppids.forEach((id) => wish.add(id));
+    sharing.push(s.steamId64);
+  }
+  return {
+    ownerPublic: owner?.visibility.allPublic === true,
+    ownedAppids: [...owned].sort((x, y) => x - y),
+    wishlistAppids: [...wish].sort((x, y) => x - y),
+    sharingSteamIds: sharing,
+  };
 }
 
 export function isPairAllowed(

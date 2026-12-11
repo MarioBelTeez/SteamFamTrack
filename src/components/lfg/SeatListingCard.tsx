@@ -16,10 +16,15 @@ interface ListingState {
   members: Array<{
     steamId64: string | null;
     name: string;
-    visibility: LfgVisibility;
+    isOwner: boolean;
+    /** null when not checked: unconfirmed members are never fetched from Steam. */
+    visibility: LfgVisibility | null;
+    /** Their games count toward the family's library. */
+    sharing: boolean;
     confirmed: boolean;
     joinDate: string | null;
   }>;
+  ownerVisibility: LfgVisibility;
   suggestedReplaceSteamId64: string | null;
   listing: LfgProfileRow | null;
   invite: { token: string };
@@ -102,12 +107,7 @@ export function SeatListingCard({
       });
       const data = await res.json();
       if (!res.ok) {
-        const names = Array.isArray(data?.privateMembers)
-          ? ` Not public: ${data.privateMembers.join(", ")}.`
-          : Array.isArray(data?.pendingMembers)
-            ? ` Waiting for: ${data.pendingMembers.join(", ")}.`
-            : "";
-        setError(`${data?.error ?? "Couldn't save your listing."}${names}`);
+        setError(data?.error ?? "Couldn't save your listing.");
         return;
       }
       setState((prev) => (prev ? { ...prev, listing: data.listing as LfgProfileRow } : prev));
@@ -136,8 +136,8 @@ export function SeatListingCard({
   };
 
   const maxSeats = state ? MAX_FAMILY_MEMBERS - state.family.activeMembers : 0;
-  const privateMembers = state?.members.filter((m) => !m.visibility.allPublic) ?? [];
-  const firstPrivate = privateMembers[0];
+  const ownerPublic = state?.ownerVisibility.allPublic === true;
+  const sharingCount = state?.members.filter((m) => m.sharing).length ?? 0;
   const pendingMembers = state?.members.filter((m) => !m.confirmed) ?? [];
   const missingDates = state?.members.filter((m) => !m.joinDate) ?? [];
   const chosen = state?.members.find((m) => m.steamId64 !== null && m.steamId64 === replaceId) ?? null;
@@ -154,8 +154,7 @@ export function SeatListingCard({
     Boolean(country) &&
     choiceReady &&
     missingDates.length === 0 &&
-    privateMembers.length === 0 &&
-    pendingMembers.length === 0 &&
+    ownerPublic &&
     state?.discord.linked === true &&
     state.discord.belteezMember === true;
 
@@ -220,32 +219,36 @@ export function SeatListingCard({
             {state && (!state.listing || editing) && (
               <>
                 <div className="space-y-2">
-                  <div className="font-condensed text-xs font-bold uppercase tracking-[0.18em] text-white">Every member must be fully public and confirmed</div>
+                  <div className="font-condensed text-xs font-bold uppercase tracking-[0.18em] text-white">Whose games count</div>
+                  <p className="text-xs text-bt-muted">
+                    {sharingCount} of {state.members.length} members share their games. Members who haven&apos;t confirmed
+                    or aren&apos;t public keep their seat, but their games are left out.
+                  </p>
                   <ul className="space-y-1 text-xs">
                     {state.members.map((m) => (
-                      <li key={`${m.steamId64}-${m.name}`} className="flex items-center gap-2 text-bt-muted">
-                        {m.visibility.allPublic ? <Check className="h-3.5 w-3.5 text-emerald-400" /> : <X className="h-3.5 w-3.5 text-bt-red" />}
-                        <span className={m.visibility.allPublic ? "" : "text-white"}>{m.name}</span>
+                      <li key={`${m.steamId64}-${m.name}`} className="flex flex-wrap items-center gap-2 text-bt-muted">
+                        {m.sharing ? <Check className="h-3.5 w-3.5 text-emerald-400" /> : <X className="h-3.5 w-3.5 text-bt-muted" />}
+                        <span className={m.sharing ? "text-white" : ""}>{m.name}</span>
                         {!m.confirmed && (
                           <span className="border border-amber-400/50 px-1.5 py-0.5 font-condensed text-[10px] font-bold uppercase tracking-wider text-amber-300">
                             Waiting for confirmation
                           </span>
                         )}
+                        {m.confirmed && !m.sharing && (
+                          <span className="border border-bt-border px-1.5 py-0.5 font-condensed text-[10px] font-bold uppercase tracking-wider text-bt-muted">
+                            Game details private
+                          </span>
+                        )}
                       </li>
                     ))}
                   </ul>
-                  {firstPrivate && (
-                    <PrivacyGuide
-                      visibility={firstPrivate.visibility}
-                      memberName={firstPrivate.name}
-                      checking={loading}
-                      onRecheck={() => void load()}
-                    />
+                  {!ownerPublic && (
+                    <PrivacyGuide visibility={state.ownerVisibility} checking={loading} onRecheck={() => void load()} />
                   )}
                   {pendingMembers.length > 0 && (
                     <div className="space-y-2 pt-1">
                       <p className="text-xs text-bt-muted">
-                        Send the invite link to each pending member. They sign in with Steam and confirm.
+                        To add their games, send the invite link to each pending member. They sign in with Steam and confirm.
                       </p>
                       <InviteLinkControls
                         slug={slug}

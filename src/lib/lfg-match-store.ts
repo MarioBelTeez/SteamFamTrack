@@ -61,7 +61,6 @@ export async function loadActiveProfiles(
   const [
     famOwnersRes,
     famMembersRes,
-    famConfirmsRes,
     soloOwnedRes,
     soloSeatsRes,
     soloConfirmsRes,
@@ -75,12 +74,6 @@ export async function loadActiveProfiles(
           .select("family_id, steam_id64")
           .in("family_id", familyIds)
           .eq("is_waitlist", false)
-      : Promise.resolve({ data: [] as Array<{ family_id: unknown; steam_id64: unknown }>, error: null }),
-    familyIds.length > 0
-      ? db
-          .from("family_member_confirmations")
-          .select("family_id, steam_id64")
-          .in("family_id", familyIds)
       : Promise.resolve({ data: [] as Array<{ family_id: unknown; steam_id64: unknown }>, error: null }),
     soloSteamIds.length > 0
       ? db.from("families").select("owner_steam_id64").in("owner_steam_id64", soloSteamIds)
@@ -102,7 +95,6 @@ export async function loadActiveProfiles(
 
   if (famOwnersRes.error) fail("load family owners", famOwnersRes.error.message);
   if (famMembersRes.error) fail("load family members", famMembersRes.error.message);
-  if (famConfirmsRes.error) fail("load family confirmations", famConfirmsRes.error.message);
   if (soloOwnedRes.error) fail("load solo family ownership", soloOwnedRes.error.message);
   if (soloSeatsRes.error) fail("load solo family seats", soloSeatsRes.error.message);
   if (soloConfirmsRes.error) fail("load solo confirmations", soloConfirmsRes.error.message);
@@ -120,15 +112,6 @@ export async function loadActiveProfiles(
     const list = membersByFamilyId.get(fid) ?? [];
     list.push(typeof m.steam_id64 === "string" && m.steam_id64.length > 0 ? m.steam_id64 : null);
     membersByFamilyId.set(fid, list);
-  }
-
-  const confirmedByFamilyId = new Map<string, Set<string>>();
-  for (const c of famConfirmsRes.data ?? []) {
-    if (typeof c.steam_id64 !== "string" || !c.steam_id64) continue;
-    const fid = String(c.family_id);
-    const set = confirmedByFamilyId.get(fid) ?? new Set<string>();
-    set.add(c.steam_id64);
-    confirmedByFamilyId.set(fid, set);
   }
 
   const soloConfirmedInFamily = new Set<string>();
@@ -170,7 +153,6 @@ export async function loadActiveProfiles(
       if (!familyId) continue;
       const ownerSteamId64 = ownerByFamilyId.get(familyId) ?? null;
       const activeMemberSteamIds = membersByFamilyId.get(familyId) ?? [];
-      const confirmedSteamIds = confirmedByFamilyId.get(familyId) ?? new Set<string>();
       const openSeats = Array.isArray(r.open_seats) ? (r.open_seats as OpenSeat[]) : [];
       const replaceMemberSteamId64 =
         typeof r.replace_member_steam_id64 === "string" ? r.replace_member_steam_id64 : null;
@@ -180,7 +162,6 @@ export async function loadActiveProfiles(
         !isFamilyRosterListable({
           ownerSteamId64,
           activeMemberSteamIds,
-          confirmedSteamIds,
           openSeatsCount: openSeats.length,
           replaceMemberSteamId64,
         })

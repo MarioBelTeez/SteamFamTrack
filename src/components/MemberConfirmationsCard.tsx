@@ -72,7 +72,7 @@ export function MemberConfirmationsCard({ slug, rosterKey }: { slug: string; ros
           <>
             <p className="text-xs text-bt-muted">
               Send the invite link to each pending member. They sign in with Steam and confirm.
-              Needed only for LFG; tracking works either way.
+              On LFG, only confirmed members&apos; games count toward your family. Tracking works either way.
             </p>
             <InviteLinkControls
               slug={slug}

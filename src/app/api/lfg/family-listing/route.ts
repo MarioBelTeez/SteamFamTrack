@@ -29,6 +29,7 @@ import {
   todayIso,
   NO_STORE,
 } from "@/lib/lfg-api";
+import { familyLibrary, libraryContributors } from "@/lib/lfg-match";
 import { fetchLfgSteamSnapshot, type LfgSteamSnapshot } from "@/lib/lfg-steam";
 import {
   deleteProfile,
@@ -101,16 +102,28 @@ async function latestBreakdown(
   return data.member_breakdown as Array<{ steamId64?: string | null; sharePercent?: number | null }>;
 }
 
-async function snapshotMembers(
+/**
+ * Steam data for the owner and confirmed members only. Unconfirmed members are never
+ * fetched: they keep their seat, but their games don't count until they confirm.
+ */
+async function snapshotContributors(
   family: OwnedFamily,
+  confirmedSteamIds: string[],
   apiKey: string
-): Promise<Array<{ steamId64: string | null; name: string; snapshot: LfgSteamSnapshot | null }>> {
-  return Promise.all(
-    family.members.map(async (m) => ({
-      ...m,
-      // A member without a resolved Steam ID can't be checked, so it counts as not public.
-      snapshot: m.steamId64 ? await fetchLfgSteamSnapshot(m.steamId64, apiKey) : null,
-    }))
+): Promise<Map<string, LfgSteamSnapshot>> {
+  const ids = libraryContributors({
+    ownerSteamId64: family.ownerSteamId64,
+    activeMemberSteamIds: family.members.map((m) => m.steamId64),
+    confirmedSteamIds: new Set(confirmedSteamIds),
+  });
+  const snaps = await Promise.all(ids.map((id) => fetchLfgSteamSnapshot(id, apiKey)));
+  return new Map(ids.map((id, i) => [id, snaps[i]]));
+}
+
+function libraryOf(family: OwnedFamily, snaps: Map<string, LfgSteamSnapshot>) {
+  return familyLibrary(
+    family.ownerSteamId64,
+    [...snaps].map(([steamId64, s]) => ({ ...s, steamId64 }))
   );
 }
 
@@ -143,11 +156,11 @@ export async function GET(req: NextRequest) {
   try {
     const family = await resolveOwner(db, user.steamId64);
     if (family instanceof NextResponse) return family;
-    const [members, listing, link, confirmedSteamIds, inviteToken, breakdown] = await Promise.all([
-      snapshotMembers(family, apiKey),
+    const confirmedSteamIds = await getConfirmedSteamIds(db, family.id);
+    const [snaps, listing, link, inviteToken, breakdown] = await Promise.all([
+      snapshotContributors(family, confirmedSteamIds, apiKey),
       getFamilyListing(db, family.id),
       getDiscordLinkWithMembership(db, user.steamId64),
-      getConfirmedSteamIds(db, family.id),
       getOrCreateInviteToken(db, family.id),
       latestBreakdown(db, family.id),
     ]);
@@ -156,17 +169,25 @@ export async function GET(req: NextRequest) {
       members: family.members,
       confirmedSteamIds,
     });
-    // snapshotMembers keeps family.members order, so index i maps back to the roster entry.
     const pendingSet = new Set(pending);
+    const library = libraryOf(family, snaps);
+    const sharing = new Set(library.sharingSteamIds);
     return lfgJson({
       family: { id: family.id, name: family.name, activeMembers: family.members.length },
-      members: members.map((m, i) => ({
-        steamId64: m.steamId64,
-        name: m.name,
-        visibility: m.snapshot?.visibility ?? PRIVATE_VISIBILITY,
-        confirmed: !pendingSet.has(family.members[i]),
-        joinDate: family.members[i].joinDate,
-      })),
+      members: family.members.map((m) => {
+        const snap = m.steamId64 ? snaps.get(m.steamId64) : undefined;
+        return {
+          steamId64: m.steamId64,
+          name: m.name,
+          isOwner: m.steamId64 === family.ownerSteamId64,
+          // null: not checked, because the member hasn't confirmed yet.
+          visibility: snap?.visibility ?? null,
+          sharing: m.steamId64 !== null && sharing.has(m.steamId64),
+          confirmed: !pendingSet.has(m),
+          joinDate: m.joinDate,
+        };
+      }),
+      ownerVisibility: snaps.get(family.ownerSteamId64)?.visibility ?? PRIVATE_VISIBILITY,
       // Owner-only response: the member with the lowest contribution share, if known.
       suggestedReplaceSteamId64: suggestWeakest(
         breakdown,
@@ -257,38 +278,18 @@ export async function POST(req: NextRequest) {
       return lfgError(412, "not_in_guild", "Join the BelTeez Studio Discord server first.");
     }
 
-    const { pending } = splitByConfirmation({
-      ownerSteamId64: family.ownerSteamId64,
-      members: family.members,
-      confirmedSteamIds: await getConfirmedSteamIds(db, family.id),
-    });
-    if (pending.length > 0) {
+    const snaps = await snapshotContributors(
+      family,
+      await getConfirmedSteamIds(db, family.id),
+      apiKey
+    );
+    const library = libraryOf(family, snaps);
+    if (!library.ownerPublic) {
       return lfgError(
         412,
-        "members_not_confirmed",
-        "Every member must confirm they're in this family before you can list open seats.",
-        { pendingMembers: pending.map((m) => m.name) }
+        "owner_not_public",
+        "Your Steam profile, game details and wishlist must be public to list open seats."
       );
-    }
-
-    const members = await snapshotMembers(family, apiKey);
-    const privateMembers = members
-      .filter((m) => !m.snapshot?.visibility.allPublic)
-      .map((m) => m.name);
-    if (privateMembers.length > 0) {
-      return lfgError(
-        412,
-        "members_not_public",
-        "Every member's Steam profile must be fully public to list open seats.",
-        { privateMembers }
-      );
-    }
-
-    const owned = new Set<number>();
-    const wishlist = new Set<number>();
-    for (const m of members) {
-      m.snapshot?.ownedAppids.forEach((id) => owned.add(id));
-      m.snapshot?.wishlistAppids.forEach((id) => wishlist.add(id));
     }
 
     // Who the listing named before this save, so re-saving never re-notifies the same member.
@@ -300,8 +301,8 @@ export async function POST(req: NextRequest) {
       country,
       openSeats: seats,
       replaceMemberSteamId64,
-      ownedAppids: [...owned],
-      wishlistAppids: [...wishlist],
+      ownedAppids: library.ownedAppids,
+      wishlistAppids: library.wishlistAppids,
     });
     // The owner chose to tell the member being replaced. Best effort: never fails the save.
     if (

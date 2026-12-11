@@ -135,13 +135,17 @@ export default function PrivacyPage() {
               families, the open seats and unlock dates the owner enters. Match
               history (who was suggested to whom, and each side&apos;s answer)
               is kept as IDs and timestamps; open matches expire after 7 days.
+              For a family listing we read the games of the owner and of the
+              members who confirmed through the family&apos;s invite link only;
+              we never read the library of a member who has not confirmed.
             </p>
             <p className="text-sm text-bt-muted leading-relaxed">
               We use this only to suggest matches with people in the same
               country. Match cards are anonymous: nobody sees your Discord
-              username or Steam profile until both sides accept. Every account
-              in the pool must keep its Steam profile, game details and
-              wishlist public.
+              username or Steam profile until both sides accept. Solo players
+              and family owners must keep their Steam profile, game details
+              and wishlist public; a confirmed member who is private is simply
+              left out of the family&apos;s games.
             </p>
             <p className="text-sm text-bt-muted leading-relaxed">
               You can pause or leave the pool at any time on{" "}

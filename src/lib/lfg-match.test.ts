@@ -5,6 +5,8 @@ import type { MatchProfile } from "./lfg-match";
 const {
   isPairAllowed,
   isFamilyRosterListable,
+  libraryContributors,
+  familyLibrary,
   gainsFor,
   scoreMatch,
   orderPair,
@@ -140,12 +142,11 @@ describe("isPairAllowed", () => {
 });
 
 describe("isFamilyRosterListable", () => {
-  it("accepts a fully confirmed under-capacity family with valid open seats", () => {
+  it("accepts an under-capacity family whose open seats fit", () => {
     assert.equal(
       isFamilyRosterListable({
         ownerSteamId64: "owner",
         activeMemberSteamIds: ["owner", "m2", "m3", "m4"],
-        confirmedSteamIds: new Set(["m2", "m3", "m4"]),
         openSeatsCount: 2,
         replaceMemberSteamId64: null,
       }),
@@ -153,46 +154,20 @@ describe("isFamilyRosterListable", () => {
     );
   });
 
-  it("rejects unconfirmed or unresolved active members", () => {
+  it("does not need members to confirm, and counts unresolved members as seats", () => {
     assert.equal(
       isFamilyRosterListable({
         ownerSteamId64: "owner",
-        activeMemberSteamIds: ["owner", "m2", "stranger"],
-        confirmedSteamIds: new Set(["m2"]),
-        openSeatsCount: 1,
+        activeMemberSteamIds: ["owner", "stranger", null],
+        openSeatsCount: 3,
         replaceMemberSteamId64: null,
       }),
-      false
+      true
     );
     assert.equal(
       isFamilyRosterListable({
         ownerSteamId64: "owner",
-        activeMemberSteamIds: ["owner", null],
-        confirmedSteamIds: new Set(),
-        openSeatsCount: 1,
-        replaceMemberSteamId64: null,
-      }),
-      false
-    );
-  });
-
-  it("rejects plain listings at 6/6 or with more open seats than free slots", () => {
-    const six = ["owner", "m2", "m3", "m4", "m5", "m6"];
-    assert.equal(
-      isFamilyRosterListable({
-        ownerSteamId64: "owner",
-        activeMemberSteamIds: six,
-        confirmedSteamIds: new Set(six),
-        openSeatsCount: 1,
-        replaceMemberSteamId64: null,
-      }),
-      false
-    );
-    assert.equal(
-      isFamilyRosterListable({
-        ownerSteamId64: "owner",
-        activeMemberSteamIds: ["owner", "m2", "m3", "m4", "m5"],
-        confirmedSteamIds: new Set(["m2", "m3", "m4", "m5"]),
+        activeMemberSteamIds: ["owner", "a", null, "b", "c"],
         openSeatsCount: 2,
         replaceMemberSteamId64: null,
       }),
@@ -200,38 +175,115 @@ describe("isFamilyRosterListable", () => {
     );
   });
 
-  it("validates 6/6 replacement listings require an active confirmed target and 1 seat", () => {
-    const six = ["owner", "m2", "m3", "m4", "m5", "m6"];
+  it("rejects a missing owner or no open seats", () => {
     assert.equal(
       isFamilyRosterListable({
-        ownerSteamId64: "owner",
-        activeMemberSteamIds: six,
-        confirmedSteamIds: new Set(six),
+        ownerSteamId64: null,
+        activeMemberSteamIds: ["m2"],
         openSeatsCount: 1,
-        replaceMemberSteamId64: "m6",
-      }),
-      true
-    );
-    assert.equal(
-      isFamilyRosterListable({
-        ownerSteamId64: "owner",
-        activeMemberSteamIds: six,
-        confirmedSteamIds: new Set(six),
-        openSeatsCount: 1,
-        replaceMemberSteamId64: "gone",
+        replaceMemberSteamId64: null,
       }),
       false
     );
     assert.equal(
       isFamilyRosterListable({
         ownerSteamId64: "owner",
+        activeMemberSteamIds: ["owner"],
+        openSeatsCount: 0,
+        replaceMemberSteamId64: null,
+      }),
+      false
+    );
+  });
+
+  it("rejects plain listings at 6/6", () => {
+    assert.equal(
+      isFamilyRosterListable({
+        ownerSteamId64: "owner",
+        activeMemberSteamIds: ["owner", "m2", "m3", "m4", "m5", "m6"],
+        openSeatsCount: 1,
+        replaceMemberSteamId64: null,
+      }),
+      false
+    );
+  });
+
+  it("validates 6/6 replacement listings need a target on the roster and 1 seat", () => {
+    const six = ["owner", "m2", "m3", "m4", "m5", "m6"];
+    const base = { ownerSteamId64: "owner", activeMemberSteamIds: six, openSeatsCount: 1 };
+    assert.equal(isFamilyRosterListable({ ...base, replaceMemberSteamId64: "m6" }), true);
+    assert.equal(isFamilyRosterListable({ ...base, replaceMemberSteamId64: "gone" }), false);
+    assert.equal(
+      isFamilyRosterListable({ ...base, openSeatsCount: 2, replaceMemberSteamId64: "m6" }),
+      false
+    );
+    assert.equal(
+      isFamilyRosterListable({
+        ...base,
         activeMemberSteamIds: six.slice(0, 5),
-        confirmedSteamIds: new Set(six),
-        openSeatsCount: 1,
         replaceMemberSteamId64: "m5",
       }),
       false
     );
+  });
+});
+
+describe("libraryContributors", () => {
+  it("returns the owner plus confirmed members, never unconfirmed or unresolved ones", () => {
+    assert.deepEqual(
+      libraryContributors({
+        ownerSteamId64: "owner",
+        activeMemberSteamIds: ["owner", "m2", "m3", null],
+        confirmedSteamIds: new Set(["m3", "outsider"]),
+      }),
+      ["owner", "m3"]
+    );
+  });
+
+  it("includes the owner even without a roster row", () => {
+    assert.deepEqual(
+      libraryContributors({
+        ownerSteamId64: "owner",
+        activeMemberSteamIds: ["m2"],
+        confirmedSteamIds: new Set(["m2"]),
+      }),
+      ["owner", "m2"]
+    );
+  });
+});
+
+describe("familyLibrary", () => {
+  const pub = { profile: true, gameDetails: true, wishlist: true, allPublic: true };
+  const priv = { profile: false, gameDetails: false, wishlist: false, allPublic: false };
+
+  it("needs the owner fully public", () => {
+    const res = familyLibrary("owner", [
+      { steamId64: "owner", visibility: { ...pub, wishlist: false, allPublic: false }, ownedAppids: [1], wishlistAppids: [] },
+      { steamId64: "m2", visibility: pub, ownedAppids: [2], wishlistAppids: [3] },
+    ]);
+    assert.equal(res.ownerPublic, false);
+  });
+
+  it("unions what each contributor shares and skips private ones", () => {
+    const res = familyLibrary("owner", [
+      { steamId64: "owner", visibility: pub, ownedAppids: [1, 2], wishlistAppids: [9] },
+      { steamId64: "m2", visibility: { ...pub, wishlist: false, allPublic: false }, ownedAppids: [2, 3], wishlistAppids: [] },
+      { steamId64: "m3", visibility: priv, ownedAppids: [], wishlistAppids: [] },
+    ]);
+    assert.equal(res.ownerPublic, true);
+    assert.deepEqual(res.ownedAppids, [1, 2, 3]);
+    assert.deepEqual(res.wishlistAppids, [9]);
+    assert.deepEqual(res.sharingSteamIds, ["owner", "m2"]);
+  });
+
+  it("ignores a library Steam returned for a member whose game details are private", () => {
+    const res = familyLibrary("owner", [
+      { steamId64: "owner", visibility: pub, ownedAppids: [1], wishlistAppids: [9] },
+      { steamId64: "m2", visibility: { ...priv, profile: true }, ownedAppids: [5], wishlistAppids: [6] },
+    ]);
+    assert.deepEqual(res.ownedAppids, [1]);
+    assert.deepEqual(res.wishlistAppids, [9]);
+    assert.deepEqual(res.sharingSteamIds, ["owner"]);
   });
 });
 

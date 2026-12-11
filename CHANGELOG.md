@@ -2,6 +2,13 @@
 
 All notable releases of **SteamFamTrack** (Web App, Discord Activity, and `SteamFT` Discord Bot) are documented here.
 
+## [v1.6.1] - 2026-12-12
+### Changed
+- **Family listings no longer wait on every member:** Only the owner has to be fully public to list open seats. Members who haven't confirmed through the invite link, or whose game details are private, keep their seat but their games are left out of the family's library until they confirm and go public. Unconfirmed members' libraries are never read.
+
+### Fixed
+- **Privacy check names the member:** On the family listing card, the Steam privacy box now says whose settings it describes instead of reading as if it were about you.
+
 ## [v1.6.0] - 2026-12-11
 ### Added
 - **LFG matching:** Solo players and families with open seats in the same country are paired by shareable games each side owns that the other wants.

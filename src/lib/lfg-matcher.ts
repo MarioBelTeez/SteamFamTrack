@@ -3,8 +3,10 @@ import { createMatchItems } from "./inbox-store";
 import type { OpenSeat } from "./lfg";
 import { lookupAppInfo, shareableGains } from "./lfg-games";
 import {
+  familyLibrary,
   gainsFor,
   isFamilyRosterListable,
+  libraryContributors,
   isPairAllowed,
   orderPair,
   scoreMatch,
@@ -140,12 +142,12 @@ export async function refreshProfiles(
           ? row.replace_member_steam_id64
           : null;
 
-      // Never pull unconfirmed members' libraries or starve the queue on invalid rosters.
+      // Invalid rosters advance the queue instead of starving it.
       if (
+        !ownerSteamId64 ||
         !isFamilyRosterListable({
           ownerSteamId64,
           activeMemberSteamIds,
-          confirmedSteamIds,
           openSeatsCount: openSeats.length,
           replaceMemberSteamId64,
         })
@@ -154,9 +156,12 @@ export async function refreshProfiles(
         continue;
       }
 
-      const memberIds = Array.from(
-        new Set(activeMemberSteamIds.filter((s): s is string => Boolean(s)))
-      );
+      // Only the owner and confirmed members are ever fetched from Steam.
+      const memberIds = libraryContributors({
+        ownerSteamId64,
+        activeMemberSteamIds,
+        confirmedSteamIds,
+      });
       if (callsUsed > 0 && callsUsed + memberIds.length > maxCalls) {
         // Leave this family at the front for next run, but let 1-call solo rows use leftover budget.
         continue;
@@ -167,23 +172,21 @@ export async function refreshProfiles(
           memberIds.map((sid) => fetchLfgSteamSnapshot(sid, apiKey))
         );
         callsUsed += memberIds.length;
-        if (snaps.some((s) => !s.visibility.allPublic)) {
+        const library = familyLibrary(
+          ownerSteamId64,
+          snaps.map((s, i) => ({ ...s, steamId64: memberIds[i] }))
+        );
+        if (!library.ownerPublic) {
           await setProfileStatus(db, id, "paused", "private");
           pausedPrivate += 1;
           continue;
-        }
-        const ownedSet = new Set<number>();
-        const wishSet = new Set<number>();
-        for (const s of snaps) {
-          for (const idNum of s.ownedAppids) ownedSet.add(idNum);
-          for (const idNum of s.wishlistAppids) wishSet.add(idNum);
         }
         const now = new Date().toISOString();
         const { error: upErr } = await db
           .from("lfg_profiles")
           .update({
-            owned_appids: Array.from(ownedSet).sort((x, y) => x - y),
-            wishlist_appids: Array.from(wishSet).sort((x, y) => x - y),
+            owned_appids: library.ownedAppids,
+            wishlist_appids: library.wishlistAppids,
             data_refreshed_at: now,
             updated_at: now,
           })
