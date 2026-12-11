@@ -8,6 +8,8 @@ import {
   loadFamilyRecord,
   resolveMembersWithSteamIds,
 } from "@/lib/family-access";
+import { newWaitlistSteamIds } from "@/lib/inbox";
+import { createWaitlistAddedItems } from "@/lib/inbox-store";
 import { latestAllowedJoinDate, validateJoinDates } from "@/lib/join-dates";
 import { checkRateLimit, getClientIp } from "@/lib/rate-limit";
 import { generateSlug, getSteamFamDb } from "@/lib/supabase";
@@ -177,6 +179,27 @@ export async function POST(req: NextRequest) {
         );
       }
       throw new Error(memErr.message);
+    }
+
+    // Tell everyone the owner put on a waitlist. Best effort: never fails the save.
+    try {
+      await createWaitlistAddedItems(
+        db,
+        family.id,
+        newWaitlistSteamIds({
+          previousWaitlistIds: [],
+          nextWaitlistIds: resolvedWaitlist.map((w) => w.steamId64 ?? null),
+          ownerSteamId64: user.steamId64,
+          activeSteamIds: resolvedActive
+            .map((m) => m.steamId64)
+            .filter((id): id is string => Boolean(id)),
+        })
+      );
+    } catch (inboxErr) {
+      console.error(
+        "[families POST] inbox items failed",
+        inboxErr instanceof Error ? inboxErr.message : inboxErr
+      );
     }
 
     if (body.initialAnalysis) {

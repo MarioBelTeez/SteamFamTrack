@@ -10,6 +10,8 @@ import {
   getConfirmedSteamIds,
   removeConfirmations,
 } from "@/lib/family-confirmation-store";
+import { newWaitlistSteamIds } from "@/lib/inbox";
+import { createWaitlistAddedItems } from "@/lib/inbox-store";
 import { latestAllowedJoinDate, validateJoinDates } from "@/lib/join-dates";
 import { checkRateLimit, getClientIp } from "@/lib/rate-limit";
 import { getSteamFamDb } from "@/lib/supabase";
@@ -203,6 +205,29 @@ export async function PUT(req: NextRequest, context: RouteContext) {
           }
           throw new Error(insErr.message);
         }
+      }
+
+      // Tell anyone newly put on the waitlist. Best effort: never fails the save.
+      try {
+        await createWaitlistAddedItems(
+          db,
+          family.id,
+          newWaitlistSteamIds({
+            previousWaitlistIds: (previousRows ?? [])
+              .filter((r) => Boolean(r.is_waitlist) && typeof r.steam_id64 === "string")
+              .map((r) => String(r.steam_id64)),
+            nextWaitlistIds: resolvedWaitlist.map((w) => w.steamId64 ?? null),
+            ownerSteamId64: user.steamId64,
+            activeSteamIds: resolvedActive
+              .map((m) => m.steamId64)
+              .filter((id): id is string => Boolean(id)),
+          })
+        );
+      } catch (inboxErr) {
+        console.error(
+          "[families PUT] inbox items failed",
+          inboxErr instanceof Error ? inboxErr.message : inboxErr
+        );
       }
 
       // Drop consent for anyone no longer holding an active seat, so re-adding
