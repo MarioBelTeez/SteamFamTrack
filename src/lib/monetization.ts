@@ -30,7 +30,9 @@ export function safeHttpsUrl(value: string | undefined, fallback = ""): string {
  */
 function defaultMonetizationEnv(): MonetizationEnv {
   return {
-    NEXT_PUBLIC_KOFI_URL: process.env.NEXT_PUBLIC_KOFI_URL,
+    // Tip jar paused for the r/Steam Winter Sale post (Rule 5). To bring it
+    // back, restore: process.env.NEXT_PUBLIC_KOFI_URL
+    NEXT_PUBLIC_KOFI_URL: undefined,
     NEXT_PUBLIC_FANATICAL_REF: process.env.NEXT_PUBLIC_FANATICAL_REF,
     NEXT_PUBLIC_HUMBLE_PARTNER: process.env.NEXT_PUBLIC_HUMBLE_PARTNER,
     NEXT_PUBLIC_GMG_REF: process.env.NEXT_PUBLIC_GMG_REF,
