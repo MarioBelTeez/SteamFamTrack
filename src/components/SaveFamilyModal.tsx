@@ -37,7 +37,7 @@ export function SaveFamilyModal({
   onSteamSignIn,
   onSaved,
 }: SaveFamilyModalProps) {
-  const [name, setName] = useState("My Steam Family");
+  const [name, setName] = useState("");
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [savedFamily, setSavedFamily] = useState<SavedFamilyData | null>(null);
@@ -61,7 +61,7 @@ export function SaveFamilyModal({
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
-          name: name.trim() || "My Steam Family",
+          name: name.trim(),
           region,
           members,
           waitlist,
@@ -192,7 +192,7 @@ export function SaveFamilyModal({
                   htmlFor="family-group-name"
                   className="mb-1.5 block font-condensed text-xs font-bold uppercase tracking-wider text-bt-muted"
                 >
-                  Family Name
+                  Name your family
                 </label>
                 <input
                   id="family-group-name"
@@ -201,7 +201,7 @@ export function SaveFamilyModal({
                   maxLength={60}
                   value={name}
                   onChange={(e) => setName(e.target.value)}
-                  placeholder="My Steam Family"
+                  placeholder="e.g. The Backlog Club"
                   className="w-full border border-bt-border bg-bt-bg px-3 py-2.5 font-mono text-sm text-white placeholder:text-bt-dim focus:border-bt-red focus:outline-none"
                 />
               </div>
@@ -231,7 +231,7 @@ export function SaveFamilyModal({
                 </button>
                 <button
                   type="submit"
-                  disabled={saving}
+                  disabled={saving || !name.trim()}
                   className="p5-btn cursor-pointer inline-flex items-center gap-1.5 bg-bt-red px-5 py-2 font-condensed text-xs font-bold uppercase tracking-widest text-white hover:bg-bt-red-hover transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
                 >
                   {saving && <Loader2 className="h-3.5 w-3.5 animate-spin" />}
