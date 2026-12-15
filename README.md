@@ -1,9 +1,15 @@
-# SteamFamTrack
+# SteamFamTrack (SteamFT)
 
 [![CI](https://github.com/MarioBelTeez/SteamFamTrack/actions/workflows/ci.yml/badge.svg)](https://github.com/MarioBelTeez/SteamFamTrack/actions/workflows/ci.yml)
 [![License: AGPL v3](https://img.shields.io/badge/License-AGPL_v3-E8002D.svg)](./LICENSE)
 [![Next.js](https://img.shields.io/badge/Next.js-16-000000?logo=nextdotjs&logoColor=white)](https://nextjs.org/)
 [![TypeScript](https://img.shields.io/badge/TypeScript-5-3178C6?logo=typescript&logoColor=white)](https://www.typescriptlang.org/)
+
+**Live at [steamft.com](https://steamft.com)** · free and open source.
+
+![Family Wrapped carry board](docs/screenshots/family-wrapped.png)
+
+**See who carries your Steam Family, who owns what, and which games several of you want. Or find a family if you don't have one yet.**
 
 A full-stack **Steam Family Contribution, Fairness, Swap & Discount Analyzer** built with Next.js, TypeScript, Tailwind CSS, Supabase, a standalone Discord Bot, and Discord Activity SDK support.
 
@@ -33,6 +39,12 @@ SteamDB tracks individual accounts, and Steam itself gives you no contribution b
 - **Game & Discount Checker (`05`):** Search any Steam game, AppID, or Store URL to check live regional pricing, discount %, Family Sharing support, and who in your family already owns it.
 - **Discounts Browser, Family Wishlists & Buyer Roulette:** Browse top Steam specials, compare overlapping family wishlists, star/claim games ("Announce I'll Buy This"), and spin a Fairness-Weighted or Equal-Odds **Buyer Roulette**.
 
+![Wishlist overlap and game checker](docs/screenshots/wishlist-overlap.png)
+
+### Find a Family, Wrapped & Member Confirmation
+- **Find a Family (`steamft.com/lfg`):** a short wizard to list an open seat or look for one, with matching and a welcome DM from the bot. Members can confirm through an invite link that they are really in a family.
+- **2026 Family Wrapped (`/wrapped`):** a story deck for your squad: who carried the shared pool, how much duplicate cash you saved, co-played games and the rarest trophy. Works without logging in; exports share cards.
+
 ### Themes Studio, Discord Bot & Discord Activity
 - **Themes Studio (`07`):** 8 live-previewable themes with zero-FOUC bootstrap — *BelTeez Crimson*, *Steam Deck Blue*, *Midnight Blurple*, *Catppuccin Violet*, *Obsidian Dark*, *Nord Frost*, *Daylight Light*, and *Lavender Paper*.
 - **Discord Bot (`discord-bot/`):** Slash commands (`/link`, `/check`, `/family board|monthly|simulate|waitlist`) supporting both server installs and user installs (DMs/private channels), with verified Steam OpenID linking.
@@ -61,10 +73,7 @@ Set at minimum:
 SteamFamTrack uses an isolated `steamfam` Postgres schema with RLS enabled and `service_role`-only grants:
 
 ```bash
-psql "$DATABASE_URL" -f supabase/migrations/001_steamfam_schema.sql
-psql "$DATABASE_URL" -f supabase/migrations/002_discord_links.sql
-psql "$DATABASE_URL" -f supabase/migrations/003_account_based_families.sql
-psql "$DATABASE_URL" -f supabase/migrations/004_discord_links_steam_id64.sql
+for f in supabase/migrations/*.sql; do psql "$DATABASE_URL" -f "$f"; done
 ```
 
 If using Supabase PostgREST, expose the schema in `PGRST_DB_SCHEMAS`:
@@ -99,6 +108,8 @@ src/
 │   │   │   └── me/                  # Active session endpoint
 │   │   ├── cron/snapshots/          # Bearer-protected automated snapshot runner
 │   │   ├── families/                # Private family CRUD & snapshot history
+│   │   ├── lfg/                     # Find a Family: profiles, listings, matching
+│   │   ├── wrapped/                 # Family & player Wrapped data
 │   │   ├── me/families/             # Current user's active & waitlisted families
 │   │   ├── steam/                   # resolve, friends, check, discounts, wishlists
 │   │   └── health/                  # Steam API key & Supabase health probe
@@ -114,9 +125,15 @@ src/
     ├── steam-check.ts               # Game checker, discounts & wishlist overlap
     ├── supabase.ts                  # Server-only `steamfam` schema client
     └── themes.ts                    # 8-theme palette registry & zero-FOUC bootstrap
-supabase/migrations/                 # 001–004 SQL migrations
+supabase/migrations/                 # Numbered SQL migrations (run in order)
 discord-bot/                         # Standalone discord.js v14 bot
 ```
+
+---
+
+## Contributing
+
+Bug reports and ideas are welcome. See [`CONTRIBUTING.md`](./CONTRIBUTING.md) for how to run the checks and what a good pull request looks like.
 
 ---
 
