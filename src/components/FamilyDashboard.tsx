@@ -1673,13 +1673,6 @@ export function FamilyDashboard({
                 />
               )}
 
-              {/* 6. Community & Project Links */}
-              <CommunityLinksCard />
-
-              {/* 7. Minimal Studio Signature Footer */}
-              <div className="hidden xl:block pt-2 border-t border-bt-border/60 font-sans text-[11px] text-bt-dim font-medium">
-                BelTeez studio · Steam family analyzer
-              </div>
             </aside>
 
             {/* Right Main Stage */}
@@ -1867,10 +1860,8 @@ export function FamilyDashboard({
                 )
               )}
 
-              {/* Mobile Studio Signature */}
-              <div className="xl:hidden pt-4 border-t border-bt-border/60 font-sans text-[11px] text-bt-dim font-medium">
-                BelTeez studio · Steam family analyzer
-              </div>
+              {/* Community & project links, spread under the main stage */}
+              <CommunityLinksCard />
             </section>
           </div>
         )}
