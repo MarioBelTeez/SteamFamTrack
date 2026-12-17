@@ -1,4 +1,5 @@
 import type { SteamFamDb } from "./family-access";
+import { replaceIdsOf } from "./lfg-store";
 import type { LfgSeeking, OpenSeat } from "./lfg";
 import {
   isFamilyRosterListable,
@@ -35,7 +36,7 @@ export async function loadActiveProfiles(
   const { data, error } = await db
     .from("lfg_profiles")
     .select(
-      "id, kind, steam_id64, family_id, discord_user_id, country, seeking, open_seats, replace_member_steam_id64, owned_appids, wishlist_appids, status"
+      "id, kind, steam_id64, family_id, discord_user_id, country, seeking, open_seats, replace_member_steam_id64, replace_member_steam_ids, owned_appids, wishlist_appids, status"
     )
     .eq("status", "active");
   if (error) fail("load active LFG profiles", error.message);
@@ -154,8 +155,7 @@ export async function loadActiveProfiles(
       const ownerSteamId64 = ownerByFamilyId.get(familyId) ?? null;
       const activeMemberSteamIds = membersByFamilyId.get(familyId) ?? [];
       const openSeats = Array.isArray(r.open_seats) ? (r.open_seats as OpenSeat[]) : [];
-      const replaceMemberSteamId64 =
-        typeof r.replace_member_steam_id64 === "string" ? r.replace_member_steam_id64 : null;
+      const replaceMemberSteamIds = replaceIdsOf(r);
 
       if (
         !ownerSteamId64 ||
@@ -163,7 +163,7 @@ export async function loadActiveProfiles(
           ownerSteamId64,
           activeMemberSteamIds,
           openSeatsCount: openSeats.length,
-          replaceMemberSteamId64,
+          replaceMemberSteamIds,
         })
       ) {
         continue;

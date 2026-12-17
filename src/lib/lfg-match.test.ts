@@ -148,7 +148,7 @@ describe("isFamilyRosterListable", () => {
         ownerSteamId64: "owner",
         activeMemberSteamIds: ["owner", "m2", "m3", "m4"],
         openSeatsCount: 2,
-        replaceMemberSteamId64: null,
+        replaceMemberSteamIds: [],
       }),
       true
     );
@@ -160,7 +160,7 @@ describe("isFamilyRosterListable", () => {
         ownerSteamId64: "owner",
         activeMemberSteamIds: ["owner", "stranger", null],
         openSeatsCount: 3,
-        replaceMemberSteamId64: null,
+        replaceMemberSteamIds: [],
       }),
       true
     );
@@ -169,7 +169,7 @@ describe("isFamilyRosterListable", () => {
         ownerSteamId64: "owner",
         activeMemberSteamIds: ["owner", "a", null, "b", "c"],
         openSeatsCount: 2,
-        replaceMemberSteamId64: null,
+        replaceMemberSteamIds: [],
       }),
       false
     );
@@ -181,7 +181,7 @@ describe("isFamilyRosterListable", () => {
         ownerSteamId64: null,
         activeMemberSteamIds: ["m2"],
         openSeatsCount: 1,
-        replaceMemberSteamId64: null,
+        replaceMemberSteamIds: [],
       }),
       false
     );
@@ -190,7 +190,7 @@ describe("isFamilyRosterListable", () => {
         ownerSteamId64: "owner",
         activeMemberSteamIds: ["owner"],
         openSeatsCount: 0,
-        replaceMemberSteamId64: null,
+        replaceMemberSteamIds: [],
       }),
       false
     );
@@ -202,29 +202,32 @@ describe("isFamilyRosterListable", () => {
         ownerSteamId64: "owner",
         activeMemberSteamIds: ["owner", "m2", "m3", "m4", "m5", "m6"],
         openSeatsCount: 1,
-        replaceMemberSteamId64: null,
+        replaceMemberSteamIds: [],
       }),
       false
     );
   });
 
-  it("validates 6/6 replacement listings need a target on the roster and 1 seat", () => {
+  it("validates 6/6 replacement listings: targets on the roster, one seat each", () => {
     const six = ["owner", "m2", "m3", "m4", "m5", "m6"];
     const base = { ownerSteamId64: "owner", activeMemberSteamIds: six, openSeatsCount: 1 };
-    assert.equal(isFamilyRosterListable({ ...base, replaceMemberSteamId64: "m6" }), true);
-    assert.equal(isFamilyRosterListable({ ...base, replaceMemberSteamId64: "gone" }), false);
+    assert.equal(isFamilyRosterListable({ ...base, replaceMemberSteamIds: ["m6"] }), true);
+    assert.equal(isFamilyRosterListable({ ...base, replaceMemberSteamIds: ["gone"] }), false);
+    assert.equal(isFamilyRosterListable({ ...base, openSeatsCount: 2, replaceMemberSteamIds: ["m6"] }), false);
     assert.equal(
-      isFamilyRosterListable({ ...base, openSeatsCount: 2, replaceMemberSteamId64: "m6" }),
+      isFamilyRosterListable({ ...base, activeMemberSteamIds: six.slice(0, 5), replaceMemberSteamIds: ["m5"] }),
       false
     );
-    assert.equal(
-      isFamilyRosterListable({
-        ...base,
-        activeMemberSteamIds: six.slice(0, 5),
-        replaceMemberSteamId64: "m5",
-      }),
-      false
-    );
+  });
+
+  it("accepts several replacements when the seat count matches", () => {
+    const six = ["owner", "m2", "m3", "m4", "m5", "m6"];
+    const base = { ownerSteamId64: "owner", activeMemberSteamIds: six };
+    assert.equal(isFamilyRosterListable({ ...base, openSeatsCount: 2, replaceMemberSteamIds: ["m5", "m6"] }), true);
+    assert.equal(isFamilyRosterListable({ ...base, openSeatsCount: 1, replaceMemberSteamIds: ["m5", "m6"] }), false);
+    assert.equal(isFamilyRosterListable({ ...base, openSeatsCount: 2, replaceMemberSteamIds: ["m5", "gone"] }), false);
+    assert.equal(isFamilyRosterListable({ ...base, openSeatsCount: 2, replaceMemberSteamIds: ["m6", "m6"] }), false);
+    assert.equal(isFamilyRosterListable({ ...base, openSeatsCount: 6, replaceMemberSteamIds: six }), false);
   });
 });
 

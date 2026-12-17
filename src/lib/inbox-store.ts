@@ -260,7 +260,8 @@ export async function listInboxItems(
             .from("lfg_profiles")
             .select("family_id")
             .eq("kind", "family")
-            .eq("replace_member_steam_id64", steamId64)
+            // Older rows carry one member in the single column; newer ones list all in the array.
+            .or(`replace_member_steam_id64.eq.${steamId64},replace_member_steam_ids.cs.{${steamId64}}`)
             .in("family_id", noticeFamilyIds)
         : Promise.resolve({ data: [] as Array<{ family_id: unknown }>, error: null }),
     ]);

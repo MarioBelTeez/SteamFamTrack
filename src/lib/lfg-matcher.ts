@@ -1,4 +1,5 @@
 import type { SteamFamDb } from "./family-access";
+import { replaceIdsOf } from "./lfg-store";
 import { createMatchItems } from "./inbox-store";
 import type { OpenSeat } from "./lfg";
 import { lookupAppInfo, shareableGains } from "./lfg-games";
@@ -44,7 +45,7 @@ export async function refreshProfiles(
   const maxCalls = Math.max(1, opts.maxCalls);
   const { data, error } = await db
     .from("lfg_profiles")
-    .select("id, kind, steam_id64, family_id, open_seats, replace_member_steam_id64")
+    .select("id, kind, steam_id64, family_id, open_seats, replace_member_steam_id64, replace_member_steam_ids")
     .eq("status", "active")
     .order("data_refreshed_at", { ascending: true })
     .limit(maxCalls);
@@ -137,10 +138,7 @@ export async function refreshProfiles(
           .filter((s): s is string => Boolean(s))
       );
       const openSeats = Array.isArray(row.open_seats) ? (row.open_seats as OpenSeat[]) : [];
-      const replaceMemberSteamId64 =
-        typeof row.replace_member_steam_id64 === "string"
-          ? row.replace_member_steam_id64
-          : null;
+      const replaceMemberSteamIds = replaceIdsOf(row);
 
       // Invalid rosters advance the queue instead of starving it.
       if (
@@ -149,7 +147,7 @@ export async function refreshProfiles(
           ownerSteamId64,
           activeMemberSteamIds,
           openSeatsCount: openSeats.length,
-          replaceMemberSteamId64,
+          replaceMemberSteamIds,
         })
       ) {
         await touchRefreshedAt(db, id);

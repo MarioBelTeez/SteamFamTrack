@@ -18,7 +18,7 @@ import {
 import {
   parseReplacementInput,
   replacementSeat,
-  shouldNotifyMember,
+  membersToNotify,
   suggestWeakest,
 } from "@/lib/lfg-replace";
 import {
@@ -242,19 +242,24 @@ export async function POST(req: NextRequest) {
     }
 
     let seats: OpenSeat[];
-    let replaceMemberSteamId64: string | null = null;
+    let replaceMemberSteamIds: string[] = [];
     let notifyMember = false;
     if (body.mode === "replace_member") {
       const replacement = parseReplacementInput(body, { activeMembers: family.members });
       if ("error" in replacement) return lfgError(400, "invalid_replacement", replacement.error);
-      const chosen = family.members.find((m) => m.steamId64 === replacement.replaceSteamId64);
-      if (!chosen?.joinDate) {
-        return lfgError(412, "join_dates_missing", "Add a join date for the member you want to replace.", {
-          missing: chosen ? [chosen.name] : [],
+      const chosen = replacement.replaceSteamIds.map((id) => family.members.find((m) => m.steamId64 === id));
+      const undated = chosen.filter((m) => !m?.joinDate);
+      if (undated.length > 0) {
+        return lfgError(412, "join_dates_missing", "Add a join date for each member you want to replace.", {
+          missing: undated.flatMap((m) => (m ? [m.name] : [])),
         });
       }
-      seats = [replacementSeat(chosen.joinDate, todayIso())];
-      replaceMemberSteamId64 = replacement.replaceSteamId64;
+      const today = todayIso();
+      // One seat per replaced member, earliest unlock first ("free now" sorts before any date).
+      seats = chosen
+        .map((m) => replacementSeat(m!.joinDate as string, today))
+        .sort((a, b) => (a.unlocksOn ?? "").localeCompare(b.unlocksOn ?? ""));
+      replaceMemberSteamIds = replacement.replaceSteamIds;
       notifyMember = replacement.notify;
     } else {
       if (family.members.length >= MAX_FAMILY_MEMBERS) {
@@ -293,29 +298,26 @@ export async function POST(req: NextRequest) {
     }
 
     // Who the listing named before this save, so re-saving never re-notifies the same member.
-    const previousTargetId = (await getFamilyListing(db, family.id))?.replaceMemberSteamId64 ?? null;
+    const previousTargetIds = (await getFamilyListing(db, family.id))?.replaceMemberSteamIds ?? [];
 
     const listing = await upsertFamilyListing(db, {
       familyId: family.id,
       discordUserId: link.discordUserId,
       country,
       openSeats: seats,
-      replaceMemberSteamId64,
+      replaceMemberSteamIds,
       ownedAppids: library.ownedAppids,
       wishlistAppids: library.wishlistAppids,
     });
-    // The owner chose to tell the member being replaced. Best effort: never fails the save.
-    if (
-      replaceMemberSteamId64 &&
-      shouldNotifyMember({
-        optedIn: notifyMember,
-        targetId: replaceMemberSteamId64,
-        previousTargetId,
-        ownerId: user.steamId64,
-      })
-    ) {
+    // The owner chose to tell the members being replaced. Best effort: never fails the save.
+    for (const memberId of membersToNotify({
+      optedIn: notifyMember,
+      targetIds: replaceMemberSteamIds,
+      previousTargetIds,
+      ownerId: user.steamId64,
+    })) {
       try {
-        await createReplacementNotice(db, family.id, replaceMemberSteamId64);
+        await createReplacementNotice(db, family.id, memberId);
       } catch (noticeErr) {
         console.error(
           "[lfg family-listing] replacement notice failed",

@@ -16,15 +16,30 @@ export interface LfgProfileRow {
   status: LfgStatus;
   pausedReason: LfgPausedReason;
   welcomeDmAt: string | null;
-  /** Family listings only: the member the owner wants to replace. Owner-only; never shown in matches. */
-  replaceMemberSteamId64: string | null;
+  /** Family listings only: the members the owner wants to replace. Owner-only; never shown in matches. */
+  replaceMemberSteamIds: string[];
 }
 
 // Solo reads never select the replace-member column, so solo LFG keeps working even if
 // the code is deployed before migration 011 has been applied.
 export const SOLO_PROFILE_COLUMNS =
   "id, kind, steam_id64, family_id, discord_user_id, country, seeking, open_seats, status, paused_reason, welcome_dm_at";
-export const FAMILY_PROFILE_COLUMNS = `${SOLO_PROFILE_COLUMNS}, replace_member_steam_id64`;
+export const FAMILY_PROFILE_COLUMNS = `${SOLO_PROFILE_COLUMNS}, replace_member_steam_id64, replace_member_steam_ids`;
+
+/**
+ * The members a stored listing replaces: the array column when it is filled, else the
+ * single column older rows (and rows written before migration 013) carry.
+ */
+export function replaceIdsOf(row: { replace_member_steam_ids?: unknown; replace_member_steam_id64?: unknown }): string[] {
+  const many = row.replace_member_steam_ids;
+  if (Array.isArray(many)) {
+    const ids = many.filter((x): x is string => typeof x === "string" && x.length > 0);
+    if (ids.length > 0) return Array.from(new Set(ids));
+  }
+  return typeof row.replace_member_steam_id64 === "string" && row.replace_member_steam_id64.length > 0
+    ? [row.replace_member_steam_id64]
+    : [];
+}
 
 function toRow(r: Record<string, unknown>): LfgProfileRow {
   return {
@@ -39,8 +54,7 @@ function toRow(r: Record<string, unknown>): LfgProfileRow {
     status: (r.status as LfgStatus) ?? "active",
     pausedReason: (r.paused_reason as LfgPausedReason) ?? null,
     welcomeDmAt: typeof r.welcome_dm_at === "string" ? r.welcome_dm_at : null,
-    replaceMemberSteamId64:
-      typeof r.replace_member_steam_id64 === "string" ? r.replace_member_steam_id64 : null,
+    replaceMemberSteamIds: replaceIdsOf(r),
   };
 }
 
@@ -117,8 +131,8 @@ export async function upsertFamilyListing(
     openSeats: OpenSeat[];
     ownedAppids: number[];
     wishlistAppids: number[];
-    /** Set for a "replace a member" listing; omitted or null for a plain open-seats one. */
-    replaceMemberSteamId64?: string | null;
+    /** Set for a "replace members" listing; omitted or empty for a plain open-seats one. */
+    replaceMemberSteamIds?: string[];
   }
 ): Promise<LfgProfileRow> {
   const now = new Date().toISOString();
@@ -127,7 +141,9 @@ export async function upsertFamilyListing(
     discord_user_id: p.discordUserId,
     country: p.country,
     open_seats: p.openSeats,
-    replace_member_steam_id64: p.replaceMemberSteamId64 ?? null,
+    // The single column keeps the first pick so readers from before migration 013 still work.
+    replace_member_steam_id64: p.replaceMemberSteamIds?.[0] ?? null,
+    replace_member_steam_ids: p.replaceMemberSteamIds && p.replaceMemberSteamIds.length > 0 ? p.replaceMemberSteamIds : null,
     owned_appids: p.ownedAppids,
     wishlist_appids: p.wishlistAppids,
     status: "active",

@@ -68,19 +68,22 @@ export function isFamilyRosterListable(args: {
   ownerSteamId64: string | null;
   activeMemberSteamIds: Array<string | null>;
   openSeatsCount: number;
-  replaceMemberSteamId64: string | null;
+  /** Members a replacement listing names; empty for a plain open-seats listing. */
+  replaceMemberSteamIds: string[];
 }): boolean {
-  const { ownerSteamId64, activeMemberSteamIds, openSeatsCount, replaceMemberSteamId64 } = args;
+  const { ownerSteamId64, activeMemberSteamIds, openSeatsCount, replaceMemberSteamIds } = args;
   if (!ownerSteamId64) return false;
   const size = activeMemberSteamIds.length;
   if (size < 1 || size > MAX_FAMILY_MEMBERS) return false;
   if (openSeatsCount < 1) return false;
 
-  if (replaceMemberSteamId64 !== null) {
+  if (replaceMemberSteamIds.length > 0) {
     return (
       size === MAX_FAMILY_MEMBERS &&
-      openSeatsCount === 1 &&
-      activeMemberSteamIds.includes(replaceMemberSteamId64)
+      new Set(replaceMemberSteamIds).size === replaceMemberSteamIds.length &&
+      replaceMemberSteamIds.length < MAX_FAMILY_MEMBERS &&
+      openSeatsCount === replaceMemberSteamIds.length &&
+      replaceMemberSteamIds.every((id) => activeMemberSteamIds.includes(id))
     );
   }
   return size < MAX_FAMILY_MEMBERS && openSeatsCount <= MAX_FAMILY_MEMBERS - size;

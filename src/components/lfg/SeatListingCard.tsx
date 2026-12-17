@@ -8,7 +8,7 @@ import { InviteLinkControls } from "@/components/lfg/InviteLinkControls";
 import { PrivacyGuide } from "@/components/lfg/PrivacyGuide";
 import { DISCORD_SERVER_URL } from "@/lib/community-links";
 import { countryName, MAX_FAMILY_MEMBERS, seatsComplete, type LfgVisibility, type OpenSeat } from "@/lib/lfg";
-import { replacementSeat } from "@/lib/lfg-replace";
+import { MAX_REPLACEMENTS, replacementSeat } from "@/lib/lfg-replace";
 import type { LfgProfileRow } from "@/lib/lfg-store";
 
 interface ListingState {
@@ -59,7 +59,7 @@ export function SeatListingCard({
   const [error, setError] = useState<string | null>(null);
   const [country, setCountry] = useState<string | null>(null);
   const [seats, setSeats] = useState<OpenSeat[]>([{ unlocksOn: null }]);
-  const [replaceId, setReplaceId] = useState<string | null>(null);
+  const [replaceIds, setReplaceIds] = useState<string[] | null>(null);
   const [notify, setNotify] = useState(false);
 
   const load = async () => {
@@ -72,10 +72,18 @@ export function SeatListingCard({
       const next = data as ListingState;
       setState(next);
       // Keep the owner's own pick across a re-check; otherwise start from the saved or suggested member.
-      setReplaceId((cur) => cur ?? next.listing?.replaceMemberSteamId64 ?? next.suggestedReplaceSteamId64 ?? null);
+      setReplaceIds(
+        (cur) =>
+          cur ??
+          (next.listing && next.listing.replaceMemberSteamIds.length > 0
+            ? next.listing.replaceMemberSteamIds
+            : next.suggestedReplaceSteamId64
+              ? [next.suggestedReplaceSteamId64]
+              : [])
+      );
       if (next.listing) {
         setCountry(next.listing.country);
-        if (!next.listing.replaceMemberSteamId64) setSeats(next.listing.openSeats ?? [{ unlocksOn: null }]);
+        if (next.listing.replaceMemberSteamIds.length === 0) setSeats(next.listing.openSeats ?? [{ unlocksOn: null }]);
       }
     } catch (err) {
       setError(err instanceof Error ? err.message : "Couldn't load your listing.");
@@ -101,7 +109,7 @@ export function SeatListingCard({
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify(
           isFull
-            ? { country, mode: "replace_member", replaceSteamId64: replaceId, notify }
+            ? { country, mode: "replace_member", replaceSteamIds: picked, notify }
             : { country, openSeats: seats }
         ),
       });
@@ -140,16 +148,27 @@ export function SeatListingCard({
   const sharingCount = state?.members.filter((m) => m.sharing).length ?? 0;
   const pendingMembers = state?.members.filter((m) => !m.confirmed) ?? [];
   const missingDates = state?.members.filter((m) => !m.joinDate) ?? [];
-  const chosen = state?.members.find((m) => m.steamId64 !== null && m.steamId64 === replaceId) ?? null;
-  // Read the clock only once a member is picked (after the card has loaded), never during the first render.
-  const replacePreview = chosen?.joinDate
-    ? replacementSeat(chosen.joinDate, new Date().toISOString().slice(0, 10))
-    : null;
-  const listedReplacement = state?.listing?.replaceMemberSteamId64
-    ? (state.members.find((m) => m.steamId64 === state.listing?.replaceMemberSteamId64) ?? null)
-    : null;
+  const picked = replaceIds ?? [];
+  const chosen = (state?.members ?? []).filter((m) => m.steamId64 !== null && picked.includes(m.steamId64));
+  // Read the clock only once members are picked (after the card has loaded), never during the first render.
+  const today = chosen.length > 0 ? new Date().toISOString().slice(0, 10) : "";
+  const replacePreview = chosen.map((m) => ({
+    name: m.name,
+    seat: m.joinDate ? replacementSeat(m.joinDate, today) : null,
+  }));
+  const togglePick = (id: string) =>
+    setReplaceIds((cur) => {
+      const list = cur ?? [];
+      return list.includes(id) ? list.filter((x) => x !== id) : [...list, id];
+    });
+  const listedReplacements = (state?.listing?.replaceMemberSteamIds ?? []).flatMap((id) => {
+    const m = state?.members.find((x) => x.steamId64 === id);
+    return m ? [m.name] : [];
+  });
   const discordHref = `/api/auth/discord?returnTo=${encodeURIComponent(RETURN_TO)}`;
-  const choiceReady = isFull ? chosen !== null : seatsComplete(seats);
+  const choiceReady = isFull
+    ? chosen.length > 0 && chosen.length <= MAX_REPLACEMENTS && replacePreview.every((p) => p.seat !== null)
+    : seatsComplete(seats);
   const ready =
     Boolean(country) &&
     choiceReady &&
@@ -197,14 +216,14 @@ export function SeatListingCard({
             {state && state.listing && !editing && (
               <div className="space-y-3 text-sm text-bt-muted">
                 <div className="text-white">{countryName(state.listing.country)}</div>
-                {listedReplacement && (
+                {listedReplacements.length > 0 && (
                   <p>
-                    Looking to replace <span className="text-white">{listedReplacement.name}</span>. Only you can see who.
+                    Looking to replace <span className="text-white">{listedReplacements.join(", ")}</span>. Only you can see who.
                   </p>
                 )}
                 <ul className="space-y-1">
                   {(state.listing.openSeats ?? []).map((seat, i) => (
-                    <li key={i}>{listedReplacement ? "Seat" : `Seat ${i + 1}`}: {formatSeat(seat)}</li>
+                    <li key={i}>{`Seat ${i + 1}`}: {formatSeat(seat)}</li>
                   ))}
                 </ul>
                 <div className="flex gap-2">
@@ -284,20 +303,22 @@ export function SeatListingCard({
 
                 {isFull ? (
                   <div className="space-y-2">
-                    <div className="font-condensed text-xs font-bold uppercase tracking-[0.18em] text-white">Member to replace</div>
+                    <div className="font-condensed text-xs font-bold uppercase tracking-[0.18em] text-white">Members to replace</div>
                     <p className="text-xs text-bt-dim">
-                      Only you can see who. A vacated seat unlocks one year after that member joined.
+                      Pick one or more. Only you can see who. Each vacated seat unlocks one year after that member joined.
                     </p>
                     <ul className="space-y-1.5 text-xs text-bt-muted">
                       {state.members.map((m) => (
                         <li key={`${m.steamId64}-${m.name}-pick`}>
                           <label className="flex flex-wrap items-center gap-2">
                             <input
-                              type="radio"
-                              name="replace-member"
-                              checked={m.steamId64 !== null && m.steamId64 === replaceId}
-                              disabled={m.steamId64 === null}
-                              onChange={() => setReplaceId(m.steamId64)}
+                              type="checkbox"
+                              checked={m.steamId64 !== null && picked.includes(m.steamId64)}
+                              disabled={
+                                m.steamId64 === null ||
+                                (!picked.includes(m.steamId64) && picked.length >= MAX_REPLACEMENTS)
+                              }
+                              onChange={() => m.steamId64 && togglePick(m.steamId64)}
                             />
                             <span className="text-white">{m.name}</span>
                             <span>{m.joinDate ? `joined ${m.joinDate}` : "no join date"}</span>
@@ -310,15 +331,22 @@ export function SeatListingCard({
                         </li>
                       ))}
                     </ul>
-                    <p className="text-xs text-white">
-                      {replacePreview
-                        ? replacePreview.unlocksOn
-                          ? `Seat opens on ${replacePreview.unlocksOn}`
-                          : "Seat is free now"
-                        : chosen
-                          ? "Add this member's join date to see when the seat opens."
-                          : "Pick the member you want to replace."}
-                    </p>
+                    {replacePreview.length === 0 ? (
+                      <p className="text-xs text-white">Pick the members you want to replace.</p>
+                    ) : (
+                      <ul className="space-y-0.5 text-xs text-white">
+                        {replacePreview.map((p) => (
+                          <li key={p.name}>
+                            {replacePreview.length > 1 && <span className="text-bt-muted">{p.name}: </span>}
+                            {p.seat
+                              ? p.seat.unlocksOn
+                                ? `Seat opens on ${p.seat.unlocksOn}`
+                                : "Seat is free now"
+                              : "Add their join date to see when the seat opens"}
+                          </li>
+                        ))}
+                      </ul>
+                    )}
                     <label className="flex items-start gap-2 text-xs text-bt-muted">
                       <input type="checkbox" className="mt-0.5" checked={notify} onChange={(e) => setNotify(e.target.checked)} />
                       <span>
@@ -386,7 +414,13 @@ export function SeatListingCard({
 
                 <button type="button" className={primary} disabled={!ready || saving} onClick={() => void save()}>
                   {saving && <Loader2 className="h-4 w-4 animate-spin" />}
-                  {state.listing ? "Save listing" : isFull ? "List to replace a member" : "List my open seats"}
+                  {state.listing
+                    ? "Save listing"
+                    : isFull
+                      ? picked.length > 1
+                        ? `List to replace ${picked.length} members`
+                        : "List to replace a member"
+                      : "List my open seats"}
                 </button>
               </>
             )}

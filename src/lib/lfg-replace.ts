@@ -1,9 +1,11 @@
 // Pure rules for "replace a member" LFG listings. A full (6/6) family can list to
-// replace one member; the seat opens one year after that member joined (Steam locks
-// a vacated seat until then). No runtime imports: unit-tested with node --test.
+// replace one or more members; each seat opens one year after that member joined (Steam
+// locks a vacated seat until then). No runtime imports: unit-tested with node --test.
 import type { OpenSeat } from "./lfg";
 
 export const FULL_FAMILY_SIZE = 6;
+/** At least one member stays, so a listing can replace at most five. */
+export const MAX_REPLACEMENTS = FULL_FAMILY_SIZE - 1;
 
 /**
  * The seat a replacement opens: join date plus one year, or "free now" once that day
@@ -43,35 +45,46 @@ export function suggestWeakest(
 }
 
 /**
- * Whether saving this listing should send the replaced member a notice. Only when the
- * owner opted in, the member is not the owner, and they were not already the listing's
- * target: re-saving the same listing (or editing only the country) never re-notifies,
- * even after the member dismissed the first notice.
+ * Which replaced members saving this listing should send a notice to. Only when the owner
+ * opted in, never the owner, and only members the listing did not already name: re-saving
+ * the same listing (or editing only the country) never re-notifies, even after a member
+ * dismissed the first notice.
  */
-export function shouldNotifyMember(args: {
+export function membersToNotify(args: {
   optedIn: boolean;
-  targetId: string;
-  previousTargetId: string | null;
+  targetIds: string[];
+  previousTargetIds: string[];
   ownerId: string;
-}): boolean {
-  return args.optedIn && args.targetId !== args.ownerId && args.targetId !== args.previousTargetId;
+}): string[] {
+  if (!args.optedIn) return [];
+  return args.targetIds.filter((id) => id !== args.ownerId && !args.previousTargetIds.includes(id));
 }
 
-/** Validates a "replace a member" request body against the current active roster. */
+/** Validates a "replace members" request body against the current active roster. */
 export function parseReplacementInput(
   raw: unknown,
   args: { activeMembers: Array<{ steamId64: string | null }> }
-): { replaceSteamId64: string; notify: boolean } | { error: string } {
+): { replaceSteamIds: string[]; notify: boolean } | { error: string } {
   if (args.activeMembers.length !== FULL_FAMILY_SIZE) {
     return { error: "Only a full family (6 members) can list to replace a member." };
   }
   if (!raw || typeof raw !== "object" || Array.isArray(raw)) {
     return { error: "Invalid request payload." };
   }
-  const body = raw as { replaceSteamId64?: unknown; notify?: unknown };
-  const id = body.replaceSteamId64;
-  if (typeof id !== "string" || !args.activeMembers.some((m) => m.steamId64 === id)) {
-    return { error: "Pick which member you want to replace." };
+  const body = raw as { replaceSteamIds?: unknown; replaceSteamId64?: unknown; notify?: unknown };
+  // replaceSteamId64 is the single-member shape older clients still send.
+  const rawIds = Array.isArray(body.replaceSteamIds)
+    ? body.replaceSteamIds
+    : body.replaceSteamId64 !== undefined
+      ? [body.replaceSteamId64]
+      : [];
+  if (rawIds.length === 0) return { error: "Pick which member you want to replace." };
+  if (!rawIds.every((id): id is string => typeof id === "string" && args.activeMembers.some((m) => m.steamId64 === id))) {
+    return { error: "Pick members who are on your family roster." };
   }
-  return { replaceSteamId64: id, notify: body.notify === true };
+  const ids = Array.from(new Set(rawIds));
+  if (ids.length > MAX_REPLACEMENTS) {
+    return { error: `You can replace at most ${MAX_REPLACEMENTS} members at once.` };
+  }
+  return { replaceSteamIds: ids, notify: body.notify === true };
 }
