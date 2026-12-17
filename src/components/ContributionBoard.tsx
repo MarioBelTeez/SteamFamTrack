@@ -125,8 +125,8 @@ export function ContributionBoard({ analysis }: ContributionBoardProps) {
         <div className="sft-panel p5-frame-interactive bg-bt-border">
           <div className="bg-bt-surface p-5 h-full flex flex-col justify-between gap-4">
             <div className="flex items-center justify-between gap-2">
-              <span className="font-mono text-[11px] uppercase tracking-[0.16em] text-bt-muted">
-                01 // UNIQUE CATALOG
+              <span className="font-sans text-[11px] text-bt-muted font-medium">
+                Unique catalog
               </span>
               <Library className="h-4 w-4 text-bt-red shrink-0" aria-hidden="true" />
             </div>
@@ -144,8 +144,8 @@ export function ContributionBoard({ analysis }: ContributionBoardProps) {
               <span className="font-medium text-bt-red">
                 {formatMoney(analysis.uniqueCatalogValue)}
               </span>
-              <span className="text-[11px] uppercase tracking-[0.14em] text-bt-muted">
-                RAW VALUE
+              <span className="text-[11px] text-bt-muted">
+                Raw value
               </span>
             </div>
           </div>
@@ -155,8 +155,8 @@ export function ContributionBoard({ analysis }: ContributionBoardProps) {
         <div className="sft-panel p5-frame-interactive bg-bt-border">
           <div className="bg-bt-surface p-5 h-full flex flex-col justify-between gap-4">
             <div className="flex items-center justify-between gap-2">
-              <span className="font-mono text-[11px] uppercase tracking-[0.16em] text-bt-muted">
-                02 // TOTAL COPIES
+              <span className="font-sans text-[11px] text-bt-muted font-medium">
+                Total copies
               </span>
               <Layers className="h-4 w-4 text-white/80 shrink-0" aria-hidden="true" />
             </div>
@@ -174,8 +174,8 @@ export function ContributionBoard({ analysis }: ContributionBoardProps) {
               <span className="font-medium text-white">
                 {formatMoney(analysis.sumCopiesValue)}
               </span>
-              <span className="text-[11px] uppercase tracking-[0.14em] text-bt-muted">
-                GROSS TOTAL
+              <span className="text-[11px] text-bt-muted">
+                Gross total
               </span>
             </div>
           </div>
@@ -185,14 +185,14 @@ export function ContributionBoard({ analysis }: ContributionBoardProps) {
         <div className="p5-frame p5-frame-interactive bg-bt-red">
           <div className="bg-bt-surface p-5 h-full flex flex-col justify-between gap-4 bg-gradient-to-br from-bt-red/15 via-bt-surface to-bt-surface">
             <div className="flex items-center justify-between gap-2">
-              <span className="font-mono text-[11px] uppercase tracking-[0.16em] text-white/90">
-                03 // TOP CONTRIBUTOR
+              <span className="font-sans text-[11px] text-white/90 font-medium">
+                Top contributor
               </span>
               <Award className="h-4 w-4 text-bt-red shrink-0" aria-hidden="true" />
             </div>
 
             <div
-              className="font-display text-4xl xl:text-[42px] leading-none tracking-wide text-white truncate"
+              className="font-condensed font-bold text-4xl xl:text-[40px] leading-none text-white truncate"
               title={top ? top.name : undefined}
             >
               {top ? top.name : "—"}
@@ -213,8 +213,8 @@ export function ContributionBoard({ analysis }: ContributionBoardProps) {
         <div className="sft-panel p5-frame-interactive bg-bt-border">
           <div className="bg-bt-surface p-5 h-full flex flex-col justify-between gap-4">
             <div className="flex items-center justify-between gap-2">
-              <span className="font-mono text-[11px] uppercase tracking-[0.16em] text-bt-muted">
-                04 // SHARING EXCLUDED
+              <span className="font-sans text-[11px] text-bt-muted font-medium">
+                Sharing excluded
               </span>
               <ShieldAlert className="h-4 w-4 text-amber-400 shrink-0" aria-hidden="true" />
             </div>
@@ -228,7 +228,7 @@ export function ContributionBoard({ analysis }: ContributionBoardProps) {
               </span>
             </div>
 
-            <div className="border-t border-bt-border/80 pt-2.5 font-mono text-[11px] uppercase tracking-[0.12em] text-bt-muted">
+            <div className="border-t border-bt-border/80 pt-2.5 font-sans text-[11px] text-bt-muted font-medium">
               Publisher opted out of Family Sharing
             </div>
           </div>
@@ -246,7 +246,7 @@ export function ContributionBoard({ analysis }: ContributionBoardProps) {
                 <h2 className="font-condensed text-xl font-bold uppercase tracking-wider text-white leading-tight">
                   Member Contribution Breakdown
                 </h2>
-                <p className="mt-0.5 font-mono text-[11px] uppercase tracking-[0.14em] text-bt-muted">
+                <p className="mt-0.5 font-sans text-[11px] text-bt-muted font-medium">
                   Raw non-discounted regional store value{" "}
                   <span className="text-white">
                     [{analysis.region.toUpperCase()} · {sym}]
@@ -257,7 +257,7 @@ export function ContributionBoard({ analysis }: ContributionBoardProps) {
 
             <div className="flex items-center gap-3">
               <span className="p5-tag inline-flex items-center bg-bt-red px-3 py-1 text-white">
-                <span className="p5-unskew font-mono text-xs font-bold uppercase tracking-[0.14em] tabular-nums">
+                <span className="p5-unskew font-sans text-xs font-bold tabular-nums">
                   {analysis.members.length} / 6 SLOTS
                 </span>
               </span>
@@ -267,7 +267,7 @@ export function ContributionBoard({ analysis }: ContributionBoardProps) {
           {/* Editorial Telemetry Data Table */}
           <div className="overflow-x-auto">
             <table className="w-full text-left text-sm border-collapse">
-              <thead className="bg-bt-bg border-b border-bt-border font-mono text-[11px] uppercase tracking-[0.12em] text-bt-muted">
+              <thead className="bg-bt-bg border-b border-bt-border font-sans text-[11px] text-bt-muted font-medium">
                 <tr>
                   <th className="px-3.5 py-3.5 font-medium w-12">#</th>
                   <th className="px-3.5 py-3.5 font-medium">Member</th>
@@ -278,7 +278,7 @@ export function ContributionBoard({ analysis }: ContributionBoardProps) {
                     <button
                       type="button"
                       onClick={() => handleSort("totalGames")}
-                      className="inline-flex items-center gap-1 uppercase tracking-[0.12em] hover:text-white transition-colors cursor-pointer"
+                      className="inline-flex items-center gap-1 hover:text-white transition-colors cursor-pointer"
                     >
                       <span>Total</span>
                       {renderSortIcon("totalGames")}
@@ -291,7 +291,7 @@ export function ContributionBoard({ analysis }: ContributionBoardProps) {
                     <button
                       type="button"
                       onClick={() => handleSort("exclusiveGames")}
-                      className="inline-flex items-center gap-1 uppercase tracking-[0.12em] hover:text-white transition-colors cursor-pointer"
+                      className="inline-flex items-center gap-1 hover:text-white transition-colors cursor-pointer"
                     >
                       <span>Excl.</span>
                       {renderSortIcon("exclusiveGames")}
@@ -304,7 +304,7 @@ export function ContributionBoard({ analysis }: ContributionBoardProps) {
                     <button
                       type="button"
                       onClick={() => handleSort("sharedGames")}
-                      className="inline-flex items-center gap-1 uppercase tracking-[0.12em] hover:text-white transition-colors cursor-pointer"
+                      className="inline-flex items-center gap-1 hover:text-white transition-colors cursor-pointer"
                     >
                       <span>Shared</span>
                       {renderSortIcon("sharedGames")}
@@ -317,7 +317,7 @@ export function ContributionBoard({ analysis }: ContributionBoardProps) {
                     <button
                       type="button"
                       onClick={() => handleSort("totalRawValue")}
-                      className="inline-flex items-center gap-1 uppercase tracking-[0.12em] hover:text-white transition-colors cursor-pointer"
+                      className="inline-flex items-center gap-1 hover:text-white transition-colors cursor-pointer"
                     >
                       <span>Raw Value</span>
                       {renderSortIcon("totalRawValue")}
@@ -330,7 +330,7 @@ export function ContributionBoard({ analysis }: ContributionBoardProps) {
                     <button
                       type="button"
                       onClick={() => handleSort("exclusiveValue")}
-                      className="inline-flex items-center gap-1 uppercase tracking-[0.12em] hover:text-white transition-colors cursor-pointer"
+                      className="inline-flex items-center gap-1 hover:text-white transition-colors cursor-pointer"
                     >
                       <span>Excl. Val</span>
                       {renderSortIcon("exclusiveValue")}
@@ -343,7 +343,7 @@ export function ContributionBoard({ analysis }: ContributionBoardProps) {
                     <button
                       type="button"
                       onClick={() => handleSort("sharePercent")}
-                      className="inline-flex items-center gap-1 uppercase tracking-[0.12em] hover:text-white transition-colors cursor-pointer"
+                      className="inline-flex items-center gap-1 hover:text-white transition-colors cursor-pointer"
                     >
                       <span>Share</span>
                       {renderSortIcon("sharePercent")}
@@ -405,22 +405,22 @@ export function ContributionBoard({ analysis }: ContributionBoardProps) {
                           )}
                           <div className="min-w-0">
                             <div className="flex items-center gap-2">
-                              <span className="font-condensed text-base font-bold uppercase tracking-wide text-white truncate">
+                              <span className="font-sans text-sm font-semibold text-white truncate">
                                 {m.name}
                               </span>
                               {isTopContributor && (
                                 <span className="p5-tag inline-flex items-center bg-bt-red px-1.5 py-0.5 text-white shrink-0">
-                                  <span className="p5-unskew font-mono text-[9px] font-bold uppercase tracking-[0.14em]">
-                                    LEAD
+                                  <span className="p5-unskew font-sans text-[11px] font-bold">
+                                    Lead
                                   </span>
                                 </span>
                               )}
                             </div>
-                            <div className="font-mono text-[11px] text-bt-muted truncate max-w-[140px]">
-                              {m.personaName !== m.name
-                                ? m.personaName
-                                : m.steamId64}
-                            </div>
+                            {m.personaName !== m.name && (
+                              <div className="text-[11px] text-bt-muted truncate max-w-[140px]">
+                                {m.personaName}
+                              </div>
+                            )}
                           </div>
                         </div>
                       </td>
@@ -480,14 +480,14 @@ export function ContributionBoard({ analysis }: ContributionBoardProps) {
                       {/* 1-Yr Slot Status */}
                       <td className="px-3.5 py-3.5 whitespace-nowrap">
                         {m.cooldown.isSlotUnlocked ? (
-                          <span className="inline-flex items-center gap-1.5 border border-emerald-500/30 bg-emerald-500/10 px-2.5 py-1 font-mono text-[11px] font-medium uppercase tracking-wider text-emerald-400">
+                          <span className="inline-flex items-center gap-1.5 border border-emerald-500/30 bg-emerald-500/10 px-2.5 py-1 font-sans text-[11px] font-medium text-emerald-400">
                             <CheckCircle2 className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
                             <span>Unlocked</span>
                           </span>
                         ) : (
                           <span
                             title={`Joined ${m.cooldown.joinDate} · Unlocks ${m.cooldown.slotUnlockDate}`}
-                            className="inline-flex items-center gap-1.5 border border-amber-500/30 bg-amber-500/10 px-2.5 py-1 font-mono text-[11px] font-medium uppercase tracking-wider text-amber-300 tabular-nums"
+                            className="inline-flex items-center gap-1.5 border border-amber-500/30 bg-amber-500/10 px-2.5 py-1 font-sans text-[11px] font-medium text-amber-300 tabular-nums"
                           >
                             <Clock className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
                             <span>
@@ -519,15 +519,15 @@ export function ContributionBoard({ analysis }: ContributionBoardProps) {
                   <h2 className="font-condensed text-xl font-bold uppercase tracking-wider text-white leading-tight">
                     Fairness Meter
                   </h2>
-                  <p className="mt-0.5 font-mono text-[11px] uppercase tracking-[0.14em] text-bt-muted">
-                    Deviation from group average · equal-share balance telemetry
+                  <p className="mt-0.5 font-sans text-[11px] text-bt-muted font-medium">
+                    How far each member is from an equal share
                   </p>
                 </div>
               </div>
             </div>
 
             {/* Axis Legend */}
-            <div className="flex flex-wrap items-center gap-4 font-mono text-[11px] uppercase tracking-[0.12em] text-bt-muted">
+            <div className="flex flex-wrap items-center gap-4 font-sans text-[11px] text-bt-muted font-medium">
               <span className="inline-flex items-center gap-1.5">
                 <span className="h-2.5 w-2.5 bg-bt-red inline-block" aria-hidden="true" />
                 Below Avg
@@ -549,15 +549,15 @@ export function ContributionBoard({ analysis }: ContributionBoardProps) {
               <div className="bg-bt-red/10 border border-bt-red/30 border-l-4 border-l-bt-red p-5 flex flex-col justify-between gap-5">
                 <div className="space-y-3">
                   <div className="p5-tag inline-flex items-center bg-bt-red px-2.5 py-1 text-white">
-                    <span className="p5-unskew inline-flex items-center gap-1.5 font-mono text-[10px] font-bold uppercase tracking-[0.16em]">
+                    <span className="p5-unskew inline-flex items-center gap-1.5 font-sans text-[11px] font-bold">
                       <Crosshair className="h-3 w-3" aria-hidden="true" />
-                      UP NEXT TO BUY / ADD
+                      Up next to buy
                     </span>
                   </div>
 
                   <div>
                     <div
-                      className="font-display text-3xl xl:text-4xl leading-none tracking-wide text-white truncate"
+                      className="font-condensed font-bold text-3xl xl:text-4xl leading-none text-white truncate"
                       title={analysis.fairness.upNextMemberName ?? undefined}
                     >
                       {analysis.fairness.upNextMemberName ?? "BALANCED"}
@@ -567,7 +567,7 @@ export function ContributionBoard({ analysis }: ContributionBoardProps) {
                       <div className="mt-2 space-y-1 font-mono tabular-nums">
                         <div className="text-sm font-bold text-bt-red">
                           {formatSignedMoney(upNextMember.deltaFromAverageValue)}{" "}
-                          <span className="text-[11px] font-normal uppercase tracking-wider text-bt-muted">
+                          <span className="text-[11px] font-normal text-bt-muted">
                             vs. avg
                           </span>
                         </div>
@@ -584,7 +584,7 @@ export function ContributionBoard({ analysis }: ContributionBoardProps) {
                         </div>
                       </div>
                     ) : (
-                      <p className="mt-2 font-mono text-xs text-bt-muted">
+                      <p className="mt-2 font-sans text-xs text-bt-muted">
                         All members are currently at equal contribution.
                       </p>
                     )}
@@ -660,15 +660,15 @@ export function ContributionBoard({ analysis }: ContributionBoardProps) {
                         <line x1="88" y1="56" x2="108" y2="56" stroke="currentColor" strokeWidth="1.75" />
                       </svg>
                     </div>
-                    <span className="mt-2 font-mono text-[9px] uppercase tracking-[0.22em] text-bt-red">
-                      TARGET LOCKED // CONTRIBUTION DUE
+                    <span className="mt-2 font-sans text-[11px] text-bt-red font-medium">
+                      Target locked · contribution due
                     </span>
                   </div>
                 )}
 
                 <div className="border-t border-bt-red/25 pt-4 grid grid-cols-2 gap-3">
                   <div>
-                    <div className="font-mono text-[10px] uppercase tracking-[0.16em] text-bt-muted">
+                    <div className="font-sans text-[11px] text-bt-muted font-medium">
                       Group Avg
                     </div>
                     <div className="mt-1 font-mono text-sm font-semibold text-white tabular-nums">
@@ -676,7 +676,7 @@ export function ContributionBoard({ analysis }: ContributionBoardProps) {
                     </div>
                   </div>
                   <div>
-                    <div className="font-mono text-[10px] uppercase tracking-[0.16em] text-bt-muted">
+                    <div className="font-sans text-[11px] text-bt-muted font-medium">
                       Equal Target
                     </div>
                     <div className="mt-1 font-mono text-sm font-semibold text-white tabular-nums">
@@ -689,7 +689,7 @@ export function ContributionBoard({ analysis }: ContributionBoardProps) {
               {/* Right Panel: Diverging Balance Bars */}
               <div className="flex flex-col justify-between gap-3">
                 {/* Axis Scale Header */}
-                <div className="grid grid-cols-3 items-center px-1 font-mono text-[10px] uppercase tracking-[0.16em] text-bt-muted tabular-nums">
+                <div className="grid grid-cols-3 items-center px-1 font-sans text-[11px] text-bt-muted tabular-nums font-medium">
                   <span className="text-left text-bt-red">
                     &larr; Deficit ({formatSignedMoney(-maxAbsDelta)})
                   </span>
@@ -725,7 +725,7 @@ export function ContributionBoard({ analysis }: ContributionBoardProps) {
                       >
                         <div className="flex flex-wrap items-center justify-between gap-2">
                           <div className="flex items-center gap-2.5 min-w-0">
-                            <span className="font-condensed text-base font-bold uppercase tracking-wide text-white truncate">
+                            <span className="font-sans text-sm font-semibold text-white truncate">
                               {fm.name}
                             </span>
                             {isFreeloaderSkull && (
@@ -733,7 +733,7 @@ export function ContributionBoard({ analysis }: ContributionBoardProps) {
                                 title={`${fm.sharePercent.toFixed(1)}% share (< 15%)`}
                                 className="p5-tag inline-flex items-center border border-bt-red/60 bg-bt-red/15 px-2 py-0.5 text-bt-red shrink-0"
                               >
-                                <span className="p5-unskew inline-flex items-center gap-1 font-mono text-[9px] font-bold uppercase tracking-wider">
+                                <span className="p5-unskew inline-flex items-center gap-1 font-sans text-[11px] font-bold">
                                   <Skull className="h-3 w-3" aria-hidden="true" />
                                   &lt;15%
                                 </span>
@@ -741,8 +741,8 @@ export function ContributionBoard({ analysis }: ContributionBoardProps) {
                             )}
                             {fm.isUpNext && (
                               <span className="p5-tag inline-flex items-center bg-bt-red px-2 py-0.5 text-white shrink-0">
-                                <span className="p5-unskew font-mono text-[9px] font-bold uppercase tracking-[0.14em]">
-                                  UP NEXT
+                                <span className="p5-unskew font-sans text-[11px] font-bold">
+                                  Up next
                                 </span>
                               </span>
                             )}

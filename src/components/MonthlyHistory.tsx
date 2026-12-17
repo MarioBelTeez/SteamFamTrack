@@ -241,7 +241,7 @@ export function MonthlyHistory({
                   <button
                     type="button"
                     onClick={() => handleModeSwitch("monthly")}
-                    className={`cursor-pointer px-2.5 py-1 font-mono text-[10px] uppercase tracking-wider transition-colors ${
+                    className={`cursor-pointer px-2.5 py-1 font-sans text-[10px] transition-colors ${
                       mode === "monthly"
                         ? "bg-bt-red text-white font-semibold"
                         : "text-bt-muted hover:text-white"
@@ -252,7 +252,7 @@ export function MonthlyHistory({
                   <button
                     type="button"
                     onClick={() => handleModeSwitch("weekly")}
-                    className={`cursor-pointer px-2.5 py-1 font-mono text-[10px] uppercase tracking-wider transition-colors ${
+                    className={`cursor-pointer px-2.5 py-1 font-sans text-[10px] transition-colors ${
                       mode === "weekly"
                         ? "bg-bt-red text-white font-semibold"
                         : "text-bt-muted hover:text-white"
@@ -407,7 +407,7 @@ export function MonthlyHistory({
                     {diff.uniqueGamesDelta}{" "}
                     {Math.abs(diff.uniqueGamesDelta) === 1 ? "GAME" : "GAMES"}
                   </div>
-                  <div className="mt-2 font-mono text-[10px] uppercase tracking-wider text-bt-muted">
+                  <div className="mt-2 font-sans text-[11px] text-bt-muted font-medium">
                     {diff.prevPeriod} → {diff.latestPeriod}
                   </div>
                 </div>
@@ -417,7 +417,7 @@ export function MonthlyHistory({
                     <span className="font-condensed text-xs font-bold uppercase tracking-[0.2em] text-amber-300">
                       Net Catalog Value
                     </span>
-                    <span className="font-mono text-[10px] uppercase text-amber-200">
+                    <span className="font-sans text-[11px] text-amber-200 font-medium">
                       {analysis.region.toUpperCase()}
                     </span>
                   </div>
@@ -430,7 +430,7 @@ export function MonthlyHistory({
                   >
                     {formatDeltaMoney(diff.uniqueValueDelta)}
                   </div>
-                  <div className="mt-2 font-mono text-[10px] uppercase tracking-wider text-bt-muted">
+                  <div className="mt-2 font-sans text-[11px] text-bt-muted font-medium">
                     {diff.uniqueValueDelta < 0 && diff.uniqueGamesDelta > 0
                       ? "Store sale/price shifts between snapshots"
                       : `${diff.prevPeriod} → ${diff.latestPeriod}`}
@@ -507,15 +507,15 @@ export function MonthlyHistory({
                         {diff.latestPeriod})
                       </h3>
                     </div>
-                    <span className="inline-flex items-center gap-2 font-mono text-[10px] uppercase tracking-widest text-bt-muted">
+                    <span className="inline-flex items-center gap-2 font-sans text-[11px] text-bt-muted font-medium">
                       <span className="inline-flex items-center gap-1 text-amber-300">
                         <Flame className="h-3 w-3" aria-hidden="true" />
-                        BUY STREAK
+                        Buy streak
                       </span>
                       <span className="text-bt-dim">·</span>
                       <span className="inline-flex items-center gap-1 text-cyan-300">
                         <Snowflake className="h-3 w-3" aria-hidden="true" />
-                        DRY SPELL
+                        Dry spell
                       </span>
                     </span>
                   </div>
@@ -547,26 +547,26 @@ export function MonthlyHistory({
                               <span className="font-mono text-[11px] font-bold text-bt-dim tabular-nums w-5">
                                 #{rankIdx + 1}
                               </span>
-                              <span className="font-condensed text-base font-bold uppercase tracking-wider text-white">
+                              <span className="font-condensed text-base font-bold text-white">
                                 {m.name}
                               </span>
                               {streak?.kind === "buying" && (
-                                <span className="inline-flex items-center gap-1 border border-amber-400/50 bg-amber-500/20 px-2 py-0.5 font-mono text-[10px] font-bold uppercase tracking-wider text-amber-300 tabular-nums">
+                                <span className="inline-flex items-center gap-1 border border-amber-400/50 bg-amber-500/20 px-2 py-0.5 font-sans text-[11px] font-bold text-amber-300 tabular-nums">
                                   <Flame className="h-3 w-3 text-amber-400" />
                                   {streak.count}
                                   {unitLabel} BUY STREAK
                                 </span>
                               )}
                               {streak?.kind === "dry" && streak.count >= 2 && (
-                                <span className="inline-flex items-center gap-1 border border-cyan-400/40 bg-cyan-500/15 px-2 py-0.5 font-mono text-[10px] font-bold uppercase tracking-wider text-cyan-300 tabular-nums">
+                                <span className="inline-flex items-center gap-1 border border-cyan-400/40 bg-cyan-500/15 px-2 py-0.5 font-sans text-[11px] font-bold text-cyan-300 tabular-nums">
                                   <Snowflake className="h-3 w-3 text-cyan-300" />
                                   {streak.count}
                                   {unitLabel} NO BUYS
                                 </span>
                               )}
                               {streak?.kind === "dry" && streak.count === 1 && (
-                                <span className="inline-flex items-center gap-1 border border-bt-border bg-bt-bg px-2 py-0.5 font-mono text-[10px] uppercase tracking-wider text-bt-dim tabular-nums">
-                                  0 NEW THIS{" "}
+                                <span className="inline-flex items-center gap-1 border border-bt-border bg-bt-bg px-2 py-0.5 font-sans text-[11px] text-bt-dim tabular-nums font-medium">
+                                  0 new this{" "}
                                   {mode === "weekly" ? "WEEK" : "MONTH"}
                                 </span>
                               )}
@@ -657,7 +657,7 @@ export function MonthlyHistory({
                     ({modeSnapshots.length})
                   </h3>
                 </div>
-                <span className="font-mono text-[10px] uppercase tracking-widest text-bt-muted">
+                <span className="font-sans text-[11px] text-bt-muted font-medium">
                   Click a checkpoint to inspect · Auto-captured daily 04:15 UTC+1
                 </span>
               </div>
@@ -694,17 +694,17 @@ export function MonthlyHistory({
                               {snap.snapshotMonth}
                             </span>
                             {isTo && (
-                              <span className="bg-bt-red px-1.5 py-0.5 font-mono text-[9px] font-bold uppercase tracking-wider text-white">
-                                ACTIVE
+                              <span className="bg-bt-red px-1.5 py-0.5 font-sans text-[11px] font-bold text-white">
+                                Active
                               </span>
                             )}
                             {isFrom && (
-                              <span className="bg-amber-500/20 border border-amber-400/50 px-1.5 py-0.5 font-mono text-[9px] font-bold uppercase tracking-wider text-amber-300">
-                                PREV
+                              <span className="bg-amber-500/20 border border-amber-400/50 px-1.5 py-0.5 font-sans text-[11px] font-bold text-amber-300">
+                                Prev
                               </span>
                             )}
                           </div>
-                          <span className="font-mono text-[10px] uppercase tracking-wider text-bt-muted">
+                          <span className="font-sans text-[11px] text-bt-muted font-medium">
                             {snap.region.toUpperCase()}
                           </span>
                         </div>
@@ -716,7 +716,7 @@ export function MonthlyHistory({
                             {formatAbsMoney(snap.uniqueCatalogValue, snap.region)}
                           </span>
                         </div>
-                        <div className="font-mono text-[10px] text-bt-dim">
+                        <div className="font-sans text-[11px] text-bt-dim">
                           {snap.memberBreakdown.length} members tracked
                         </div>
                       </button>

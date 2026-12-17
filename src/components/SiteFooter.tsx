@@ -10,7 +10,7 @@ export function SiteFooter() {
   return (
     <footer className="relative z-10 mt-auto border-t border-bt-border bg-bt-surface/75">
       <div className="mx-auto w-full max-w-[1720px] px-4 sm:px-6 lg:px-8 py-4 flex flex-col md:flex-row md:items-center justify-between gap-3">
-        <p className="font-mono text-[11px] text-bt-muted leading-relaxed">
+        <p className="font-sans text-[11px] text-bt-muted leading-relaxed">
           SteamFamTrack is an independent, open-source community tool by{" "}
           <a
             href="https://belteez.studio"
@@ -26,7 +26,7 @@ export function SiteFooter() {
 
         <nav
           aria-label="Legal and project links"
-          className="flex flex-wrap items-center gap-4 shrink-0 font-mono text-[11px] uppercase tracking-wider text-bt-muted"
+          className="flex flex-wrap items-center gap-4 shrink-0 font-sans text-[11px] text-bt-muted font-medium"
         >
           <Link
             href="/wrapped"

@@ -58,10 +58,10 @@ export function CommunityLinksCard() {
   return (
     <div className="bg-bt-surface border border-bt-border p-3.5 space-y-2.5">
       <div className="flex items-center justify-between gap-2 pb-2 border-b border-bt-border/80">
-        <span className="font-mono text-[10px] uppercase tracking-[0.2em] text-bt-muted">
-          BELTEEZ // LINKS
+        <span className="font-sans text-[11px] text-bt-muted font-medium">
+          BelTeez · links
         </span>
-        <span className="font-mono text-[10px] text-bt-red">COMMUNITY</span>
+        <span className="font-sans text-[11px] text-bt-red">COMMUNITY</span>
       </div>
 
       <div className="grid grid-cols-1 gap-1.5">
@@ -118,8 +118,8 @@ export function CommunityLinksCard() {
                 BelTeez Studio Server
               </span>
             </span>
-            <span className="font-mono text-[9px] uppercase tracking-widest text-bt-dim shrink-0">
-              SOON
+            <span className="font-sans text-[11px] text-bt-dim shrink-0 font-medium">
+              Soon
             </span>
           </div>
         )}
@@ -147,8 +147,8 @@ export function CommunityLinksCard() {
                 BelTeez Steam Group
               </span>
             </span>
-            <span className="font-mono text-[9px] uppercase tracking-widest text-bt-dim shrink-0">
-              SOON
+            <span className="font-sans text-[11px] text-bt-dim shrink-0 font-medium">
+              Soon
             </span>
           </div>
         )}

@@ -47,7 +47,7 @@ export function MemberConfirmationsCard({ slug, rosterKey }: { slug: string; ros
             </span>
           </span>
           <span
-            className={`font-mono text-xs font-bold ${pendingCount > 0 ? "text-amber-300" : "text-emerald-400"}`}
+            className={`font-sans text-xs font-bold ${pendingCount > 0 ? "text-amber-300" : "text-emerald-400"}`}
           >
             {confirmedCount} / {state.members.length}
           </span>

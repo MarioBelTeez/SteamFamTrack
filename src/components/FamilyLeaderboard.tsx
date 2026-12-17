@@ -163,7 +163,7 @@ function SortHeaderButton({
     <button
       type="button"
       onClick={() => onSort(sortKey)}
-      className={`cursor-pointer inline-flex items-center gap-1 font-mono text-[11px] uppercase tracking-[0.12em] transition-colors ${
+      className={`cursor-pointer inline-flex items-center gap-1 font-sans text-[11px] transition-colors ${
         align === "right" ? "justify-end w-full" : "justify-start"
       } ${isActive ? "text-bt-red font-bold" : "text-bt-muted hover:text-white"}`}
     >
@@ -377,7 +377,7 @@ export function FamilyLeaderboard({
                   </h2>
                 </div>
               </div>
-              <span className="font-mono text-[11px] uppercase tracking-[0.14em] text-bt-muted">
+              <span className="font-sans text-[11px] text-bt-muted font-medium">
                 Top contenders across Active &amp; Waitlist
               </span>
             </div>
@@ -437,12 +437,12 @@ export function FamilyLeaderboard({
                         />
                         <div className="min-w-0 flex-1">
                           <div className="flex items-center gap-2">
-                            <span className="font-condensed text-xl font-bold uppercase tracking-wide text-white truncate">
+                            <span className="font-condensed text-xl font-bold text-white truncate">
                               {entry.name}
                             </span>
                             {entry.role === "WAITLIST" && (
-                              <span className="border border-amber-500/35 bg-amber-500/10 px-1.5 py-0.5 font-mono text-[9px] font-bold uppercase tracking-wider text-amber-300">
-                                BENCH
+                              <span className="border border-amber-500/35 bg-amber-500/10 px-1.5 py-0.5 font-sans text-[11px] font-bold text-amber-300">
+                                Bench
                               </span>
                             )}
                           </div>
@@ -450,7 +450,7 @@ export function FamilyLeaderboard({
                             {entry.badges.map((b) => (
                               <span
                                 key={b.id}
-                                className={`border px-1.5 py-0.5 font-mono text-[9px] font-bold uppercase tracking-wider ${BADGE_TONE_STYLES[b.tone]}`}
+                                className={`border px-1.5 py-0.5 text-[10px] font-semibold ${BADGE_TONE_STYLES[b.tone]}`}
                               >
                                 {b.label}
                               </span>
@@ -461,7 +461,7 @@ export function FamilyLeaderboard({
 
                       <div className="grid grid-cols-3 gap-2 border-t border-bt-border/80 pt-3 font-mono tabular-nums">
                         <div>
-                          <div className="text-[10px] uppercase tracking-wider text-bt-muted">
+                          <div className="text-[10px] text-bt-muted">
                             Power
                           </div>
                           <div
@@ -473,7 +473,7 @@ export function FamilyLeaderboard({
                           </div>
                         </div>
                         <div>
-                          <div className="text-[10px] uppercase tracking-wider text-bt-muted">
+                          <div className="text-[10px] text-bt-muted">
                             Value
                           </div>
                           <div className="text-sm font-bold text-white mt-1">
@@ -481,7 +481,7 @@ export function FamilyLeaderboard({
                           </div>
                         </div>
                         <div>
-                          <div className="text-[10px] uppercase tracking-wider text-bt-muted">
+                          <div className="text-[10px] text-bt-muted">
                             Excl.
                           </div>
                           <div className="text-sm font-bold text-bt-red mt-1">
@@ -514,7 +514,7 @@ export function FamilyLeaderboard({
                   <h2 className="font-condensed text-xl font-bold uppercase tracking-wider text-white leading-tight">
                     Family Trophy Cabinet
                   </h2>
-                  <p className="mt-0.5 font-mono text-[11px] uppercase tracking-[0.14em] text-bt-muted">
+                  <p className="mt-0.5 font-sans text-[11px] text-bt-muted font-medium">
                     Efficiency, playtime, squad &amp; volume honors{" "}
                     <span className="text-white">
                       [{regionConfig.code.toUpperCase()} · {regionConfig.symbol}]
@@ -524,7 +524,7 @@ export function FamilyLeaderboard({
               </div>
             </div>
 
-            <div className="inline-flex flex-wrap border border-bt-border bg-bt-bg p-0.5 font-mono text-[10px] uppercase tracking-[0.14em]">
+            <div className="inline-flex flex-wrap border border-bt-border bg-bt-bg p-0.5 font-sans text-[11px] font-medium">
               {(
                 [
                   ["ALL", "All"],
@@ -556,7 +556,7 @@ export function FamilyLeaderboard({
               <button
                 type="button"
                 onClick={() => setSelectedTrophyMemberId(null)}
-                className={`cursor-pointer inline-flex items-center gap-1.5 border px-2.5 py-1 font-mono text-[11px] uppercase tracking-[0.12em] transition-colors ${
+                className={`cursor-pointer inline-flex items-center gap-1.5 border px-2.5 py-1 font-sans text-[11px] transition-colors ${
                   selectedTrophyMemberId === null
                     ? "border-bt-red bg-bt-red text-white font-bold"
                     : "border-bt-border bg-bt-surface text-bt-muted hover:border-bt-red/60 hover:text-white"
@@ -591,7 +591,7 @@ export function FamilyLeaderboard({
                         highlighted={isSelected}
                         size="sm"
                       />
-                      <span className="font-condensed text-xs font-bold uppercase tracking-wider max-w-[110px] truncate">
+                      <span className="font-sans text-xs font-semibold max-w-[110px] truncate">
                         {member.name}
                       </span>
                       <span className="inline-flex items-center gap-0.5 font-mono text-[11px] font-bold text-bt-red tabular-nums">
@@ -607,7 +607,7 @@ export function FamilyLeaderboard({
           {/* Medal Tile Showcase Grid */}
           <div className="p-5 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
             {displayedAchievements.length === 0 ? (
-              <div className="col-span-full font-mono text-xs text-bt-muted py-4">
+              <div className="col-span-full font-sans text-xs text-bt-muted py-4">
                 No trophies match the selected filter.
               </div>
             ) : (
@@ -636,7 +636,7 @@ export function FamilyLeaderboard({
                         <div className="font-condensed text-sm font-bold uppercase tracking-wider text-white leading-tight truncate">
                           {ach.title}
                         </div>
-                        <div className="font-mono text-[10px] text-bt-muted truncate">
+                        <div className="font-sans text-[11px] text-bt-muted truncate">
                           {ach.subtitle}
                         </div>
                       </div>
@@ -660,11 +660,11 @@ export function FamilyLeaderboard({
                             size="sm"
                           />
                           <div className="min-w-0 flex-1">
-                            <div className="font-condensed text-sm font-bold uppercase tracking-wide text-white truncate">
+                            <div className="font-sans text-sm font-semibold text-white truncate">
                               {ach.winner.name}
                             </div>
                             {ach.winner.subText && (
-                              <div className="font-mono text-[10px] text-bt-muted truncate">
+                              <div className="font-sans text-[11px] text-bt-muted truncate">
                                 {ach.winner.subText}
                               </div>
                             )}
@@ -672,14 +672,14 @@ export function FamilyLeaderboard({
                         </div>
                       </div>
                     ) : (
-                      <div className="font-mono text-xs text-bt-dim">
+                      <div className="font-sans text-xs text-bt-dim">
                         No qualifying member yet
                       </div>
                     )}
 
                     {/* Subtle 2nd place line */}
                     {ach.runnerUp && (
-                      <div className="border-t border-bt-border/60 pt-2 flex items-center justify-between gap-2 font-mono text-[10px] text-bt-muted">
+                      <div className="border-t border-bt-border/60 pt-2 flex items-center justify-between gap-2 font-sans text-[11px] text-bt-muted">
                         <span className="truncate">
                           2nd <span className="text-white/80">{ach.runnerUp.name}</span>
                         </span>
@@ -707,13 +707,13 @@ export function FamilyLeaderboard({
                 <h2 className="font-condensed text-xl font-bold uppercase tracking-wider text-white leading-tight">
                   Family Power Rankings
                 </h2>
-                <p className="mt-0.5 font-mono text-[11px] uppercase tracking-[0.14em] text-bt-muted">
+                <p className="mt-0.5 font-sans text-[11px] text-bt-muted font-medium">
                   Composite score = USD-Normalized Value + (Excl. &times; 5) + (Games &times; 0.5)
                 </p>
               </div>
             </div>
 
-            <div className="flex flex-wrap items-center gap-2 font-mono text-[11px] uppercase tracking-[0.14em]">
+            <div className="flex flex-wrap items-center gap-2 font-sans text-[11px] font-medium">
               {/* Role Filter Pills */}
               <div className="inline-flex border border-bt-border bg-bt-bg p-0.5">
                 {(["ALL", "ACTIVE", "WAITLIST"] as const).map((filter) => {
@@ -762,12 +762,12 @@ export function FamilyLeaderboard({
           {compareOpen && compareLeftEntry && compareRightEntry && (
             <div className="border-b border-bt-border bg-bt-bg/80 p-5 space-y-4">
               <div className="flex flex-wrap items-center justify-between gap-3">
-                <div className="flex items-center gap-2 font-mono text-xs uppercase tracking-[0.16em] text-bt-red font-bold">
+                <div className="flex items-center gap-2 font-sans text-xs text-bt-red font-bold">
                   <Swords className="h-4 w-4" />
                   <span>Head-to-Head Telemetry</span>
                 </div>
 
-                <div className="flex flex-wrap items-center gap-2 font-mono text-xs">
+                <div className="flex flex-wrap items-center gap-2 font-sans text-xs">
                   <select
                     aria-label="First contender"
                     value={`${compareLeftEntry.role}-${compareLeftEntry.memberId}`}
@@ -848,7 +848,7 @@ export function FamilyLeaderboard({
                       key={stat.label}
                       className="border border-bt-border bg-bt-surface p-3 space-y-1.5 font-mono tabular-nums"
                     >
-                      <div className="text-[10px] uppercase tracking-[0.14em] text-bt-muted">
+                      <div className="text-[10px] text-bt-muted">
                         {stat.label}
                       </div>
                       <div className="flex items-baseline justify-between gap-2 text-xs">
@@ -883,7 +883,7 @@ export function FamilyLeaderboard({
           ) : (
             <div className="overflow-x-auto">
               <table className="w-full text-left text-sm border-collapse">
-                <thead className="bg-bt-bg border-b border-bt-border font-mono text-[11px] uppercase tracking-[0.12em] text-bt-muted">
+                <thead className="bg-bt-bg border-b border-bt-border font-sans text-[11px] text-bt-muted font-medium">
                   <tr>
                     <th className="px-3.5 py-3.5 font-medium w-16">Rank</th>
                     <th className="px-2.5 py-3.5 font-medium w-20 text-center">
@@ -1007,7 +1007,7 @@ export function FamilyLeaderboard({
                               size="sm"
                             />
                             <div className="min-w-0">
-                              <div className="font-condensed text-base font-bold uppercase tracking-wide text-white truncate">
+                              <div className="font-sans text-sm font-semibold text-white truncate">
                                 {entry.name}
                               </div>
                               <div className="mt-0.5 flex flex-wrap items-center gap-1">
@@ -1015,18 +1015,16 @@ export function FamilyLeaderboard({
                                   entry.badges.map((b) => (
                                     <span
                                       key={b.id}
-                                      className={`border px-1.5 py-0 font-mono text-[9px] font-bold uppercase tracking-wider ${BADGE_TONE_STYLES[b.tone]}`}
+                                      className={`border px-1.5 py-0 text-[10px] font-semibold ${BADGE_TONE_STYLES[b.tone]}`}
                                     >
                                       {b.label}
                                     </span>
                                   ))
-                                ) : (
-                                  <span className="font-mono text-[11px] text-bt-muted truncate max-w-[160px]">
-                                    {entry.personaName !== entry.name
-                                      ? entry.personaName
-                                      : entry.steamId64}
+                                ) : entry.personaName !== entry.name ? (
+                                  <span className="text-[11px] text-bt-muted truncate max-w-[160px]">
+                                    {entry.personaName}
                                   </span>
-                                )}
+                                ) : null}
                               </div>
                             </div>
                           </div>
@@ -1035,12 +1033,12 @@ export function FamilyLeaderboard({
                         {/* Role */}
                         <td className="px-2.5 py-3.5 whitespace-nowrap">
                           {isWaitlist ? (
-                            <span className="inline-flex items-center border border-amber-500/35 bg-amber-500/10 px-2 py-0.5 font-mono text-[10px] font-bold uppercase tracking-[0.14em] text-amber-300">
-                              WAITLIST
+                            <span className="inline-flex items-center border border-amber-500/35 bg-amber-500/10 px-2 py-0.5 font-sans text-[11px] font-bold text-amber-300">
+                              Waitlist
                             </span>
                           ) : (
-                            <span className="inline-flex items-center border border-emerald-500/35 bg-emerald-500/10 px-2 py-0.5 font-mono text-[10px] font-bold uppercase tracking-[0.14em] text-emerald-400">
-                              ACTIVE
+                            <span className="text-xs text-bt-muted">
+                              Active
                             </span>
                           )}
                         </td>

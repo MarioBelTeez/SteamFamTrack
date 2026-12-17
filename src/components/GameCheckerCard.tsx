@@ -223,8 +223,8 @@ function StoreHeaderImage({
     return (
       <div className="flex h-full w-full flex-col items-center justify-center gap-1.5 bg-bt-bg px-4 text-center">
         <Gamepad2 className="h-7 w-7 text-bt-dim" aria-hidden="true" />
-        <span className="font-mono text-[10px] uppercase tracking-widest text-bt-dim">
-          NO ART // APP {appid}
+        <span className="font-sans text-[11px] text-bt-dim font-medium">
+          No art · app {appid}
         </span>
       </div>
     );
@@ -291,13 +291,13 @@ function BrowseGameCard({
                 </span>
               )}
               {inCart && (
-                <span className="px-2 py-0.5 bg-white text-black font-mono text-[10px] font-bold uppercase tracking-wider shadow">
+                <span className="px-2 py-0.5 bg-white text-black font-sans text-[11px] font-bold shadow">
                   In cart
                 </span>
               )}
               {claim && (
-                <span className="px-2 py-0.5 bg-bt-red text-white font-mono text-[10px] font-bold uppercase tracking-wider shadow">
-                  CLAIMED
+                <span className="px-2 py-0.5 bg-bt-red text-white font-sans text-[11px] font-bold shadow">
+                  Claimed
                 </span>
               )}
             </div>
@@ -306,7 +306,7 @@ function BrowseGameCard({
               <div className="absolute bottom-2 left-2">
                 <span
                   data-keep-white="true"
-                  className="px-2 py-0.5 bg-bt-red/95 border border-white/20 text-white font-mono text-[10px] font-bold uppercase tracking-wider shadow"
+                  className="px-2 py-0.5 bg-bt-red/95 border border-white/20 text-white font-sans text-[11px] font-bold shadow"
                 >
                   {wishCount} {wishCount === 1 ? "WANTS" : "WANT"} THIS
                 </span>
@@ -316,27 +316,27 @@ function BrowseGameCard({
 
           <div className="p-4 sm:p-5 flex-1 flex flex-col justify-between gap-3.5 w-full">
             <div className="space-y-2.5">
-              <h4 className="font-display text-lg sm:text-xl leading-tight text-white group-hover:text-bt-red transition-colors line-clamp-2">
+              <h4 className="font-condensed font-bold text-lg sm:text-xl leading-tight text-white group-hover:text-bt-red transition-colors line-clamp-2">
                 {game.name}
               </h4>
 
               <div className="flex flex-wrap items-center gap-2">
                 {game.isFree ? (
-                  <span className="px-2 py-1 bg-emerald-500/15 border border-emerald-500/40 text-emerald-300 font-mono text-[10px] uppercase tracking-wider">
+                  <span className="px-2 py-1 bg-emerald-500/15 border border-emerald-500/40 text-emerald-300 font-sans text-[11px] font-medium">
                     Free to Play
                   </span>
                 ) : game.familySharingSupported ? (
-                  <span className="px-2 py-1 bg-emerald-500/15 border border-emerald-500/40 text-emerald-300 font-mono text-[10px] uppercase tracking-wider inline-flex items-center gap-1">
+                  <span className="px-2 py-1 bg-emerald-500/15 border border-emerald-500/40 text-emerald-300 font-sans text-[11px] inline-flex items-center gap-1 font-medium">
                     <CheckCircle2 className="w-3 h-3" /> Family Share
                   </span>
                 ) : (
-                  <span className="px-2 py-1 bg-bt-red/15 border border-bt-red/40 text-red-200 font-mono text-[10px] uppercase tracking-wider inline-flex items-center gap-1">
+                  <span className="px-2 py-1 bg-bt-red/15 border border-bt-red/40 text-red-200 font-sans text-[11px] inline-flex items-center gap-1 font-medium">
                     <ShieldAlert className="w-3 h-3 text-bt-red" /> No Sharing
                   </span>
                 )}
 
                 {owners.length > 0 && (
-                  <span className="px-2 py-1 bg-sky-500/15 border border-sky-500/40 text-sky-200 font-mono text-[10px] uppercase tracking-wider inline-flex items-center gap-1">
+                  <span className="px-2 py-1 bg-sky-500/15 border border-sky-500/40 text-sky-200 font-sans text-[11px] inline-flex items-center gap-1 font-medium">
                     <Users className="w-3 h-3" />
                     {owners.length === 1
                       ? `Owned: ${owners[0]}`
@@ -347,7 +347,7 @@ function BrowseGameCard({
 
               {wishedBy && wishedBy.length > 0 && (
                 <div className="flex flex-wrap items-center gap-1.5 pt-0.5">
-                  <span className="inline-flex items-center gap-1 font-mono text-[10px] uppercase tracking-wider text-pink-300/90">
+                  <span className="inline-flex items-center gap-1 font-sans text-[11px] text-pink-300/90 font-medium">
                     <Heart className="h-3 w-3 fill-pink-400/80 text-pink-400" />
                     Wishlisted by
                   </span>
@@ -356,7 +356,7 @@ function BrowseGameCard({
                     return (
                       <span
                         key={w.memberId}
-                        className="inline-flex items-center gap-1 bg-bt-bg border border-bt-border pr-1.5 text-[10px] font-mono text-white"
+                        className="inline-flex items-center gap-1 bg-bt-bg border border-bt-border pr-1.5 text-[11px] font-sans text-white"
                       >
                         {avatar ? (
                           // eslint-disable-next-line @next/next/no-img-element
@@ -384,19 +384,19 @@ function BrowseGameCard({
                       {game.finalFormatted}
                     </span>
                     {game.discountPercent > 0 && game.initialFormatted && (
-                      <span className="font-mono text-[11px] text-bt-dim line-through truncate">
+                      <span className="font-sans text-[11px] text-bt-dim line-through truncate">
                         {game.initialFormatted}
                       </span>
                     )}
                   </>
                 ) : (
-                  <span className="font-mono text-xs text-bt-muted">
+                  <span className="font-sans text-xs text-bt-muted">
                     Price unavailable
                   </span>
                 )}
               </div>
 
-              <span className="font-mono text-[10px] uppercase tracking-wider text-bt-dim group-hover:text-white transition-colors shrink-0">
+              <span className="font-sans text-[11px] text-bt-dim group-hover:text-white transition-colors shrink-0 font-medium">
                 Inspect →
               </span>
             </div>
@@ -1115,16 +1115,16 @@ export function GameCheckerCard({
         <div className="bg-bt-surface p-6 sm:p-7 space-y-5">
           <div className="flex flex-wrap items-center justify-between gap-3">
             <div>
-              <div className="font-mono text-[10px] uppercase tracking-[0.2em] text-bt-red">
-                PRE-PURCHASE &amp; DISCOUNT CHECKER // {regionInfo.label}
+              <div className="font-sans text-[11px] text-bt-red font-medium">
+                Pre-purchase &amp; discount checker · {regionInfo.label}
               </div>
               <h2 className="font-display text-2xl sm:text-3xl tracking-wide text-white mt-1">
                 SHOULD YOU BUY THIS GAME?
               </h2>
             </div>
             <span className="p5-tag bg-bt-elevated border border-bt-border px-3 py-1 text-bt-muted">
-              <span className="p5-unskew inline-block font-mono text-[10px] uppercase tracking-widest">
-                LIVE STEAM STORE + FAMILY OVERLAP
+              <span className="p5-unskew inline-block font-sans text-[11px] font-medium">
+                Live Steam store + family overlap
               </span>
             </span>
           </div>
@@ -1186,14 +1186,14 @@ export function GameCheckerCard({
                   <div className="absolute top-3 left-3 flex flex-wrap items-center gap-2">
                     {result.priceOverview &&
                       result.priceOverview.discountPercent > 0 && (
-                        <span className="px-2.5 py-1 bg-emerald-500 text-black font-mono text-xs font-extrabold tracking-tight shadow-md inline-flex items-center gap-1">
+                        <span className="px-2.5 py-1 bg-emerald-500 text-black font-sans text-xs font-extrabold tracking-tight shadow-md inline-flex items-center gap-1">
                           <Tag className="w-3.5 h-3.5" />-
                           {result.priceOverview.discountPercent}%
                         </span>
                       )}
                     {resultClaim && (
-                      <span className="px-2.5 py-1 bg-bt-red text-white font-mono text-[11px] font-bold uppercase tracking-wider shadow-md">
-                        CLAIMED BY {resultClaim.byName.toUpperCase()}
+                      <span className="px-2.5 py-1 bg-bt-red text-white font-sans text-[11px] font-bold shadow-md">
+                        Claimed by {resultClaim.byName.toUpperCase()}
                       </span>
                     )}
                   </div>
@@ -1225,22 +1225,22 @@ export function GameCheckerCard({
 
                 <div className="p-4 sm:p-5 space-y-3 flex-1 flex flex-col justify-between">
                   <div className="flex items-center justify-between gap-2">
-                    <span className="font-mono text-xs text-bt-dim">
+                    <span className="font-sans text-xs text-bt-dim">
                       APPID {result.appid}
                     </span>
                     <a
                       href={result.storeUrl}
                       target="_blank"
                       rel="noreferrer"
-                      className="inline-flex items-center gap-1 font-mono text-xs text-bt-red hover:underline"
+                      className="inline-flex items-center gap-1 font-sans text-xs text-bt-red hover:underline"
                     >
                       Steam Store <ExternalLink className="w-3 h-3" />
                     </a>
                   </div>
 
                   <div className="border-t border-bt-border/70 pt-3">
-                    <div className="font-mono text-[10px] uppercase tracking-wider text-bt-dim mb-1">
-                      CURRENT PRICE ({STEAM_REGIONS[result.region].code.toUpperCase()})
+                    <div className="font-sans text-[11px] text-bt-dim mb-1 font-medium">
+                      Current price ({STEAM_REGIONS[result.region].code.toUpperCase()})
                     </div>
                     {result.isFree ? (
                       <div className="font-display text-3xl text-emerald-400">
@@ -1249,7 +1249,7 @@ export function GameCheckerCard({
                     ) : result.priceOverview ? (
                       <div className="flex items-baseline gap-2.5 flex-wrap">
                         {result.priceOverview.discountPercent > 0 && (
-                          <span className="px-2 py-0.5 bg-emerald-500/20 border border-emerald-500/50 text-emerald-300 font-mono text-xs font-bold inline-flex items-center gap-1">
+                          <span className="px-2 py-0.5 bg-emerald-500/20 border border-emerald-500/50 text-emerald-300 font-sans text-xs font-bold inline-flex items-center gap-1">
                             <Tag className="w-3 h-3" />-
                             {result.priceOverview.discountPercent}%
                           </span>
@@ -1259,13 +1259,13 @@ export function GameCheckerCard({
                         </span>
                         {result.priceOverview.discountPercent > 0 &&
                           result.priceOverview.initialFormatted && (
-                            <span className="font-mono text-xs text-bt-dim line-through">
+                            <span className="font-sans text-xs text-bt-dim line-through">
                               {result.priceOverview.initialFormatted}
                             </span>
                           )}
                       </div>
                     ) : (
-                      <div className="font-mono text-xs text-bt-muted">
+                      <div className="font-sans text-xs text-bt-muted">
                         Price unavailable in this region
                       </div>
                     )}
@@ -1276,8 +1276,8 @@ export function GameCheckerCard({
                     if (deals.length === 0) return null;
                     return (
                       <div className="border-t border-bt-border/70 pt-3 space-y-2">
-                        <div className="font-mono text-[10px] uppercase tracking-wider text-bt-dim">
-                          CHECK AUTHORIZED STORES
+                        <div className="font-sans text-[11px] text-bt-dim font-medium">
+                          Check authorized stores
                         </div>
                         <div className="flex flex-wrap gap-1.5">
                           {deals.map((deal) => (
@@ -1286,14 +1286,14 @@ export function GameCheckerCard({
                               href={deal.url}
                               target="_blank"
                               rel="noopener noreferrer sponsored"
-                              className="inline-flex items-center gap-1 px-2 py-1 bg-bt-bg border border-bt-border hover:border-bt-red font-mono text-[10px] uppercase tracking-wider text-white transition-colors"
+                              className="inline-flex items-center gap-1 px-2 py-1 bg-bt-bg border border-bt-border hover:border-bt-red font-sans text-[11px] text-white transition-colors font-medium"
                             >
                               {deal.label}
                               <ExternalLink className="w-2.5 h-2.5 text-bt-red" />
                             </a>
                           ))}
                         </div>
-                        <p className="font-mono text-[10px] text-bt-dim leading-snug">
+                        <p className="font-sans text-[11px] text-bt-dim leading-snug">
                           Affiliate disclosure: SteamFT may earn a small commission at no extra cost to you.
                         </p>
                       </div>
@@ -1312,20 +1312,20 @@ export function GameCheckerCard({
                     <div className="mt-2.5 flex flex-wrap items-center gap-2">
                       {result.isFree ? (
                         <span className="p5-tag bg-emerald-500/15 border border-emerald-500/40 px-3 py-1 text-emerald-300">
-                          <span className="p5-unskew inline-flex items-center gap-1.5 font-mono text-[10px] font-bold uppercase tracking-wider">
+                          <span className="p5-unskew inline-flex items-center gap-1.5 font-sans text-[11px] font-bold">
                             <CheckCircle2 className="w-3.5 h-3.5" /> Free to Play
                           </span>
                         </span>
                       ) : result.familySharingSupported ? (
                         <span className="p5-tag bg-emerald-500/15 border border-emerald-500/40 px-3 py-1 text-emerald-300">
-                          <span className="p5-unskew inline-flex items-center gap-1.5 font-mono text-[10px] font-bold uppercase tracking-wider">
+                          <span className="p5-unskew inline-flex items-center gap-1.5 font-sans text-[11px] font-bold">
                             <CheckCircle2 className="w-3.5 h-3.5" /> Family
                             Sharing Supported
                           </span>
                         </span>
                       ) : (
                         <span className="p5-tag bg-bt-red/15 border border-bt-red/50 px-3 py-1 text-red-200">
-                          <span className="p5-unskew inline-flex items-center gap-1.5 font-mono text-[10px] font-bold uppercase tracking-wider">
+                          <span className="p5-unskew inline-flex items-center gap-1.5 font-sans text-[11px] font-bold">
                             <ShieldAlert className="w-3.5 h-3.5 text-bt-red" />{" "}
                             Opted Out of Family Sharing
                           </span>
@@ -1340,7 +1340,7 @@ export function GameCheckerCard({
                   <button
                     type="button"
                     onClick={() => toggleStar(toEnrichedStoreGame(result))}
-                    className={`px-3 py-1.5 border font-mono text-xs uppercase tracking-wider inline-flex items-center gap-1.5 shrink-0 transition-colors cursor-pointer ${
+                    className={`px-3 py-1.5 border font-sans text-xs inline-flex items-center gap-1.5 shrink-0 transition-colors cursor-pointer ${
                       resultStarred
                         ? "bg-amber-400/15 border-amber-400/70 text-amber-300 font-bold"
                         : "bg-bt-surface border-bt-border text-bt-muted hover:text-white hover:border-amber-400/60"
@@ -1381,7 +1381,7 @@ export function GameCheckerCard({
                       <button
                         type="button"
                         onClick={() => handleUnclaim(result.appid)}
-                        className="px-3.5 py-2.5 bg-bt-surface hover:border-bt-red border border-bt-border font-mono text-xs uppercase tracking-wider text-bt-muted hover:text-white transition-colors cursor-pointer"
+                        className="px-3.5 py-2.5 bg-bt-surface hover:border-bt-red border border-bt-border font-sans text-xs text-bt-muted hover:text-white transition-colors cursor-pointer font-medium"
                       >
                         Unclaim
                       </button>
@@ -1420,9 +1420,9 @@ export function GameCheckerCard({
                 </div>
 
                 <div className="border-t border-bt-border pt-4 space-y-3">
-                  <div className="font-mono text-[10px] uppercase tracking-[0.18em] text-bt-dim flex items-center gap-1.5">
+                  <div className="font-sans text-[11px] text-bt-dim flex items-center gap-1.5 font-medium">
                     <Users className="w-3.5 h-3.5 text-bt-red" /> FAMILY
-                    OWNERSHIP CHECK
+                    Ownership check
                   </div>
 
                   {ownership.activeOwners.length > 0 ? (
@@ -1436,7 +1436,7 @@ export function GameCheckerCard({
                         {ownership.activeOwners.map((owner) => (
                           <span
                             key={owner.member.id}
-                            className="px-2.5 py-1 bg-bt-surface border border-bt-border text-xs font-mono text-white"
+                            className="px-2.5 py-1 bg-bt-surface border border-bt-border text-xs font-sans text-white"
                           >
                             {owner.personaName || owner.member.name}
                           </span>
@@ -1454,7 +1454,7 @@ export function GameCheckerCard({
                   )}
 
                   {ownership.waitlistOwners.length > 0 && (
-                    <div className="text-xs font-mono text-bt-muted">
+                    <div className="text-xs font-sans text-bt-muted">
                       Waitlist owners:{" "}
                       <span className="text-white">
                         {ownership.waitlistOwners
@@ -1473,7 +1473,7 @@ export function GameCheckerCard({
                 {activeLibraries.length > 0 && (
                   <div ref={rouletteRef} className="space-y-3.5">
                     <div className="flex flex-wrap items-center justify-between gap-2">
-                      <div className="font-mono text-[10px] uppercase tracking-[0.18em] text-bt-dim flex items-center gap-1.5">
+                      <div className="font-sans text-[11px] text-bt-dim flex items-center gap-1.5 font-medium">
                         <Dices className="w-3.5 h-3.5 text-bt-red" /> WHO BUYS
                         THIS? // BUYER ROULETTE
                       </div>
@@ -1484,7 +1484,7 @@ export function GameCheckerCard({
                             type="button"
                             onClick={handleToggleExcludeOwners}
                             aria-pressed={excludeOwnersFromRoulette}
-                            className={`px-2.5 py-1 border font-mono text-[10px] uppercase tracking-wider transition-colors cursor-pointer ${
+                            className={`px-2.5 py-1 border font-sans text-[10px] transition-colors cursor-pointer ${
                               excludeOwnersFromRoulette
                                 ? "bg-emerald-500/15 border-emerald-500/50 text-emerald-300 font-bold"
                                 : "bg-bt-bg border-bt-border text-bt-muted hover:text-white"
@@ -1503,7 +1503,7 @@ export function GameCheckerCard({
                           <button
                             type="button"
                             onClick={() => handleModeChange("fairness")}
-                            className={`px-2.5 py-1 font-mono text-[10px] uppercase tracking-wider inline-flex items-center gap-1 transition-colors cursor-pointer ${
+                            className={`px-2.5 py-1 font-sans text-[10px] inline-flex items-center gap-1 transition-colors cursor-pointer ${
                               rouletteMode === "fairness"
                                 ? "bg-bt-red text-white font-bold"
                                 : "text-bt-muted hover:text-white"
@@ -1514,7 +1514,7 @@ export function GameCheckerCard({
                           <button
                             type="button"
                             onClick={() => handleModeChange("equal")}
-                            className={`px-2.5 py-1 font-mono text-[10px] uppercase tracking-wider transition-colors cursor-pointer ${
+                            className={`px-2.5 py-1 font-sans text-[10px] transition-colors cursor-pointer ${
                               rouletteMode === "equal"
                                 ? "bg-bt-red text-white font-bold"
                                 : "text-bt-muted hover:text-white"
@@ -1557,7 +1557,7 @@ export function GameCheckerCard({
                                   }`}
                                 />
                               ) : (
-                                <div className="w-7 h-7 shrink-0 bg-bt-elevated border border-bt-border flex items-center justify-center font-mono text-[10px] font-bold text-bt-muted">
+                                <div className="w-7 h-7 shrink-0 bg-bt-elevated border border-bt-border flex items-center justify-center font-sans text-[11px] font-bold text-bt-muted">
                                   {entry.displayName.slice(0, 2).toUpperCase()}
                                 </div>
                               )}
@@ -1610,7 +1610,7 @@ export function GameCheckerCard({
                         )}
                       </button>
 
-                      <span className="font-mono text-[11px] text-bt-muted">
+                      <span className="font-sans text-[11px] text-bt-muted">
                         {rouletteMode === "fairness"
                           ? "Members behind group average carry higher odds"
                           : "Every active member has equal odds"}
@@ -1634,7 +1634,7 @@ export function GameCheckerCard({
                               </div>
                             )}
                             <div className="min-w-0">
-                              <div className="font-mono text-[10px] uppercase tracking-[0.2em] text-white/85 flex items-center gap-1.5">
+                              <div className="font-sans text-[11px] text-white/85 flex items-center gap-1.5 font-medium">
                                 <Trophy className="w-3 h-3 shrink-0" />
                                 ROULETTE VERDICT // {selectedWinner.oddsLabel}{" "}
                                 ODDS
@@ -1648,7 +1648,7 @@ export function GameCheckerCard({
                           <button
                             type="button"
                             onClick={spinRoulette}
-                            className="px-3 py-1.5 bg-black/25 hover:bg-black/40 border border-white/40 font-mono text-[11px] font-bold uppercase tracking-wider text-white inline-flex items-center gap-1.5 shrink-0 cursor-pointer transition-colors"
+                            className="px-3 py-1.5 bg-black/25 hover:bg-black/40 border border-white/40 font-sans text-[11px] font-bold text-white inline-flex items-center gap-1.5 shrink-0 cursor-pointer transition-colors"
                           >
                             <RotateCcw className="w-3.5 h-3.5" /> Spin Again
                           </button>
@@ -1666,8 +1666,8 @@ export function GameCheckerCard({
                         : ""
                     } space-y-2`}
                   >
-                    <div className="font-mono text-[10px] uppercase tracking-[0.18em] text-bt-dim">
-                      OTHER STORE MATCHES
+                    <div className="font-sans text-[11px] text-bt-dim font-medium">
+                      Other store matches
                     </div>
                     <div className="flex flex-wrap gap-2">
                       {result.alternatives
@@ -1715,7 +1715,7 @@ export function GameCheckerCard({
               <Flame className="w-4 h-4" />
               Popular Steam Discounts
               {discounts.length > 0 && (
-                <span className="font-mono text-[10px] px-1.5 py-0.5 bg-black/25">
+                <span className="font-sans text-[11px] px-1.5 py-0.5 bg-black/25">
                   {discounts.length}
                 </span>
               )}
@@ -1735,7 +1735,7 @@ export function GameCheckerCard({
               <Gift className="w-4 h-4" />
               Family Wishlists
               {wishlists.length > 0 && (
-                <span className="font-mono text-[10px] px-1.5 py-0.5 bg-black/25">
+                <span className="font-sans text-[11px] px-1.5 py-0.5 bg-black/25">
                   {wishlists.length}
                 </span>
               )}
@@ -1768,7 +1768,7 @@ export function GameCheckerCard({
               type="button"
               onClick={() => setHideOwnedFilter((prev) => !prev)}
               aria-pressed={hideOwnedFilter}
-              className={`px-2.5 py-1.5 border font-mono text-[10px] uppercase tracking-wider transition-colors cursor-pointer ${
+              className={`px-2.5 py-1.5 border font-sans text-[10px] transition-colors cursor-pointer ${
                 hideOwnedFilter
                   ? "bg-bt-red/20 border-bt-red text-white font-bold"
                   : "bg-bt-bg border-bt-border text-bt-muted hover:text-white hover:border-bt-red/60"
@@ -1780,7 +1780,7 @@ export function GameCheckerCard({
               type="button"
               onClick={() => setFamilyShareOnlyFilter((prev) => !prev)}
               aria-pressed={familyShareOnlyFilter}
-              className={`px-2.5 py-1.5 border font-mono text-[10px] uppercase tracking-wider transition-colors cursor-pointer ${
+              className={`px-2.5 py-1.5 border font-sans text-[10px] transition-colors cursor-pointer ${
                 familyShareOnlyFilter
                   ? "bg-emerald-500/20 border-emerald-500/60 text-emerald-300 font-bold"
                   : "bg-bt-bg border-bt-border text-bt-muted hover:text-white hover:border-emerald-500/50"
@@ -1788,7 +1788,7 @@ export function GameCheckerCard({
             >
               Family Share Only
             </button>
-            <label className="inline-flex items-center gap-1.5 border border-bt-border bg-bt-bg px-2 py-1 font-mono text-[10px] uppercase tracking-wider text-bt-muted focus-within:border-bt-red/70">
+            <label className="inline-flex items-center gap-1.5 border border-bt-border bg-bt-bg px-2 py-1 font-sans text-[11px] text-bt-muted focus-within:border-bt-red/70 font-medium">
               Max {regionInfo.symbol}
               <input
                 type="text"
@@ -1800,7 +1800,7 @@ export function GameCheckerCard({
                 className="w-12 bg-transparent text-white placeholder:text-bt-dim outline-none"
               />
             </label>
-            <label className="inline-flex items-center gap-1.5 border border-bt-border bg-bt-bg px-2 py-1 font-mono text-[10px] uppercase tracking-wider text-bt-muted focus-within:border-bt-red/70">
+            <label className="inline-flex items-center gap-1.5 border border-bt-border bg-bt-bg px-2 py-1 font-sans text-[11px] text-bt-muted focus-within:border-bt-red/70 font-medium">
               <ArrowUpDown className="h-3 w-3" />
               <span className="sr-only">Sort games</span>
               <select
@@ -1815,7 +1815,7 @@ export function GameCheckerCard({
                 ))}
               </select>
             </label>
-            <span className="hidden sm:inline font-mono text-[10px] uppercase tracking-[0.18em] text-bt-dim pl-1">
+            <span className="hidden sm:inline font-sans text-[11px] text-bt-dim pl-1 font-medium">
               {regionInfo.code.toUpperCase()}
             </span>
           </div>
@@ -1833,7 +1833,7 @@ export function GameCheckerCard({
                   />
                   <div className="flex items-center gap-3">
                     <span className="p5-tag bg-white px-2 py-0.5">
-                      <span className="p5-unskew font-mono text-[10px] font-bold uppercase tracking-[0.2em] text-black">
+                      <span className="p5-unskew font-sans text-[11px] font-bold text-black">
                         Live
                       </span>
                     </span>
@@ -1841,7 +1841,7 @@ export function GameCheckerCard({
                       <div className="font-display text-2xl leading-none tracking-wide text-white uppercase">
                         {activeSale.name}
                       </div>
-                      <div className="mt-1 font-mono text-[11px] text-bt-muted">
+                      <div className="mt-1 font-sans text-[11px] text-bt-muted">
                         Ends{" "}
                         {activeSale.endsAt.toLocaleDateString(undefined, {
                           day: "numeric",
@@ -1864,7 +1864,7 @@ export function GameCheckerCard({
               </div>
             )}
             {(hasAffiliatePartners() || Boolean(getTipJarUrl())) && (
-              <div className="border border-bt-border/80 bg-bt-surface/60 px-3.5 py-2 flex flex-wrap items-center justify-between gap-2 text-[11px] font-mono text-bt-muted">
+              <div className="border border-bt-border/80 bg-bt-surface/60 px-3.5 py-2 flex flex-wrap items-center justify-between gap-2 text-[11px] font-sans text-bt-muted">
                 <span>
                   {hasAffiliatePartners()
                     ? "Affiliate disclosure: Partner store links inside game details may earn a small commission at no extra cost to you."
@@ -1885,7 +1885,7 @@ export function GameCheckerCard({
             {discountsLoading ? (
               <div className="py-12 flex flex-col items-center justify-center gap-3 text-bt-muted">
                 <Loader2 className="w-6 h-6 animate-spin text-bt-red" />
-                <span className="font-mono text-xs uppercase tracking-wider">
+                <span className="font-sans text-xs font-medium">
                   Fetching live Steam discounts ({regionInfo.code.toUpperCase()})...
                 </span>
               </div>
@@ -1898,7 +1898,7 @@ export function GameCheckerCard({
                 <button
                   type="button"
                   onClick={() => void fetchDiscounts(region)}
-                  className="px-3 py-1.5 bg-bt-surface border border-bt-border hover:border-bt-red font-mono text-xs uppercase tracking-wider text-white cursor-pointer"
+                  className="px-3 py-1.5 bg-bt-surface border border-bt-border hover:border-bt-red font-sans text-xs text-white cursor-pointer font-medium"
                 >
                   Retry
                 </button>
@@ -1916,7 +1916,7 @@ export function GameCheckerCard({
                   <button
                     type="button"
                     onClick={clearBrowserFilters}
-                    className="px-3 py-1.5 bg-bt-red text-white font-mono text-xs uppercase tracking-wider cursor-pointer"
+                    className="px-3 py-1.5 bg-bt-red text-white font-sans text-xs cursor-pointer font-medium"
                   >
                     Clear Filters
                   </button>
@@ -1949,7 +1949,7 @@ export function GameCheckerCard({
         {activeTab === "wishlists" && (
           <div className="space-y-4">
             {wishlistPrivateMembers.length > 0 && (
-              <div className="border border-bt-border bg-bt-surface/70 px-3.5 py-2.5 flex items-center gap-2 text-xs font-mono text-bt-muted">
+              <div className="border border-bt-border bg-bt-surface/70 px-3.5 py-2.5 flex items-center gap-2 text-xs font-sans text-bt-muted">
                 <Lock className="w-3.5 h-3.5 text-bt-dim shrink-0" />
                 <span>
                   Private or empty Steam wishlist:{" "}
@@ -1967,7 +1967,7 @@ export function GameCheckerCard({
             ) : wishlistsLoading ? (
               <div className="py-12 flex flex-col items-center justify-center gap-3 text-bt-muted">
                 <Loader2 className="w-6 h-6 animate-spin text-bt-red" />
-                <span className="font-mono text-xs uppercase tracking-wider">
+                <span className="font-sans text-xs font-medium">
                   Scanning family Steam wishlists...
                 </span>
               </div>
@@ -1982,7 +1982,7 @@ export function GameCheckerCard({
                   onClick={() =>
                     void fetchWishlists(region, wishlistMembersPayload)
                   }
-                  className="px-3 py-1.5 bg-bt-surface border border-bt-border hover:border-bt-red font-mono text-xs uppercase tracking-wider text-white cursor-pointer"
+                  className="px-3 py-1.5 bg-bt-surface border border-bt-border hover:border-bt-red font-sans text-xs text-white cursor-pointer font-medium"
                 >
                   Retry
                 </button>
@@ -2000,7 +2000,7 @@ export function GameCheckerCard({
                   <button
                     type="button"
                     onClick={clearBrowserFilters}
-                    className="px-3 py-1.5 bg-bt-red text-white font-mono text-xs uppercase tracking-wider cursor-pointer"
+                    className="px-3 py-1.5 bg-bt-red text-white font-sans text-xs cursor-pointer font-medium"
                   >
                     Clear Filters
                   </button>
@@ -2053,7 +2053,7 @@ export function GameCheckerCard({
                   <button
                     type="button"
                     onClick={clearBrowserFilters}
-                    className="px-3 py-1.5 bg-bt-red text-white font-mono text-xs uppercase tracking-wider cursor-pointer"
+                    className="px-3 py-1.5 bg-bt-red text-white font-sans text-xs cursor-pointer font-medium"
                   >
                     Clear Filters
                   </button>

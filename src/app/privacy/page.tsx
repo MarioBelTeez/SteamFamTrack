@@ -26,16 +26,16 @@ export default function PrivacyPage() {
             <ArrowLeft className="h-4 w-4 text-bt-red" />
             <span>Back to SteamFamTrack</span>
           </Link>
-          <span className="font-mono text-[10px] uppercase tracking-[0.2em] text-bt-dim">
-            PRIVACY &amp; API COMPLIANCE
+          <span className="font-sans text-[11px] text-bt-dim font-medium">
+            Privacy &amp; API compliance
           </span>
         </div>
       </header>
 
       <main className="relative z-10 mx-auto w-full max-w-4xl flex-1 px-4 sm:px-6 py-10 space-y-6">
         <div className="space-y-2 border-b border-bt-border pb-6">
-          <div className="font-mono text-[11px] uppercase tracking-[0.2em] text-bt-red">
-            TRANSPARENCY // STEAM WEB API
+          <div className="font-sans text-[11px] text-bt-red font-medium">
+            Transparency · Steam Web API
           </div>
           <h1 className="font-display text-4xl sm:text-5xl tracking-wider uppercase text-white leading-none">
             Privacy &amp; Data Policy

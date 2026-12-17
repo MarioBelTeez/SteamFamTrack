@@ -39,7 +39,7 @@ async function SavedFamilyContent({ params }: PageProps) {
                 <Lock className="h-5 w-5" />
               </div>
               <div>
-                <p className="font-mono text-[10px] uppercase tracking-[0.2em] text-bt-red">
+                <p className="font-sans text-[11px] text-bt-red font-medium">
                   Access Restricted
                 </p>
                 <h1 className="font-display text-2xl uppercase tracking-wide text-white">
@@ -80,7 +80,7 @@ async function SavedFamilyContent({ params }: PageProps) {
                 </a>
                 <Link
                   href="/"
-                  className="inline-flex items-center justify-center gap-1.5 font-mono text-xs uppercase tracking-wider text-bt-muted hover:text-white py-2 transition-colors"
+                  className="inline-flex items-center justify-center gap-1.5 font-sans text-xs text-bt-muted hover:text-white py-2 transition-colors font-medium"
                 >
                   <ArrowLeft className="h-3.5 w-3.5" />
                   <span>Back to Launchpad</span>
@@ -108,7 +108,7 @@ export default function SavedFamilyPage({ params }: PageProps) {
   return (
     <Suspense
       fallback={
-        <div className="min-h-screen flex flex-col items-center justify-center gap-3 bg-bt-bg text-bt-muted font-mono text-xs uppercase tracking-widest px-6">
+        <div className="min-h-screen flex flex-col items-center justify-center gap-3 bg-bt-bg text-bt-muted font-sans text-xs px-6 font-medium">
           <Loader2 className="h-7 w-7 animate-spin text-bt-red" />
           <span>Loading saved Steam Family...</span>
         </div>

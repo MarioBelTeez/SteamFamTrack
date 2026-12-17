@@ -875,7 +875,7 @@ export function FamilyLaunchpad({
 
     if (v.status === "loading") {
       return (
-        <div className="mt-2 flex items-center gap-2 border-t border-bt-border/60 pt-2 font-mono text-[11px] text-bt-muted">
+        <div className="mt-2 flex items-center gap-2 border-t border-bt-border/60 pt-2 font-sans text-[11px] text-bt-muted">
           <Loader2 className="h-3.5 w-3.5 animate-spin text-bt-red shrink-0" />
           <span>Resolving Steam profile &amp; game visibility...</span>
         </div>
@@ -884,7 +884,7 @@ export function FamilyLaunchpad({
 
     if (v.status === "error") {
       return (
-        <div className="mt-2 flex items-center gap-2 border-t border-bt-red/30 pt-2 font-mono text-[11px] text-bt-red">
+        <div className="mt-2 flex items-center gap-2 border-t border-bt-red/30 pt-2 font-sans text-[11px] text-bt-red">
           <XCircle className="h-3.5 w-3.5 shrink-0" />
           <span className="truncate" title={v.message}>
             {v.message ?? "Profile lookup failed"}
@@ -904,22 +904,22 @@ export function FamilyLaunchpad({
               className="h-6 w-6 shrink-0 object-cover border border-bt-border"
             />
           ) : (
-            <div className="h-6 w-6 shrink-0 border border-bt-border bg-bt-bg flex items-center justify-center font-mono text-[10px] text-bt-muted">
+            <div className="h-6 w-6 shrink-0 border border-bt-border bg-bt-bg flex items-center justify-center font-sans text-[11px] text-bt-muted">
               {(v.personaName || row.name || "ST").slice(0, 2).toUpperCase()}
             </div>
           )}
-          <span className="font-mono text-xs text-white truncate">
+          <span className="font-sans text-xs text-white truncate">
             {v.personaName || row.name || v.steamId64}
           </span>
           {v.steamId64 && (
-            <span className="hidden md:inline font-mono text-[10px] text-bt-dim">
+            <span className="hidden md:inline font-sans text-[11px] text-bt-dim">
               {v.steamId64}
             </span>
           )}
         </div>
 
         {v.status === "public" ? (
-          <span className="inline-flex items-center gap-1.5 border border-emerald-500/40 bg-emerald-950/60 px-2 py-0.5 font-mono text-[10px] font-semibold uppercase tracking-wider text-emerald-300">
+          <span className="inline-flex items-center gap-1.5 border border-emerald-500/40 bg-emerald-950/60 px-2 py-0.5 font-sans text-[11px] font-semibold text-emerald-300">
             <CheckCircle2 className="h-3 w-3 shrink-0" />
             {typeof v.gameCount === "number"
               ? `PUBLIC · ${v.gameCount} GAMES`
@@ -931,7 +931,7 @@ export function FamilyLaunchpad({
               v.message ||
               "Open Steam Profile -> Edit Profile -> Privacy Settings -> set Game details to Public."
             }
-            className="inline-flex items-center gap-1.5 border border-amber-500/45 bg-amber-950/50 px-2 py-0.5 font-mono text-[10px] font-semibold uppercase tracking-wider text-amber-300"
+            className="inline-flex items-center gap-1.5 border border-amber-500/45 bg-amber-950/50 px-2 py-0.5 font-sans text-[11px] font-semibold text-amber-300"
           >
             <Lock className="h-3 w-3 shrink-0" />
             <span>PRIVATE LIBRARY</span>
@@ -991,7 +991,7 @@ export function FamilyLaunchpad({
             <div className="p5-tag bg-bt-red px-3 py-1">
               <span className="p5-unskew inline-flex items-center gap-1.5 font-condensed text-xs font-bold uppercase tracking-[0.2em] text-white">
                 <Radio className="h-3.5 w-3.5" />
-                LIVE STEAM TELEMETRY
+                Live Steam data
               </span>
             </div>
 
@@ -1023,7 +1023,7 @@ export function FamilyLaunchpad({
                 >
                   <div className="flex items-center gap-2.5">
                     <Icon className="h-3.5 w-3.5 shrink-0 text-bt-red" />
-                    <span className="font-mono text-xs font-semibold uppercase tracking-wider text-white">
+                    <span className="font-sans text-xs font-semibold text-white">
                       <span className="text-bt-red">{item.code}</span>
                       {" // "}
                       {item.label}
@@ -1047,7 +1047,7 @@ export function FamilyLaunchpad({
                     ACCOUNT-BASED ACCESS
                   </span>
                 </div>
-                <span className="p5-tag bg-bt-elevated border border-bt-border px-2 py-0.5 font-mono text-[10px] uppercase tracking-wider text-bt-muted">
+                <span className="p5-tag bg-bt-elevated border border-bt-border px-2 py-0.5 font-sans text-[11px] text-bt-muted font-medium">
                   <span className="p5-unskew inline-block">
                     {steamUser ? "STEAM SYNC" : "PREVIEW MODE"}
                   </span>
@@ -1065,11 +1065,11 @@ export function FamilyLaunchpad({
                         className="h-6 w-6 shrink-0 object-cover border border-emerald-500/50"
                       />
                     ) : (
-                      <div className="h-6 w-6 shrink-0 border border-emerald-500/50 bg-bt-bg flex items-center justify-center font-mono text-[10px] text-emerald-300">
+                      <div className="h-6 w-6 shrink-0 border border-emerald-500/50 bg-bt-bg flex items-center justify-center font-sans text-[11px] text-emerald-300">
                         {steamUser.personaName.slice(0, 2).toUpperCase()}
                       </div>
                     )}
-                    <span className="truncate font-mono text-xs font-semibold text-white">
+                    <span className="truncate font-sans text-xs font-semibold text-white">
                       Signed in as {steamUser.personaName}
                     </span>
                   </div>
@@ -1079,13 +1079,13 @@ export function FamilyLaunchpad({
                         <div className="flex items-center gap-2 min-w-0">
                           <DiscordMark className="h-4 w-4 shrink-0 text-[#5865F2]" />
                           <div className="min-w-0">
-                            <div className="truncate font-mono text-[11px] font-semibold text-white">
+                            <div className="truncate font-sans text-[11px] font-semibold text-white">
                               Discord Linked
                               {discordLink.discordUsername
                                 ? ` (@${discordLink.discordUsername})`
                                 : ""}
                             </div>
-                            <div className="font-mono text-[10px] text-bt-muted">
+                            <div className="font-sans text-[11px] text-bt-muted">
                               Synced across Web, Bot &amp; Activity
                             </div>
                           </div>
@@ -1095,7 +1095,7 @@ export function FamilyLaunchpad({
                             type="button"
                             onClick={onUnlinkDiscord}
                             disabled={unlinkingDiscord}
-                            className="cursor-pointer inline-flex items-center gap-1 border border-bt-border bg-bt-bg px-2 py-1 font-mono text-[10px] uppercase tracking-wider text-bt-muted hover:border-bt-red hover:text-bt-red transition-colors disabled:opacity-50 disabled:cursor-not-allowed shrink-0"
+                            className="cursor-pointer inline-flex items-center gap-1 border border-bt-border bg-bt-bg px-2 py-1 font-sans text-[11px] text-bt-muted hover:border-bt-red hover:text-bt-red transition-colors disabled:opacity-50 disabled:cursor-not-allowed shrink-0 font-medium"
                           >
                             {unlinkingDiscord ? (
                               <Loader2 className="h-3 w-3 animate-spin" />
@@ -1112,7 +1112,7 @@ export function FamilyLaunchpad({
                           <div className="font-condensed text-xs font-bold uppercase tracking-wider text-white">
                             Link Discord Account
                           </div>
-                          <div className="font-mono text-[10px] text-bt-muted leading-snug">
+                          <div className="font-sans text-[11px] text-bt-muted leading-snug">
                             Sign in via Discord, Bot or Activity anytime
                           </div>
                         </div>
@@ -1128,8 +1128,8 @@ export function FamilyLaunchpad({
                     ))}
                   {savedFamilies.length > 0 && onSelectSavedFamily && (
                     <div className="space-y-2 pt-1">
-                      <div className="font-mono text-[10px] uppercase tracking-[0.18em] text-bt-dim">
-                        YOUR SAVED FAMILIES
+                      <div className="font-sans text-[11px] text-bt-dim font-medium">
+                        Your saved families
                       </div>
                       {savedFamilies.map((fam) => (
                         <button
@@ -1209,7 +1209,7 @@ export function FamilyLaunchpad({
                       <h2 className="font-display text-2xl tracking-wider uppercase text-white leading-none">
                         BUILD YOUR ROSTER (UP TO 6 SLOTS)
                       </h2>
-                      <span className="border border-bt-border bg-bt-elevated px-2 py-0.5 font-mono text-[10px] text-bt-muted">
+                      <span className="border border-bt-border bg-bt-elevated px-2 py-0.5 font-sans text-[11px] text-bt-muted">
                         {draftMembers.length}/6 SLOTS
                       </span>
                     </div>
@@ -1305,7 +1305,7 @@ export function FamilyLaunchpad({
                   <div className="font-condensed text-xs font-bold uppercase tracking-wider text-amber-200">
                     STEAM_API_KEY Missing on Server
                   </div>
-                  <p className="font-mono text-xs text-amber-200/85">
+                  <p className="font-sans text-xs text-amber-200/85">
                     Add <code className="text-white">STEAM_API_KEY</code> to{" "}
                     <code className="text-white">.env.local</code> (or Vercel
                     environment variables) to verify profiles and launch live
@@ -1319,7 +1319,7 @@ export function FamilyLaunchpad({
             {activeError && (
               <div
                 role="alert"
-                className="flex items-start gap-2.5 border border-bt-red/55 border-l-4 border-l-bt-red bg-bt-red/15 px-3.5 py-3 font-mono text-xs text-white"
+                className="flex items-start gap-2.5 border border-bt-red/55 border-l-4 border-l-bt-red bg-bt-red/15 px-3.5 py-3 font-sans text-xs text-white"
               >
                 <XCircle className="h-4 w-4 text-bt-red shrink-0 mt-0.5" />
                 <span>{activeError}</span>
@@ -1350,7 +1350,7 @@ export function FamilyLaunchpad({
                           <span>Discord</span>
                         </a>
                       )}
-                      <span className="font-mono text-[11px] text-bt-muted">
+                      <span className="font-sans text-[11px] text-bt-muted">
                         Auto-loads you + your Steam Friends Picker
                       </span>
                     </div>
@@ -1368,7 +1368,7 @@ export function FamilyLaunchpad({
                         }}
                         aria-label="Enter your Steam URL or ID to load friends"
                         placeholder="Or enter your Steam URL/ID"
-                        className="min-w-0 flex-1 border border-bt-border bg-bt-bg px-2.5 py-1.5 font-mono text-xs text-white placeholder:text-bt-dim focus:border-bt-red focus:outline-none"
+                        className="min-w-0 flex-1 border border-bt-border bg-bt-bg px-2.5 py-1.5 font-sans text-xs text-white placeholder:text-bt-dim focus:border-bt-red focus:outline-none"
                       />
                       <button
                         type="submit"
@@ -1395,7 +1395,7 @@ export function FamilyLaunchpad({
                           className="h-7 w-7 shrink-0 object-cover border border-bt-red/60"
                         />
                       ) : (
-                        <div className="h-7 w-7 shrink-0 border border-bt-border bg-bt-bg flex items-center justify-center font-mono text-[10px] text-bt-muted">
+                        <div className="h-7 w-7 shrink-0 border border-bt-border bg-bt-bg flex items-center justify-center font-sans text-[11px] text-bt-muted">
                           {steamUser.personaName.slice(0, 2).toUpperCase()}
                         </div>
                       )}
@@ -1404,11 +1404,11 @@ export function FamilyLaunchpad({
                           <span className="truncate font-condensed text-xs font-bold uppercase tracking-[0.16em] text-white">
                             Steam Friends Picker
                           </span>
-                          <span className="border border-emerald-500/40 bg-emerald-950/60 px-1.5 py-0.5 font-mono text-[9px] font-semibold uppercase tracking-wider text-emerald-300">
+                          <span className="border border-emerald-500/40 bg-emerald-950/60 px-1.5 py-0.5 font-sans text-[11px] font-semibold text-emerald-300">
                             {steamUser.personaName}
                           </span>
                         </div>
-                        <p className="font-mono text-[10px] text-bt-muted">
+                        <p className="font-sans text-[11px] text-bt-muted">
                           Click friends below to toggle them into Active Slots
                           or Waitlist — zero URL hunting.
                         </p>
@@ -1449,7 +1449,7 @@ export function FamilyLaunchpad({
 
                 {/* Friends Loading State */}
                 {friendsLoading && !friendsLoaded && (
-                  <div className="flex items-center gap-2 border-t border-bt-border/70 pt-3 font-mono text-xs text-bt-muted">
+                  <div className="flex items-center gap-2 border-t border-bt-border/70 pt-3 font-sans text-xs text-bt-muted">
                     <Loader2 className="h-3.5 w-3.5 animate-spin text-bt-red shrink-0" />
                     <span>Loading Steam friends list...</span>
                   </div>
@@ -1459,7 +1459,7 @@ export function FamilyLaunchpad({
                 {friendsError && (
                   <div
                     role="alert"
-                    className="flex items-center gap-2 border border-bt-red/45 bg-bt-red/10 px-3 py-2 font-mono text-xs text-bt-red"
+                    className="flex items-center gap-2 border border-bt-red/45 bg-bt-red/10 px-3 py-2 font-sans text-xs text-bt-red"
                   >
                     <XCircle className="h-3.5 w-3.5 shrink-0" />
                     <span>{friendsError}</span>
@@ -1474,7 +1474,7 @@ export function FamilyLaunchpad({
                       <div className="font-condensed text-xs font-bold uppercase tracking-wider text-amber-200">
                         Steam Friends List is Private
                       </div>
-                      <p className="font-mono text-[11px] text-amber-200/85">
+                      <p className="font-sans text-[11px] text-amber-200/85">
                         {friendsHint ||
                           "Set Steam Profile -> Edit Profile -> Privacy Settings -> Friends List to Public to pick friends visually, or paste profile URLs manually below."}
                       </p>
@@ -1495,7 +1495,7 @@ export function FamilyLaunchpad({
                           onChange={(e) => setFriendSearch(e.target.value)}
                           aria-label="Search Steam friends"
                           placeholder="Search friends..."
-                          className="w-full border border-bt-border bg-bt-bg py-1.5 pl-8 pr-7 font-mono text-xs text-white placeholder:text-bt-dim focus:border-bt-red focus:outline-none"
+                          className="w-full border border-bt-border bg-bt-bg py-1.5 pl-8 pr-7 font-sans text-xs text-white placeholder:text-bt-dim focus:border-bt-red focus:outline-none"
                         />
                         {friendSearch && (
                           <button
@@ -1544,7 +1544,7 @@ export function FamilyLaunchpad({
                       </div>
 
                       {/* Selected Counter */}
-                      <span className="font-mono text-[11px] text-bt-muted whitespace-nowrap">
+                      <span className="font-sans text-[11px] text-bt-muted whitespace-nowrap">
                         <span className="font-semibold text-white">
                           {selectedFriendsCount}
                         </span>{" "}
@@ -1553,14 +1553,14 @@ export function FamilyLaunchpad({
                     </div>
 
                     {pickerNotice && (
-                      <div className="flex items-center gap-2 border border-amber-500/45 bg-amber-950/40 px-3 py-1.5 font-mono text-[11px] text-amber-200">
+                      <div className="flex items-center gap-2 border border-amber-500/45 bg-amber-950/40 px-3 py-1.5 font-sans text-[11px] text-amber-200">
                         <AlertTriangle className="h-3.5 w-3.5 text-amber-400 shrink-0" />
                         <span>{pickerNotice}</span>
                       </div>
                     )}
 
                     {filteredFriends.length === 0 ? (
-                      <div className="border border-dashed border-bt-border bg-bt-bg/60 py-5 text-center font-mono text-xs text-bt-muted">
+                      <div className="border border-dashed border-bt-border bg-bt-bg/60 py-5 text-center font-sans text-xs text-bt-muted">
                         {friends.length === 0
                           ? "No Steam friends found for this profile."
                           : `No friends match "${friendSearch}".`}
@@ -1592,19 +1592,19 @@ export function FamilyLaunchpad({
                                   className="h-8 w-8 shrink-0 object-cover border border-bt-border"
                                 />
                               ) : (
-                                <div className="h-8 w-8 shrink-0 border border-bt-border bg-bt-elevated flex items-center justify-center font-mono text-[10px] text-bt-muted">
+                                <div className="h-8 w-8 shrink-0 border border-bt-border bg-bt-elevated flex items-center justify-center font-sans text-[11px] text-bt-muted">
                                   {friend.personaName
                                     .slice(0, 2)
                                     .toUpperCase()}
                                 </div>
                               )}
                               <div className="min-w-0 flex-1">
-                                <div className="truncate font-mono text-xs text-white leading-tight">
+                                <div className="truncate font-sans text-xs text-white leading-tight">
                                   {friend.personaName}
                                 </div>
                                 {placement ? (
                                   <span
-                                    className={`mt-1 inline-flex items-center gap-1 px-1.5 py-0.5 font-mono text-[9px] font-bold uppercase tracking-wider ${
+                                    className={`mt-1 inline-flex items-center gap-1 px-1.5 py-0.5 font-sans text-[9px] font-bold ${
                                       placement === "active"
                                         ? "bg-bt-red text-white"
                                         : "border border-bt-red/60 bg-bt-bg text-bt-red"
@@ -1616,7 +1616,7 @@ export function FamilyLaunchpad({
                                       : "WAITLIST"}
                                   </span>
                                 ) : (
-                                  <span className="mt-0.5 block font-mono text-[10px] text-bt-dim group-hover:text-bt-muted">
+                                  <span className="mt-0.5 block font-sans text-[11px] text-bt-dim group-hover:text-bt-muted">
                                     Click to add
                                   </span>
                                 )}
@@ -1641,7 +1641,7 @@ export function FamilyLaunchpad({
                       Bulk Paste Steam Profiles (1–6 Lines)
                     </span>
                   </div>
-                  <span className="font-mono text-[11px] text-bt-muted">
+                  <span className="font-sans text-[11px] text-bt-muted">
                     {Math.min(parsedBulkLines.length, 6)} / 6 detected
                     {parsedBulkLines.length > 6
                       ? ` (${parsedBulkLines.length - 6} extra ignored)`
@@ -1657,11 +1657,11 @@ export function FamilyLaunchpad({
                   placeholder={
                     "https://steamcommunity.com/id/yourvanity\nhttps://steamcommunity.com/profiles/76561198012345678\nvanity_username"
                   }
-                  className="w-full border border-bt-border bg-bt-bg p-3 font-mono text-xs text-white placeholder:text-bt-dim focus:border-bt-red focus:outline-none resize-y"
+                  className="w-full border border-bt-border bg-bt-bg p-3 font-sans text-xs text-white placeholder:text-bt-dim focus:border-bt-red focus:outline-none resize-y"
                 />
 
                 <div className="flex flex-wrap items-center justify-between gap-2">
-                  <span className="font-mono text-[10px] uppercase tracking-wider text-bt-dim">
+                  <span className="font-sans text-[11px] text-bt-dim font-medium">
                     Populates active slots ·{" "}
                     {hasApiKey
                       ? "Auto-resolves persona names, avatars & game counts"
@@ -1700,7 +1700,7 @@ export function FamilyLaunchpad({
             <div className="space-y-2">
               <JoinDateGuide />
               {!joinDateCheck.ok && cleanActiveMembers.length > 0 && (
-                <p className={`font-mono text-xs ${guided ? "text-bt-red" : "text-bt-muted"}`}>
+                <p className={`font-sans text-xs ${guided ? "text-bt-red" : "text-bt-muted"}`}>
                   Check the join date for: {joinDateCheck.names.join(", ")}
                 </p>
               )}
@@ -1740,7 +1740,7 @@ export function FamilyLaunchpad({
                         }
                         aria-label={`Slot ${idx + 1} display name`}
                         placeholder="Auto-filled on verify"
-                        className="sm:col-span-3 border border-bt-border bg-bt-bg px-2.5 py-2 font-mono text-xs sm:text-sm text-white placeholder:text-bt-dim focus:border-bt-red focus:outline-none"
+                        className="sm:col-span-3 border border-bt-border bg-bt-bg px-2.5 py-2 font-sans text-xs sm:text-sm text-white placeholder:text-bt-dim focus:border-bt-red focus:outline-none"
                       />
                       <input
                         type="text"
@@ -1780,7 +1780,7 @@ export function FamilyLaunchpad({
                           !isValidJoinDate(m.joinDate, todayLocal)
                         }
                         max={todayLocal}
-                        className="sm:col-span-3 border border-bt-border aria-[invalid=true]:border-bt-red bg-bt-bg px-2 py-2 font-mono text-xs sm:text-sm text-white [color-scheme:dark] focus:border-bt-red focus:outline-none"
+                        className="sm:col-span-3 border border-bt-border aria-[invalid=true]:border-bt-red bg-bt-bg px-2 py-2 font-sans text-xs sm:text-sm text-white [color-scheme:dark] focus:border-bt-red focus:outline-none"
                       />
                       <div
                         className={`${
@@ -1869,7 +1869,7 @@ export function FamilyLaunchpad({
               {waitlistOpen && (
                 <div className="border-t border-bt-border p-3.5 space-y-2">
                   {draftWaitlist.length === 0 ? (
-                    <p className="py-2 text-center font-mono text-xs text-bt-muted">
+                    <p className="py-2 text-center font-sans text-xs text-bt-muted">
                       Stage friends waiting for a seat to test swap value and
                       library delta in the Swap Simulator.
                     </p>
@@ -1914,7 +1914,7 @@ export function FamilyLaunchpad({
                                 }
                                 aria-label={`Waitlist challenger ${idx + 1} display name`}
                                 placeholder="Auto-filled on verify"
-                                className="sm:col-span-4 border border-bt-border bg-bt-bg px-2.5 py-1.5 font-mono text-xs sm:text-sm text-white placeholder:text-bt-dim focus:border-bt-red focus:outline-none"
+                                className="sm:col-span-4 border border-bt-border bg-bt-bg px-2.5 py-1.5 font-sans text-xs sm:text-sm text-white placeholder:text-bt-dim focus:border-bt-red focus:outline-none"
                               />
                               <input
                                 type="text"
@@ -2002,7 +2002,7 @@ export function FamilyLaunchpad({
 
             {/* Bottom CTA Bar */}
             <div className="flex flex-wrap items-center justify-between gap-4 border-t border-bt-border pt-4">
-              <div className="font-mono text-xs text-bt-muted">
+              <div className="font-sans text-xs text-bt-muted">
                 {cleanActiveMembers.length > 0 ? (
                   <span>
                     <span className="font-semibold text-white">

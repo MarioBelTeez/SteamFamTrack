@@ -23,7 +23,7 @@ export default function WrappedPage() {
   return (
     <Suspense
       fallback={
-        <div className="min-h-screen bg-bt-bg flex items-center justify-center font-mono text-xs uppercase tracking-wider text-bt-muted">
+        <div className="min-h-screen bg-bt-bg flex items-center justify-center font-sans text-xs text-bt-muted font-medium">
           Loading SteamFT 2026 Family Wrapped...
         </div>
       }

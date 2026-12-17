@@ -74,8 +74,8 @@ const SteamHeaderArt = memo(function SteamHeaderArt({
     return (
       <div className="flex h-full w-full flex-col items-center justify-center gap-1.5 bg-bt-elevated px-4 text-center">
         <Gamepad2 className="h-7 w-7 text-bt-dim" />
-        <span className="font-mono text-[10px] uppercase tracking-widest text-bt-dim">
-          NO ART // APP {appid}
+        <span className="font-sans text-[11px] text-bt-dim font-medium">
+          No art · app {appid}
         </span>
       </div>
     );
@@ -152,9 +152,9 @@ const OverlapMatrix = memo(function OverlapMatrix({
               <h2 className="font-condensed text-xl font-bold uppercase tracking-wider text-white">
                 Library Overlap Matrix
               </h2>
-              <span className="p5-tag inline-flex items-center bg-bt-bg border border-bt-border px-2 py-0.5 font-mono text-[10px] font-semibold uppercase tracking-wider text-bt-muted">
+              <span className="p5-tag inline-flex items-center bg-bt-bg border border-bt-border px-2 py-0.5 font-sans text-[11px] font-semibold text-bt-muted">
                 <span className="p5-unskew tabular-nums">
-                  {analysis.members.length}×{analysis.members.length} TELEMETRY
+                  {analysis.members.length}×{analysis.members.length} overlap
                 </span>
               </span>
             </div>
@@ -174,7 +174,7 @@ const OverlapMatrix = memo(function OverlapMatrix({
               className="flex items-center gap-2 border border-bt-border bg-bt-bg px-3 py-1.5"
               aria-label="Overlap intensity legend"
             >
-              <span className="font-mono text-[10px] uppercase tracking-wider text-bt-dim">
+              <span className="font-sans text-[11px] text-bt-dim font-medium">
                 0
               </span>
               <div className="flex items-center gap-1">
@@ -191,8 +191,8 @@ const OverlapMatrix = memo(function OverlapMatrix({
                   />
                 ))}
               </div>
-              <span className="font-mono text-[10px] uppercase tracking-wider text-bt-red font-semibold">
-                HIGH OVERLAP
+              <span className="font-sans text-[11px] text-bt-red font-semibold">
+                High overlap
               </span>
             </div>
           </div>
@@ -205,7 +205,7 @@ const OverlapMatrix = memo(function OverlapMatrix({
           <table className="w-full border-separate border-spacing-1 text-xs">
             <thead>
               <tr>
-                <th className="px-3 py-2 text-left font-mono text-[10px] uppercase tracking-widest text-bt-dim">
+                <th className="px-3 py-2 text-left font-sans text-[11px] text-bt-dim font-medium">
                   Member
                 </th>
                 {analysis.members.map((col) => {
@@ -221,7 +221,7 @@ const OverlapMatrix = memo(function OverlapMatrix({
                         type="button"
                         onClick={() => onToggleMemberFilter(col.memberId)}
                         title={`Filter catalog by ${col.name}`}
-                        className={`w-full cursor-pointer px-1.5 py-1 font-condensed text-sm font-bold uppercase tracking-wider transition-colors ${
+                        className={`w-full cursor-pointer px-1.5 py-1 font-sans text-xs font-semibold transition-colors ${
                           isFilteredMember
                             ? "bg-bt-red text-white"
                             : isColHighlighted
@@ -247,7 +247,7 @@ const OverlapMatrix = memo(function OverlapMatrix({
                         type="button"
                         onClick={() => onToggleMemberFilter(row.memberId)}
                         title={`Filter catalog by ${row.name}`}
-                        className={`flex w-full cursor-pointer items-center gap-2 px-2.5 py-2 text-left font-condensed text-sm font-bold uppercase tracking-wider transition-colors ${
+                        className={`flex w-full cursor-pointer items-center gap-2 px-2.5 py-2 text-left font-sans text-sm font-semibold transition-colors ${
                           isFilteredMember
                             ? "bg-bt-red text-white"
                             : isRowHighlighted
@@ -382,13 +382,13 @@ const CatalogGridCard = memo(function CatalogGridCard({
           {/* Top-Left Skewed Tags (no backdrop-blur for smooth 60/120fps scrolling) */}
           <div className="absolute left-2.5 top-2.5 flex flex-wrap items-center gap-1.5">
             {entry.isExclusive ? (
-              <span className="p5-tag inline-flex items-center bg-bt-red px-2 py-0.5 font-mono text-[10px] font-semibold uppercase tracking-wider text-white shadow-sm">
-                <span className="p5-unskew">EXCLUSIVE</span>
+              <span data-keep-white="true" className="p5-tag inline-flex items-center bg-black/70 px-2 py-0.5 font-sans text-[11px] font-semibold text-white">
+                <span className="p5-unskew">Exclusive</span>
               </span>
             ) : (
               <span
                 data-keep-white="true"
-                className="p5-tag inline-flex items-center bg-black/85 border border-white/25 px-2 py-0.5 font-mono text-[10px] font-semibold uppercase tracking-wider text-white"
+                className="p5-tag inline-flex items-center bg-black/85 border border-white/25 px-2 py-0.5 font-sans text-[11px] font-semibold text-white"
               >
                 <span className="p5-unskew tabular-nums">
                   SHARED ×{entry.ownerNames.length}
@@ -399,11 +399,11 @@ const CatalogGridCard = memo(function CatalogGridCard({
             {entry.game.familySharingExcluded && (
               <span
                 data-keep-white="true"
-                className="p5-tag inline-flex items-center bg-amber-950/90 border border-amber-400/60 px-2 py-0.5 font-mono text-[10px] font-semibold uppercase tracking-wider text-amber-300"
+                className="p5-tag inline-flex items-center bg-amber-950/90 border border-amber-400/60 px-2 py-0.5 font-sans text-[11px] font-semibold text-amber-300"
               >
                 <span className="p5-unskew inline-flex items-center gap-1">
                   <ShieldAlert className="h-2.5 w-2.5" />
-                  OPT-OUT
+                  Opt-out
                 </span>
               </span>
             )}
@@ -430,15 +430,13 @@ const CatalogGridCard = memo(function CatalogGridCard({
               {entry.game.name}
             </h3>
             <div className="mt-0.5 flex items-center justify-between gap-2">
-              <span className="font-mono text-[11px] tabular-nums text-bt-dim">
-                APPID {entry.game.appid}
-              </span>
+              <span aria-hidden="true" />
               <a
                 href={`https://store.steampowered.com/app/${entry.game.appid}`}
                 target="_blank"
                 rel="noopener noreferrer"
                 title={`Open ${entry.game.name} on Steam`}
-                className="cursor-pointer inline-flex items-center gap-1 font-mono text-[10px] uppercase tracking-wider text-bt-dim hover:text-bt-red transition-colors"
+                className="cursor-pointer inline-flex items-center gap-1 font-sans text-[11px] text-bt-dim hover:text-bt-red transition-colors font-medium"
               >
                 <span>Store</span>
                 <ExternalLink className="h-2.5 w-2.5" />
@@ -456,7 +454,7 @@ const CatalogGridCard = memo(function CatalogGridCard({
                   type="button"
                   onClick={() => onToggleMemberFilter(ownerId)}
                   title={`Filter by ${ownerName}`}
-                  className={`cursor-pointer border px-2 py-0.5 text-[11px] font-mono transition-colors ${
+                  className={`cursor-pointer border px-2 py-0.5 text-[11px] font-sans transition-colors ${
                     isSelectedOwner
                       ? "border-bt-red bg-bt-red/20 text-white"
                       : "border-bt-border bg-bt-bg text-bt-muted hover:border-bt-red/60 hover:text-white"
@@ -506,14 +504,14 @@ const CatalogListRow = memo(function CatalogListRow({
                 {entry.game.name}
               </a>
               {entry.game.familySharingExcluded && (
-                <span className="inline-flex shrink-0 items-center gap-1 border border-amber-400/50 bg-amber-500/15 px-1.5 py-0.5 font-mono text-[10px] font-semibold uppercase tracking-wider text-amber-300">
+                <span className="inline-flex shrink-0 items-center gap-1 border border-amber-400/50 bg-amber-500/15 px-1.5 py-0.5 font-sans text-[11px] font-semibold text-amber-300">
                   <ShieldAlert className="h-2.5 w-2.5" />
-                  OPT-OUT
+                  Opt-out
                 </span>
               )}
             </div>
             <div className="font-mono text-[10px] tabular-nums text-bt-dim">
-              APPID {entry.game.appid}
+              AppID {entry.game.appid}
             </div>
           </div>
         </div>
@@ -521,11 +519,11 @@ const CatalogListRow = memo(function CatalogListRow({
 
       <td className="px-4 py-2.5 whitespace-nowrap">
         {entry.isExclusive ? (
-          <span className="p5-tag inline-flex items-center bg-bt-red px-2 py-0.5 font-mono text-[10px] font-semibold uppercase tracking-wider text-white">
-            <span className="p5-unskew">EXCLUSIVE</span>
+          <span className="p5-tag inline-flex items-center bg-bt-red px-2 py-0.5 font-sans text-[11px] font-semibold text-white">
+            <span className="p5-unskew">Exclusive</span>
           </span>
         ) : (
-          <span className="p5-tag inline-flex items-center bg-bt-bg border border-bt-border px-2 py-0.5 font-mono text-[10px] font-semibold uppercase tracking-wider text-white">
+          <span className="p5-tag inline-flex items-center bg-bt-bg border border-bt-border px-2 py-0.5 font-sans text-[11px] font-semibold text-white">
             <span className="p5-unskew tabular-nums">
               SHARED ×{entry.ownerNames.length}
             </span>
@@ -543,7 +541,7 @@ const CatalogListRow = memo(function CatalogListRow({
                 key={ownerId}
                 type="button"
                 onClick={() => onToggleMemberFilter(ownerId)}
-                className={`cursor-pointer border px-2 py-0.5 text-[11px] font-mono transition-colors ${
+                className={`cursor-pointer border px-2 py-0.5 text-[11px] font-sans transition-colors ${
                   isSelectedOwner
                     ? "border-bt-red bg-bt-red/20 text-white"
                     : "border-bt-border bg-bt-bg text-bt-muted hover:border-bt-red/60 hover:text-white"
@@ -751,7 +749,7 @@ export function OverlapAndCatalog({ analysis }: OverlapAndCatalogProps) {
                 <h2 className="font-condensed text-xl font-bold uppercase tracking-wider text-white">
                   Shared Family Catalog
                 </h2>
-                <span className="p5-tag inline-flex items-center bg-bt-red px-2 py-0.5 font-mono text-[10px] font-semibold uppercase tracking-wider text-white">
+                <span className="p5-tag inline-flex items-center bg-bt-red px-2 py-0.5 font-sans text-[11px] font-semibold text-white">
                   <span className="p5-unskew tabular-nums">
                     {filteredCatalog.length} / {analysis.catalog.length} TITLES
                   </span>
@@ -764,7 +762,7 @@ export function OverlapAndCatalog({ analysis }: OverlapAndCatalogProps) {
 
             <div className="flex items-center gap-3 self-start sm:self-center">
               <div className="border border-bt-border bg-bt-bg px-3 py-1.5 text-right">
-                <div className="font-mono text-[10px] uppercase tracking-widest text-bt-dim">
+                <div className="font-sans text-[11px] text-bt-dim font-medium">
                   View Value
                 </div>
                 <div className="font-mono text-sm font-semibold tabular-nums text-white">
@@ -786,7 +784,7 @@ export function OverlapAndCatalog({ analysis }: OverlapAndCatalogProps) {
                   onChange={(e) => handleQueryChange(e.target.value)}
                   placeholder="Search title or AppID..."
                   aria-label="Search games by title or AppID"
-                  className="w-full bg-bt-bg border border-bt-border pl-8 pr-8 py-1.5 font-mono text-xs text-white placeholder:text-bt-dim focus:border-bt-red focus:outline-none transition-colors"
+                  className="w-full bg-bt-bg border border-bt-border pl-8 pr-8 py-1.5 font-sans text-xs text-white placeholder:text-bt-dim focus:border-bt-red focus:outline-none transition-colors"
                 />
                 {query && (
                   <button
@@ -834,7 +832,7 @@ export function OverlapAndCatalog({ analysis }: OverlapAndCatalogProps) {
                   value={effectiveMemberFilter}
                   onChange={(e) => handleMemberChange(e.target.value)}
                   aria-label="Filter by member"
-                  className="cursor-pointer bg-bt-bg border border-bt-border pl-8 pr-7 py-1.5 font-mono text-xs text-white focus:border-bt-red focus:outline-none transition-colors"
+                  className="cursor-pointer bg-bt-bg border border-bt-border pl-8 pr-7 py-1.5 font-sans text-xs text-white focus:border-bt-red focus:outline-none transition-colors"
                 >
                   <option value="all">All members</option>
                   {analysis.members.map((m) => (
@@ -854,7 +852,7 @@ export function OverlapAndCatalog({ analysis }: OverlapAndCatalogProps) {
                     handleSortChange(e.target.value as SortOption)
                   }
                   aria-label="Sort catalog"
-                  className="cursor-pointer bg-bt-bg border border-bt-border pl-8 pr-7 py-1.5 font-mono text-xs text-white focus:border-bt-red focus:outline-none transition-colors"
+                  className="cursor-pointer bg-bt-bg border border-bt-border pl-8 pr-7 py-1.5 font-sans text-xs text-white focus:border-bt-red focus:outline-none transition-colors"
                 >
                   <option value="price-desc">Price High→Low</option>
                   <option value="title-asc">Title A→Z</option>
@@ -866,7 +864,7 @@ export function OverlapAndCatalog({ analysis }: OverlapAndCatalogProps) {
                 <button
                   type="button"
                   onClick={handleResetFilters}
-                  className="cursor-pointer border border-bt-border bg-bt-bg px-2.5 py-1.5 font-mono text-[11px] uppercase tracking-wider text-bt-muted hover:border-bt-red hover:text-white transition-colors"
+                  className="cursor-pointer border border-bt-border bg-bt-bg px-2.5 py-1.5 font-sans text-[11px] text-bt-muted hover:border-bt-red hover:text-white transition-colors font-medium"
                 >
                   Reset
                 </button>
@@ -917,7 +915,7 @@ export function OverlapAndCatalog({ analysis }: OverlapAndCatalogProps) {
               <p className="font-condensed text-lg font-bold uppercase tracking-wider text-white">
                 No Matching Titles
               </p>
-              <p className="mt-1 font-mono text-xs text-bt-muted">
+              <p className="mt-1 font-sans text-xs text-bt-muted">
                 Adjust your search query, ownership filter, or member selection.
               </p>
               {hasActiveFilters && (
@@ -950,7 +948,7 @@ export function OverlapAndCatalog({ analysis }: OverlapAndCatalogProps) {
             <div className="tier-rail overflow-x-auto">
               <table className="w-full border-collapse text-left">
                 <thead>
-                  <tr className="border-b border-bt-border bg-bt-bg/90 font-mono text-[10px] uppercase tracking-widest text-bt-dim">
+                  <tr className="border-b border-bt-border bg-bt-bg/90 font-sans text-[11px] text-bt-dim font-medium">
                     <th className="px-5 py-2.5">Title</th>
                     <th className="px-4 py-2.5">Status</th>
                     <th className="px-4 py-2.5">Owners</th>

@@ -692,7 +692,7 @@ export function MemberEditorModal({
 
     if (v.status === "loading") {
       return (
-        <div className="mt-2 flex items-center gap-2 border-t border-bt-border/60 pt-2 font-mono text-[11px] text-bt-muted">
+        <div className="mt-2 flex items-center gap-2 border-t border-bt-border/60 pt-2 font-sans text-[11px] text-bt-muted">
           <Loader2 className="h-3.5 w-3.5 animate-spin text-bt-red shrink-0" />
           <span>Resolving Steam profile &amp; game visibility...</span>
         </div>
@@ -701,7 +701,7 @@ export function MemberEditorModal({
 
     if (v.status === "error") {
       return (
-        <div className="mt-2 flex items-center gap-2 border-t border-bt-red/30 pt-2 font-mono text-[11px] text-bt-red">
+        <div className="mt-2 flex items-center gap-2 border-t border-bt-red/30 pt-2 font-sans text-[11px] text-bt-red">
           <XCircle className="h-3.5 w-3.5 shrink-0" />
           <span className="truncate" title={v.message}>
             {v.message ?? "Profile lookup failed"}
@@ -721,22 +721,22 @@ export function MemberEditorModal({
               className="h-6 w-6 shrink-0 object-cover border border-bt-border"
             />
           ) : (
-            <div className="h-6 w-6 shrink-0 border border-bt-border bg-bt-bg flex items-center justify-center font-mono text-[10px] text-bt-muted">
+            <div className="h-6 w-6 shrink-0 border border-bt-border bg-bt-bg flex items-center justify-center font-sans text-[11px] text-bt-muted">
               {(v.personaName || row.name || "ST").slice(0, 2).toUpperCase()}
             </div>
           )}
-          <span className="font-mono text-xs text-white truncate">
+          <span className="font-sans text-xs text-white truncate">
             {v.personaName || row.name || v.steamId64}
           </span>
           {v.steamId64 && (
-            <span className="hidden md:inline font-mono text-[10px] text-bt-dim">
+            <span className="hidden md:inline font-sans text-[11px] text-bt-dim">
               {v.steamId64}
             </span>
           )}
         </div>
 
         {v.status === "public" ? (
-          <span className="inline-flex items-center gap-1.5 border border-emerald-500/40 bg-emerald-950/60 px-2 py-0.5 font-mono text-[10px] font-semibold uppercase tracking-wider text-emerald-300">
+          <span className="inline-flex items-center gap-1.5 border border-emerald-500/40 bg-emerald-950/60 px-2 py-0.5 font-sans text-[11px] font-semibold text-emerald-300">
             <CheckCircle2 className="h-3 w-3 shrink-0" />
             {typeof v.gameCount === "number"
               ? `PUBLIC · ${v.gameCount} GAMES`
@@ -748,7 +748,7 @@ export function MemberEditorModal({
               v.message ||
               "Open Steam Profile -> Edit Profile -> Privacy Settings -> set Game details to Public."
             }
-            className="inline-flex items-center gap-1.5 border border-amber-500/45 bg-amber-950/50 px-2 py-0.5 font-mono text-[10px] font-semibold uppercase tracking-wider text-amber-300"
+            className="inline-flex items-center gap-1.5 border border-amber-500/45 bg-amber-950/50 px-2 py-0.5 font-sans text-[11px] font-semibold text-amber-300"
           >
             <Lock className="h-3 w-3 shrink-0" />
             <span>PRIVATE LIBRARY</span>
@@ -790,9 +790,9 @@ export function MemberEditorModal({
                     </h2>
                     {hasApiKey && (
                       <span className="p5-tag bg-emerald-950/80 border border-emerald-500/45 px-2 py-0.5">
-                        <span className="p5-unskew inline-flex items-center gap-1 font-mono text-[10px] uppercase tracking-widest text-emerald-300">
+                        <span className="p5-unskew inline-flex items-center gap-1 font-sans text-[11px] text-emerald-300 font-medium">
                           <Radio className="h-2.5 w-2.5" />
-                          LIVE VERIFY READY
+                          Live verify ready
                         </span>
                       </span>
                     )}
@@ -895,7 +895,7 @@ export function MemberEditorModal({
             {showFreshBanner && (
               <div className="flex items-start gap-2.5 border border-bt-red/35 border-l-4 border-l-bt-red bg-bt-red/10 px-3.5 py-2.5">
                 <Info className="h-4 w-4 text-bt-red shrink-0 mt-0.5" />
-                <p className="font-mono text-xs text-white/90 leading-relaxed">
+                <p className="font-sans text-xs text-white/90 leading-relaxed">
                   Paste your Steam Family profile URLs, vanity names, or
                   SteamID64s below. Steam Game Details must be Public.
                 </p>
@@ -906,7 +906,7 @@ export function MemberEditorModal({
             {validationError && (
               <div
                 role="alert"
-                className="flex items-center gap-2 border border-bt-red/50 border-l-4 border-l-bt-red bg-bt-red/15 px-3.5 py-2.5 font-mono text-xs text-white"
+                className="flex items-center gap-2 border border-bt-red/50 border-l-4 border-l-bt-red bg-bt-red/15 px-3.5 py-2.5 font-sans text-xs text-white"
               >
                 <XCircle className="h-4 w-4 text-bt-red shrink-0" />
                 <span>{validationError}</span>
@@ -948,7 +948,7 @@ export function MemberEditorModal({
                 </div>
 
                 {friendsLoading && !friendsLoaded && (
-                  <div className="flex items-center gap-2 py-2 font-mono text-xs text-bt-muted">
+                  <div className="flex items-center gap-2 py-2 font-sans text-xs text-bt-muted">
                     <Loader2 className="h-3.5 w-3.5 animate-spin text-bt-red shrink-0" />
                     <span>Loading Steam friends list...</span>
                   </div>
@@ -957,7 +957,7 @@ export function MemberEditorModal({
                 {friendsError && (
                   <div
                     role="alert"
-                    className="flex items-center gap-2 border border-bt-red/45 bg-bt-red/10 px-3 py-2 font-mono text-xs text-bt-red"
+                    className="flex items-center gap-2 border border-bt-red/45 bg-bt-red/10 px-3 py-2 font-sans text-xs text-bt-red"
                   >
                     <XCircle className="h-3.5 w-3.5 shrink-0" />
                     <span>{friendsError}</span>
@@ -971,7 +971,7 @@ export function MemberEditorModal({
                       <div className="font-condensed text-xs font-bold uppercase tracking-wider text-amber-200">
                         Steam Friends List is Private
                       </div>
-                      <p className="font-mono text-[11px] text-amber-200/85">
+                      <p className="font-sans text-[11px] text-amber-200/85">
                         {friendsHint ||
                           "Set Steam Profile -> Edit Profile -> Privacy Settings -> Friends List to Public to pick friends visually."}
                       </p>
@@ -990,7 +990,7 @@ export function MemberEditorModal({
                           onChange={(e) => setFriendSearch(e.target.value)}
                           aria-label="Search Steam friends"
                           placeholder="Search friends..."
-                          className="w-full border border-bt-border bg-bt-bg py-1.5 pl-8 pr-7 font-mono text-xs text-white placeholder:text-bt-dim focus:border-bt-red focus:outline-none"
+                          className="w-full border border-bt-border bg-bt-bg py-1.5 pl-8 pr-7 font-sans text-xs text-white placeholder:text-bt-dim focus:border-bt-red focus:outline-none"
                         />
                         {friendSearch && (
                           <button
@@ -1037,7 +1037,7 @@ export function MemberEditorModal({
                         </button>
                       </div>
 
-                      <span className="font-mono text-[11px] text-bt-muted whitespace-nowrap">
+                      <span className="font-sans text-[11px] text-bt-muted whitespace-nowrap">
                         <span className="font-semibold text-white">
                           {selectedFriendsCount}
                         </span>{" "}
@@ -1046,14 +1046,14 @@ export function MemberEditorModal({
                     </div>
 
                     {pickerNotice && (
-                      <div className="flex items-center gap-2 border border-amber-500/45 bg-amber-950/40 px-3 py-1.5 font-mono text-[11px] text-amber-200">
+                      <div className="flex items-center gap-2 border border-amber-500/45 bg-amber-950/40 px-3 py-1.5 font-sans text-[11px] text-amber-200">
                         <AlertTriangle className="h-3.5 w-3.5 text-amber-400 shrink-0" />
                         <span>{pickerNotice}</span>
                       </div>
                     )}
 
                     {filteredFriends.length === 0 ? (
-                      <div className="border border-dashed border-bt-border bg-bt-bg/60 py-4 text-center font-mono text-xs text-bt-muted">
+                      <div className="border border-dashed border-bt-border bg-bt-bg/60 py-4 text-center font-sans text-xs text-bt-muted">
                         {friends.length === 0
                           ? "No Steam friends found on your profile."
                           : `No friends match "${friendSearch}".`}
@@ -1085,19 +1085,19 @@ export function MemberEditorModal({
                                   className="h-8 w-8 shrink-0 object-cover border border-bt-border"
                                 />
                               ) : (
-                                <div className="h-8 w-8 shrink-0 border border-bt-border bg-bt-elevated flex items-center justify-center font-mono text-[10px] text-bt-muted">
+                                <div className="h-8 w-8 shrink-0 border border-bt-border bg-bt-elevated flex items-center justify-center font-sans text-[11px] text-bt-muted">
                                   {friend.personaName
                                     .slice(0, 2)
                                     .toUpperCase()}
                                 </div>
                               )}
                               <div className="min-w-0 flex-1">
-                                <div className="truncate font-mono text-xs text-white leading-tight">
+                                <div className="truncate font-sans text-xs text-white leading-tight">
                                   {friend.personaName}
                                 </div>
                                 {placement ? (
                                   <span
-                                    className={`mt-1 inline-flex items-center gap-1 px-1.5 py-0.5 font-mono text-[9px] font-bold uppercase tracking-wider ${
+                                    className={`mt-1 inline-flex items-center gap-1 px-1.5 py-0.5 font-sans text-[9px] font-bold ${
                                       placement === "active"
                                         ? "bg-bt-red text-white"
                                         : "border border-bt-red/60 bg-bt-bg text-bt-red"
@@ -1109,7 +1109,7 @@ export function MemberEditorModal({
                                       : "WAITLIST"}
                                   </span>
                                 ) : (
-                                  <span className="mt-0.5 block font-mono text-[10px] text-bt-dim group-hover:text-bt-muted">
+                                  <span className="mt-0.5 block font-sans text-[11px] text-bt-dim group-hover:text-bt-muted">
                                     Click to add
                                   </span>
                                 )}
@@ -1134,7 +1134,7 @@ export function MemberEditorModal({
                       Bulk Paste Steam Profiles (Up to 6 Lines)
                     </span>
                   </div>
-                  <span className="font-mono text-[11px] text-bt-muted">
+                  <span className="font-sans text-[11px] text-bt-muted">
                     {Math.min(parsedBulkLines.length, 6)} / 6 detected
                     {parsedBulkLines.length > 6
                       ? ` (${parsedBulkLines.length - 6} extra ignored)`
@@ -1150,11 +1150,11 @@ export function MemberEditorModal({
                   placeholder={
                     "https://steamcommunity.com/id/yourvanity\nhttps://steamcommunity.com/profiles/76561198012345678\nvanity_username"
                   }
-                  className="w-full border border-bt-border bg-bt-bg p-3 font-mono text-xs text-white placeholder:text-bt-dim focus:border-bt-red focus:outline-none resize-y"
+                  className="w-full border border-bt-border bg-bt-bg p-3 font-sans text-xs text-white placeholder:text-bt-dim focus:border-bt-red focus:outline-none resize-y"
                 />
 
                 <div className="flex flex-wrap items-center justify-between gap-2">
-                  <span className="font-mono text-[10px] uppercase tracking-wider text-bt-dim">
+                  <span className="font-sans text-[11px] text-bt-dim font-medium">
                     Replaces active slots ·{" "}
                     {hasApiKey
                       ? "Auto-resolves persona names, avatars & game visibility"
@@ -1212,7 +1212,7 @@ export function MemberEditorModal({
               <div className="mb-2 space-y-2">
                 <JoinDateGuide />
                 {!joinDateCheck.ok && cleanActivePreview.length > 0 && (
-                  <p className={`font-mono text-xs ${requireJoinDates ? "text-bt-red" : "text-bt-muted"}`}>
+                  <p className={`font-sans text-xs ${requireJoinDates ? "text-bt-red" : "text-bt-muted"}`}>
                     Check the join date for: {joinDateCheck.names.join(", ")}
                   </p>
                 )}
@@ -1254,7 +1254,7 @@ export function MemberEditorModal({
                           }
                           aria-label={`Member ${idx + 1} display name`}
                           placeholder="Auto-filled on verify"
-                          className="sm:col-span-3 border border-bt-border bg-bt-bg px-2.5 py-1.5 font-mono text-xs sm:text-sm text-white placeholder:text-bt-dim focus:border-bt-red focus:outline-none"
+                          className="sm:col-span-3 border border-bt-border bg-bt-bg px-2.5 py-1.5 font-sans text-xs sm:text-sm text-white placeholder:text-bt-dim focus:border-bt-red focus:outline-none"
                         />
                         <input
                           type="text"
@@ -1294,7 +1294,7 @@ export function MemberEditorModal({
                             !isValidJoinDate(m.joinDate, todayLocal)
                           }
                           max={todayLocal}
-                          className="sm:col-span-3 border border-bt-border aria-[invalid=true]:border-bt-red bg-bt-bg px-2 py-1.5 font-mono text-xs sm:text-sm text-white [color-scheme:dark] focus:border-bt-red focus:outline-none"
+                          className="sm:col-span-3 border border-bt-border aria-[invalid=true]:border-bt-red bg-bt-bg px-2 py-1.5 font-sans text-xs sm:text-sm text-white [color-scheme:dark] focus:border-bt-red focus:outline-none"
                         />
                         <div
                           className={`${
@@ -1371,7 +1371,7 @@ export function MemberEditorModal({
               </div>
 
               {draftWaitlist.length === 0 ? (
-                <div className="border border-dashed border-bt-border bg-bt-bg/60 px-4 py-4 text-center font-mono text-xs text-bt-muted">
+                <div className="border border-dashed border-bt-border bg-bt-bg/60 px-4 py-4 text-center font-sans text-xs text-bt-muted">
                   No waitlisted friends staged. Click &ldquo;Add Waitlist&rdquo;
                   to test swap impact in the Swap Simulator.
                 </div>
@@ -1413,7 +1413,7 @@ export function MemberEditorModal({
                               }
                               aria-label={`Waitlist member ${idx + 1} display name`}
                               placeholder="Auto-filled on verify"
-                              className="sm:col-span-4 border border-bt-border bg-bt-bg px-2.5 py-1.5 font-mono text-xs sm:text-sm text-white placeholder:text-bt-dim focus:border-bt-red focus:outline-none"
+                              className="sm:col-span-4 border border-bt-border bg-bt-bg px-2.5 py-1.5 font-sans text-xs sm:text-sm text-white placeholder:text-bt-dim focus:border-bt-red focus:outline-none"
                             />
                             <input
                               type="text"
@@ -1500,7 +1500,7 @@ export function MemberEditorModal({
 
           {/* Modal Footer */}
           <div className="shrink-0 flex flex-wrap items-center justify-between gap-3 border-t border-bt-border bg-bt-bg/95 px-5 sm:px-6 py-4">
-            <div className="font-mono text-[11px] text-bt-muted">
+            <div className="font-sans text-[11px] text-bt-muted">
               {cleanActivePreview.length > 0 ? (
                 <span>
                   <span className="text-white font-medium">

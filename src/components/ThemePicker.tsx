@@ -255,9 +255,9 @@ export function ThemeGalleryTab({ onThemeApplied }: ThemeGalleryTabProps) {
             <div className="flex items-start gap-3.5">
               <div className="w-1 h-10 bg-bt-red shrink-0 mt-0.5" aria-hidden="true" />
               <div>
-                <div className="font-mono text-[10px] uppercase tracking-[0.2em] text-bt-red flex items-center gap-1.5">
+                <div className="font-sans text-[11px] text-bt-red flex items-center gap-1.5 font-medium">
                   <Sparkles className="h-3 w-3" aria-hidden="true" />
-                  LIVE APPEARANCE STUDIO // SAVED LOCALLY
+                  Saved on this device
                 </div>
                 <h2 className="font-display text-2xl sm:text-3xl tracking-wide text-white mt-1 leading-none">
                   PICK YOUR STEAM FAMILY VIBE
@@ -303,7 +303,7 @@ export function ThemeGalleryTab({ onThemeApplied }: ThemeGalleryTabProps) {
                 <button
                   type="button"
                   onClick={() => handleSelect(getThemeById(DEFAULT_THEME_ID))}
-                  className="cursor-pointer inline-flex items-center gap-1.5 border border-bt-border bg-bt-elevated hover:border-bt-red px-3 py-1.5 font-mono text-[11px] uppercase tracking-wider text-bt-muted hover:text-white transition-colors"
+                  className="cursor-pointer inline-flex items-center gap-1.5 border border-bt-border bg-bt-elevated hover:border-bt-red px-3 py-1.5 font-sans text-[11px] text-bt-muted hover:text-white transition-colors font-medium"
                 >
                   <RotateCcw className="h-3 w-3 text-bt-red" />
                   Reset Default
@@ -313,13 +313,13 @@ export function ThemeGalleryTab({ onThemeApplied }: ThemeGalleryTabProps) {
           </div>
 
           {/* Active Theme Telemetry Strip */}
-          <div className="border-t border-bt-border/80 pt-3.5 flex flex-wrap items-center justify-between gap-3 font-mono text-xs">
+          <div className="border-t border-bt-border/80 pt-3.5 flex flex-wrap items-center justify-between gap-3 font-sans text-xs">
             <div className="flex items-center gap-2.5">
               <span
                 className="h-3 w-3 border border-bt-border shrink-0"
                 style={{ backgroundColor: activeTheme.tokens.accent }}
               />
-              <span className="text-bt-muted uppercase tracking-wider">
+              <span className="text-bt-muted">
                 Active Theme:
               </span>
               <span className="font-semibold text-white">
@@ -329,7 +329,7 @@ export function ThemeGalleryTab({ onThemeApplied }: ThemeGalleryTabProps) {
             </div>
 
             {previewId && previewId !== themeId && (
-              <span className="border border-bt-red/50 bg-bt-red/15 px-2.5 py-0.5 text-[11px] uppercase tracking-wider text-bt-red font-semibold">
+              <span className="border border-bt-red/50 bg-bt-red/15 px-2.5 py-0.5 text-[11px] text-bt-red font-semibold">
                 Previewing: {getThemeById(previewId).name}
               </span>
             )}
@@ -372,12 +372,12 @@ export function ThemeGalleryTab({ onThemeApplied }: ThemeGalleryTabProps) {
                       <h3 className="font-display text-2xl leading-none tracking-wide text-white truncate">
                         {theme.name}
                       </h3>
-                      <p className="mt-1 font-mono text-[10px] uppercase tracking-[0.14em] text-bt-dim truncate">
+                      <p className="mt-1 font-sans text-[11px] text-bt-dim truncate font-medium">
                         {theme.inspiredBy}
                       </p>
                     </div>
 
-                    <span className="shrink-0 inline-flex items-center gap-1 border border-bt-border bg-bt-elevated px-2 py-0.5 font-mono text-[10px] uppercase tracking-wider text-bt-muted">
+                    <span className="shrink-0 inline-flex items-center gap-1 border border-bt-border bg-bt-elevated px-2 py-0.5 font-sans text-[11px] text-bt-muted font-medium">
                       {theme.mode === "dark" ? (
                         <Moon className="h-3 w-3" aria-hidden="true" />
                       ) : (
@@ -413,13 +413,13 @@ export function ThemeGalleryTab({ onThemeApplied }: ThemeGalleryTabProps) {
 
                   {isSelected ? (
                     <span className="p5-tag bg-bt-red px-2 py-0.5 text-white">
-                      <span className="p5-unskew inline-flex items-center gap-1 font-mono text-[10px] font-bold uppercase tracking-wider">
+                      <span className="p5-unskew inline-flex items-center gap-1 font-sans text-[11px] font-bold">
                         <Check className="h-3 w-3" />
                         Active
                       </span>
                     </span>
                   ) : (
-                    <span className="font-mono text-[10px] uppercase tracking-wider text-bt-dim">
+                    <span className="font-sans text-[11px] text-bt-dim font-medium">
                       Apply →
                     </span>
                   )}
@@ -485,7 +485,7 @@ export function HeaderThemeSwitcher({
           if (open) endPreview();
           setOpen((prev) => !prev);
         }}
-        className="cursor-pointer inline-flex items-center gap-2 border border-bt-border bg-bt-surface hover:border-bt-red px-2.5 py-1.5 font-mono text-xs text-white transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-bt-red"
+        className="cursor-pointer inline-flex items-center gap-2 border border-bt-border bg-bt-surface hover:border-bt-red px-2.5 py-1.5 font-sans text-xs text-white transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-bt-red"
       >
         <span
           className="h-3 w-3 border border-bt-border shrink-0"
@@ -512,7 +512,7 @@ export function HeaderThemeSwitcher({
           onMouseLeave={endPreview}
           className="absolute right-0 z-50 mt-1.5 w-[245px] border border-bt-red/70 bg-bt-surface shadow-2xl py-1"
         >
-          <div className="px-3 py-1.5 border-b border-bt-border/80 flex items-center justify-between font-mono text-[10px] uppercase tracking-[0.16em] text-bt-dim">
+          <div className="px-3 py-1.5 border-b border-bt-border/80 flex items-center justify-between font-sans text-[11px] text-bt-dim font-medium">
             <span>Color Palette</span>
             <span>{APP_THEMES.length} Themes</span>
           </div>
@@ -532,7 +532,7 @@ export function HeaderThemeSwitcher({
                     setOpen(false);
                     triggerRef.current?.focus();
                   }}
-                  className={`cursor-pointer w-full flex items-center justify-between gap-2.5 px-3 py-2 text-left font-mono text-xs transition-colors ${
+                  className={`cursor-pointer w-full flex items-center justify-between gap-2.5 px-3 py-2 text-left font-sans text-xs transition-colors ${
                     selected
                       ? "bg-bt-red/20 text-white border-l-2 border-l-bt-red"
                       : "text-bt-muted hover:bg-bt-elevated hover:text-white"

@@ -861,11 +861,11 @@ export function FamilyDashboard({
           className="h-6 w-6 shrink-0 object-cover border border-bt-border"
         />
       ) : (
-        <span className="h-6 w-6 shrink-0 border border-bt-border bg-bt-bg flex items-center justify-center font-mono text-[10px] text-bt-muted">
+        <span className="h-6 w-6 shrink-0 border border-bt-border bg-bt-bg flex items-center justify-center font-sans text-[11px] text-bt-muted">
           {(steamUser.personaName || "ST").slice(0, 2).toUpperCase()}
         </span>
       )}
-      <span className="font-condensed font-bold uppercase tracking-wide text-xs text-white max-w-[120px] sm:max-w-[140px] truncate">
+      <span className="font-sans text-xs font-semibold text-white max-w-[120px] sm:max-w-[140px] truncate">
         {steamUser.personaName}
       </span>
       <InboxBell
@@ -881,7 +881,7 @@ export function FamilyDashboard({
                   ? `Linked to Discord (@${discordLink.discordUsername})`
                   : "Linked to Discord"
               }
-              className="inline-flex items-center gap-1 font-mono text-[10px] text-[#7289DA] max-w-[110px] truncate"
+              className="inline-flex items-center gap-1 font-sans text-[11px] text-[#7289DA] max-w-[110px] truncate"
             >
               <DiscordMark className="h-3.5 w-3.5 shrink-0 text-[#5865F2]" />
               <span className="hidden md:inline truncate">
@@ -898,7 +898,7 @@ export function FamilyDashboard({
               disabled={unlinkingDiscord}
               title="Unlink Discord account"
               aria-label="Unlink Discord account"
-              className="cursor-pointer inline-flex items-center gap-0.5 font-mono text-[10px] uppercase tracking-wider text-bt-muted hover:text-bt-red transition-colors disabled:opacity-50 disabled:cursor-not-allowed focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-bt-red"
+              className="cursor-pointer inline-flex items-center gap-0.5 font-sans text-[11px] text-bt-muted hover:text-bt-red transition-colors disabled:opacity-50 disabled:cursor-not-allowed focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-bt-red font-medium"
             >
               {unlinkingDiscord ? (
                 <Loader2 className="h-3 w-3 animate-spin" />
@@ -912,7 +912,7 @@ export function FamilyDashboard({
           <a
             href="/api/auth/discord"
             title="Link Discord so Web, Bot & Activity share your account"
-            className="cursor-pointer inline-flex items-center gap-1 border-l border-bt-border pl-2 ml-0.5 font-mono text-[10px] uppercase tracking-wider text-[#7289DA] hover:text-white transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-bt-red"
+            className="cursor-pointer inline-flex items-center gap-1 border-l border-bt-border pl-2 ml-0.5 font-sans text-[11px] text-[#7289DA] hover:text-white transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-bt-red font-medium"
           >
             <DiscordMark className="h-3.5 w-3.5 shrink-0 text-[#5865F2]" />
             <span className="hidden sm:inline">Link Discord</span>
@@ -924,7 +924,7 @@ export function FamilyDashboard({
         disabled={signingOut}
         title="Sign out"
         aria-label="Sign out"
-        className="cursor-pointer inline-flex items-center gap-1 border-l border-bt-border pl-2 ml-0.5 font-mono text-[10px] uppercase tracking-wider text-bt-muted hover:text-bt-red transition-colors disabled:opacity-50 disabled:cursor-not-allowed focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-bt-red"
+        className="cursor-pointer inline-flex items-center gap-1 border-l border-bt-border pl-2 ml-0.5 font-sans text-[11px] text-bt-muted hover:text-bt-red transition-colors disabled:opacity-50 disabled:cursor-not-allowed focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-bt-red font-medium"
       >
         {signingOut ? (
           <Loader2 className="h-3.5 w-3.5 animate-spin" />
@@ -1079,23 +1079,23 @@ export function FamilyDashboard({
                 </Link>
                 {isDiscordActivity && (
                   <span className="p5-tag px-2.5 py-0.5 border bg-[#5865F2]/20 border-[#5865F2]/60 text-[#C7CEFF]">
-                    <span className="p5-unskew inline-flex items-center gap-1.5 font-mono text-[10px] font-medium uppercase tracking-widest">
+                    <span className="p5-unskew inline-flex items-center gap-1.5 font-sans text-[11px] font-medium">
                       <span className="h-1.5 w-1.5 rounded-full bg-[#5865F2]" />
-                      DISCORD ACTIVITY
+                      Discord Activity
                     </span>
                   </span>
                 )}
                 {hasActiveRoster && !activeSavedFamily && (
                   <span className="p5-tag px-2.5 py-0.5 border bg-amber-950/60 border-amber-500/50 text-amber-300">
-                    <span className="p5-unskew inline-flex items-center gap-1.5 font-mono text-[10px] font-medium uppercase tracking-widest">
+                    <span className="p5-unskew inline-flex items-center gap-1.5 font-sans text-[11px] font-medium">
                       <FlaskConical className="h-3 w-3" />
-                      PREVIEW SANDBOX
+                      Preview sandbox
                     </span>
                   </span>
                 )}
                 {activeSavedFamily && !isOwner && (
                   <span className="p5-tag px-2.5 py-0.5 border bg-bt-elevated border-bt-border text-bt-muted">
-                    <span className="p5-unskew inline-flex items-center gap-1.5 font-mono text-[10px] font-medium uppercase tracking-widest">
+                    <span className="p5-unskew inline-flex items-center gap-1.5 font-sans text-[11px] font-medium">
                       <Eye className="h-3 w-3 text-bt-red" />
                       {activeSavedFamily.userRole === "waitlist"
                         ? "WAITLISTED"
@@ -1104,10 +1104,10 @@ export function FamilyDashboard({
                   </span>
                 )}
               </div>
-              <p className="font-mono text-[11px] uppercase tracking-[0.16em] text-bt-muted mt-1 truncate">
+              <p className="font-sans text-[11px] text-bt-muted mt-1 truncate font-medium">
                 {activeSavedFamily
                   ? `/f/${activeSavedFamily.slug}`
-                  : "BELTEEZ STUDIO TELEMETRY"}
+                  : "Steam Family tracker by BelTeez"}
               </p>
             </div>
           </div>
@@ -1137,7 +1137,7 @@ export function FamilyDashboard({
                   >
                     <Users className="h-3.5 w-3.5 text-bt-red" />
                     <span>Edit Roster</span>
-                    <span className="font-mono text-[11px] text-bt-muted">
+                    <span className="font-sans text-[11px] text-bt-muted">
                       ({members.length}/6)
                     </span>
                   </button>
@@ -1204,8 +1204,8 @@ export function FamilyDashboard({
         {isDiscordActivity && discordUnlinked && !steamUser && (
           <div className="mb-6 border border-[#5865F2]/60 bg-bt-surface p-4 flex flex-wrap items-center justify-between gap-4">
             <div className="space-y-1 min-w-0">
-              <div className="font-mono text-[10px] uppercase tracking-[0.2em] text-[#9AA4FF]">
-                DISCORD ACTIVITY // LINK STEAM ACCOUNT
+              <div className="font-sans text-[11px] text-[#9AA4FF] font-medium">
+                Discord activity · link Steam account
               </div>
               <p className="text-sm text-bt-muted">
                 Signed in as{" "}
@@ -1328,10 +1328,10 @@ export function FamilyDashboard({
                 className="bg-bt-surface border border-bt-border p-1.5"
               >
                 <div className="hidden xl:flex items-center justify-between px-2.5 pt-1.5 pb-2 mb-1 border-b border-bt-border/80">
-                  <span className="font-mono text-[10px] uppercase tracking-[0.2em] text-bt-dim">
-                    NAVIGATION // MODULES
+                  <span className="font-sans text-[11px] text-bt-dim font-medium">
+                    Navigation · modules
                   </span>
-                  <span className="font-mono text-[10px] text-bt-red">
+                  <span className="font-sans text-[11px] text-bt-red">
                     {activeNav.index}/{String(NAV_ITEMS.length).padStart(2, "0")}
                   </span>
                 </div>
@@ -1354,7 +1354,7 @@ export function FamilyDashboard({
                       >
                         <span className="flex items-center gap-2.5 min-w-0">
                           <span
-                            className={`font-mono text-[11px] tracking-wider ${
+                            className={`font-sans text-[11px] tracking-wider ${
                               isActive
                                 ? "text-bt-red font-medium"
                                 : "text-bt-dim group-hover:text-bt-muted"
@@ -1376,7 +1376,7 @@ export function FamilyDashboard({
 
                         <span className="flex items-center gap-1.5 shrink-0">
                           {item.id === "history" && snapshots.length > 0 && (
-                            <span className="bg-bt-bg border border-bt-border px-1.5 py-0.5 font-mono text-[10px] text-white">
+                            <span className="bg-bt-bg border border-bt-border px-1.5 py-0.5 font-sans text-[11px] text-white">
                               {snapshots.length}
                             </span>
                           )}
@@ -1394,10 +1394,10 @@ export function FamilyDashboard({
               <div className="sft-panel bg-bt-border">
                 <div className="bg-bt-surface p-4 space-y-4">
                   <div className="flex items-center justify-between gap-2">
-                    <span className="font-mono text-[10px] uppercase tracking-[0.2em] text-bt-muted">
-                      ACTIVE SLOTS
+                    <span className="font-sans text-[11px] text-bt-muted font-medium">
+                      Active slots
                     </span>
-                    <span className="font-mono text-xs font-medium text-white">
+                    <span className="font-sans text-xs font-medium text-white">
                       <span className="text-bt-red">{members.length}</span> / 6
                     </span>
                   </div>
@@ -1424,16 +1424,16 @@ export function FamilyDashboard({
                   {/* Waitlist & Catalog Count */}
                   <div className="flex items-center justify-between gap-2 pt-0.5">
                     <div className="inline-flex items-center gap-2 bg-bt-elevated border border-bt-border px-2.5 py-1">
-                      <span className="font-mono text-[10px] uppercase tracking-widest text-bt-muted">
-                        WAITLIST
+                      <span className="font-sans text-[11px] text-bt-muted font-medium">
+                        Waitlist
                       </span>
-                      <span className="font-mono text-xs font-medium text-white">
+                      <span className="font-sans text-xs font-medium text-white">
                         {waitlist.length}
                       </span>
                     </div>
 
                     {analysis && (
-                      <span className="font-mono text-[11px] text-bt-dim">
+                      <span className="font-sans text-[11px] text-bt-dim">
                         {analysis.uniqueGamesCount} unique
                       </span>
                     )}
@@ -1448,7 +1448,7 @@ export function FamilyDashboard({
                       >
                         Include excluded titles
                       </span>
-                      <span className="block font-mono text-[10px] text-bt-dim mt-0.5">
+                      <span className="block font-sans text-[11px] text-bt-dim mt-0.5">
                         {analysis
                           ? `${analysis.excludedGamesCount} non-shareable in catalog`
                           : "Non-Family-Sharing games"}
@@ -1486,19 +1486,19 @@ export function FamilyDashboard({
                 <div className="p5-frame bg-bt-red/70">
                   <div className="bg-bt-surface bg-gradient-to-br from-bt-red/10 via-bt-surface to-bt-surface p-4 space-y-3">
                     <div className="p5-tag bg-bt-red px-2 py-0.5">
-                      <span className="p5-unskew font-mono text-[10px] font-medium uppercase tracking-[0.14em] text-white">
-                        UP NEXT TO CONTRIBUTE
+                      <span className="p5-unskew font-sans text-[11px] font-medium text-white">
+                        Up next to contribute
                       </span>
                     </div>
 
-                    <div className="font-display text-2xl leading-none tracking-wide uppercase text-white truncate">
+                    <div className="font-condensed text-2xl leading-none text-white truncate font-bold">
                       {analysis.fairness.upNextMemberName}
                     </div>
 
                     <div className="grid grid-cols-2 gap-2 bg-bt-bg/85 border border-bt-border p-2.5">
                       <div>
-                        <span className="block font-mono text-[10px] uppercase tracking-wider text-bt-dim">
-                          CURRENT
+                        <span className="block font-sans text-[11px] text-bt-dim font-medium">
+                          Current
                         </span>
                         <span className="font-mono text-sm font-medium text-bt-red">
                           {upNextMember
@@ -1507,8 +1507,8 @@ export function FamilyDashboard({
                         </span>
                       </div>
                       <div className="border-l border-bt-border pl-2.5">
-                        <span className="block font-mono text-[10px] uppercase tracking-wider text-bt-dim">
-                          EQUAL TARGET
+                        <span className="block font-sans text-[11px] text-bt-dim font-medium">
+                          Equal target
                         </span>
                         <span className="font-mono text-sm font-medium text-white">
                           {analysis.fairness.expectedSharePercent.toFixed(1)}%
@@ -1535,11 +1535,11 @@ export function FamilyDashboard({
                 (myActiveFamily || waitlistedFamilies.length > 0) && (
                   <div className="bg-bt-surface border border-bt-border p-3.5 space-y-2.5">
                     <div className="flex items-center justify-between gap-2 pb-2 border-b border-bt-border/80">
-                      <span className="inline-flex items-center gap-1.5 font-mono text-[10px] uppercase tracking-[0.2em] text-bt-muted">
+                      <span className="inline-flex items-center gap-1.5 font-sans text-[11px] text-bt-muted font-medium">
                         <Bookmark className="h-3 w-3 text-bt-red" />
-                        YOUR FAMILIES
+                        Your families
                       </span>
-                      <span className="font-mono text-[10px] text-bt-dim">
+                      <span className="font-sans text-[11px] text-bt-dim">
                         {(myActiveFamily ? 1 : 0) + waitlistedFamilies.length}
                       </span>
                     </div>
@@ -1566,12 +1566,12 @@ export function FamilyDashboard({
                             <span className="block font-condensed text-xs font-bold uppercase tracking-wider text-white truncate">
                               {myActiveFamily.name}
                             </span>
-                            <span className="block font-mono text-[10px] text-bt-dim truncate">
+                            <span className="block font-sans text-[11px] text-bt-dim truncate">
                               /f/{myActiveFamily.slug}
                             </span>
                           </span>
-                          <span className="shrink-0 bg-bt-red/15 border border-bt-red/50 px-1.5 py-0.5 font-mono text-[9px] uppercase tracking-widest text-bt-red font-medium">
-                            ACTIVE
+                          <span className="shrink-0 bg-bt-red/15 border border-bt-red/50 px-1.5 py-0.5 font-sans text-[11px] text-bt-red font-medium">
+                            Active
                           </span>
                         </button>
                       )}
@@ -1596,12 +1596,12 @@ export function FamilyDashboard({
                               <span className="block font-condensed text-xs font-bold uppercase tracking-wider text-white truncate">
                                 {fam.name}
                               </span>
-                              <span className="block font-mono text-[10px] text-bt-dim truncate">
+                              <span className="block font-sans text-[11px] text-bt-dim truncate">
                                 /f/{fam.slug}
                               </span>
                             </span>
-                            <span className="shrink-0 bg-bt-bg border border-bt-border px-1.5 py-0.5 font-mono text-[9px] uppercase tracking-widest text-bt-muted font-medium">
-                              WAITLIST
+                            <span className="shrink-0 bg-bt-bg border border-bt-border px-1.5 py-0.5 font-sans text-[11px] text-bt-muted font-medium">
+                              Waitlist
                             </span>
                           </button>
                         );
@@ -1677,8 +1677,8 @@ export function FamilyDashboard({
               <CommunityLinksCard />
 
               {/* 7. Minimal Studio Signature Footer */}
-              <div className="hidden xl:block pt-2 border-t border-bt-border/60 font-mono text-[10px] tracking-[0.2em] text-bt-dim uppercase">
-                BELTEEZ STUDIO // STEAM FAMILY ANALYZER
+              <div className="hidden xl:block pt-2 border-t border-bt-border/60 font-sans text-[11px] text-bt-dim font-medium">
+                BelTeez studio · Steam family analyzer
               </div>
             </aside>
 
@@ -1695,7 +1695,7 @@ export function FamilyDashboard({
                   </h2>
                 </div>
 
-                <div className="inline-flex items-center gap-2 bg-bt-surface border border-bt-border px-3 py-1.5 font-mono text-xs shrink-0">
+                <div className="inline-flex items-center gap-2 bg-bt-surface border border-bt-border px-3 py-1.5 font-sans text-xs shrink-0">
                   <span className="h-1.5 w-1.5 bg-bt-red" />
                   <span className="text-white font-medium">
                     {activeRegion.currency} ({activeRegion.symbol})
@@ -1709,7 +1709,7 @@ export function FamilyDashboard({
               {notice && (
                 <div
                   role="status"
-                  className="border border-emerald-500/40 border-l-4 border-l-emerald-400 bg-emerald-950/30 px-4 py-3 font-mono text-xs sm:text-sm text-emerald-200"
+                  className="border border-emerald-500/40 border-l-4 border-l-emerald-400 bg-emerald-950/30 px-4 py-3 font-sans text-xs sm:text-sm text-emerald-200"
                 >
                   {notice}
                 </div>
@@ -1721,7 +1721,7 @@ export function FamilyDashboard({
                   role="alert"
                   className="border border-bt-red/40 border-l-4 border-l-bt-red bg-bt-red/10 px-4 py-3 text-sm text-white flex flex-wrap items-center justify-between gap-4"
                 >
-                  <span className="font-mono text-xs sm:text-sm">{error}</span>
+                  <span className="font-sans text-xs sm:text-sm">{error}</span>
                   {isOwner && (
                     <button
                       type="button"
@@ -1750,7 +1750,7 @@ export function FamilyDashboard({
                             ? "1 Member Lookup Issue"
                             : `${warnings.length} Member Lookup Issues`}
                         </p>
-                        <p className="font-mono text-[11px] text-amber-200/75 mt-0.5">
+                        <p className="font-sans text-[11px] text-amber-200/75 mt-0.5">
                           Fix Steam IDs/URLs or ask affected members to set
                           Steam Privacy &rarr; Game Details to Public.
                         </p>
@@ -1773,7 +1773,7 @@ export function FamilyDashboard({
                     {warnings.map((w) => (
                       <li
                         key={`${w.memberId}-${w.steamInput}`}
-                        className="flex flex-wrap items-baseline gap-x-2 gap-y-0.5 font-mono text-xs text-amber-100/90"
+                        className="flex flex-wrap items-baseline gap-x-2 gap-y-0.5 font-sans text-xs text-amber-100/90"
                       >
                         <span className="font-semibold text-white">
                           {w.memberName}
@@ -1802,7 +1802,7 @@ export function FamilyDashboard({
                 <div className="sft-panel bg-bt-border">
                   <div className="bg-bt-surface flex flex-col items-center justify-center py-24 px-6 gap-3">
                     <Loader2 className="h-7 w-7 animate-spin text-bt-red" />
-                    <p className="font-mono text-xs uppercase tracking-[0.18em] text-bt-muted">
+                    <p className="font-sans text-xs text-bt-muted font-medium">
                       Analyzing Steam Family libraries...
                     </p>
                   </div>
@@ -1868,8 +1868,8 @@ export function FamilyDashboard({
               )}
 
               {/* Mobile Studio Signature */}
-              <div className="xl:hidden pt-4 border-t border-bt-border/60 font-mono text-[10px] tracking-[0.2em] text-bt-dim uppercase">
-                BELTEEZ STUDIO // STEAM FAMILY ANALYZER
+              <div className="xl:hidden pt-4 border-t border-bt-border/60 font-sans text-[11px] text-bt-dim font-medium">
+                BelTeez studio · Steam family analyzer
               </div>
             </section>
           </div>

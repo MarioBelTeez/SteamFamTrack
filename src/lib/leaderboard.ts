@@ -255,13 +255,13 @@ export function buildPowerRankings(
       badges.push({ id: "mvp", label: "#1 MVP", tone: "crimson" });
     }
     if (entry.role === "ACTIVE" && entry.memberId === whaleId && entry.totalRawValue > 0) {
-      badges.push({ id: "whale", label: "WHALE", tone: "gold" });
+      badges.push({ id: "whale", label: "Whale", tone: "gold" });
     }
     if (entry.role === "ACTIVE" && entry.memberId === kingId && entry.totalGames > 0) {
-      badges.push({ id: "library-king", label: "LIB KING", tone: "sky" });
+      badges.push({ id: "library-king", label: "Library king", tone: "sky" });
     }
     if (entry.role === "ACTIVE" && entry.memberId === exclusiveId && entry.exclusiveGames > 0) {
-      badges.push({ id: "exclusive", label: "SOLO DEALER", tone: "emerald" });
+      badges.push({ id: "exclusive", label: "Solo dealer", tone: "emerald" });
     }
     if (
       entry.role === "ACTIVE" &&
@@ -269,13 +269,13 @@ export function buildPowerRankings(
       entry.avgGameValue > 0 &&
       entry.memberId !== whaleId
     ) {
-      badges.push({ id: "high-roller", label: "HIGH ROLLER", tone: "gold" });
+      badges.push({ id: "high-roller", label: "High roller", tone: "gold" });
     }
     if (entry.role === "ACTIVE" && entry.memberId === upNextId) {
-      badges.push({ id: "up-next", label: "UP NEXT", tone: "crimson" });
+      badges.push({ id: "up-next", label: "Up next", tone: "crimson" });
     }
     if (entry.role === "WAITLIST" && entry.memberId === topBenchId && entry.exclusiveValue > 0) {
-      badges.push({ id: "bench-mvp", label: "BENCH MVP", tone: "amber" });
+      badges.push({ id: "bench-mvp", label: "Bench MVP", tone: "amber" });
     }
 
     return {

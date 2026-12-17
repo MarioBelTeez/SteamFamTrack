@@ -427,25 +427,18 @@ export function StartScreen({
       <StatsStrip stats={stats} />
 
       <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
-        {FEATURES.map(({ title, detail }, i) => (
+        {FEATURES.map(({ title, detail }) => (
           <div
             key={title}
             className="relative overflow-hidden border border-bt-border bg-bt-surface/85 p-5 space-y-2"
           >
-            <span
-              aria-hidden="true"
-              className="pointer-events-none absolute right-3 -top-3 font-display text-[110px] leading-none text-transparent -rotate-6"
-              style={{ WebkitTextStroke: "2px rgb(var(--bt-accent-rgb) / 0.35)" }}
-            >
-              {String(i + 1).padStart(2, "0")}
-            </span>
             <h2
               className="relative inline-block -rotate-[1.5deg] font-display text-2xl sm:text-3xl uppercase tracking-wide text-white"
               style={{ textShadow: "3px 3px 0 var(--bt-red)" }}
             >
               {title}
             </h2>
-            <p className="relative max-w-[85%] text-sm text-bt-muted leading-relaxed">
+            <p className="relative text-sm text-bt-muted leading-relaxed">
               {detail}
             </p>
           </div>

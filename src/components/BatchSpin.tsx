@@ -100,7 +100,7 @@ export function CartBar({
               <div className="font-display text-lg text-white tracking-wide">
                 {cart.length} {cart.length === 1 ? "GAME" : "GAMES"}
               </div>
-              <div className="font-mono text-[11px] text-bt-muted">
+              <div className="font-sans text-[11px] text-bt-muted">
                 {formatMoney(totalCents, currency)} total
               </div>
             </div>
@@ -134,7 +134,7 @@ export function CartBar({
             <button
               type="button"
               onClick={onClear}
-              className="px-2.5 py-2 border border-bt-border bg-bt-bg font-mono text-[10px] uppercase tracking-wider text-bt-muted hover:text-white hover:border-bt-red/60 inline-flex items-center gap-1.5 cursor-pointer"
+              className="px-2.5 py-2 border border-bt-border bg-bt-bg font-sans text-[11px] text-bt-muted hover:text-white hover:border-bt-red/60 inline-flex items-center gap-1.5 cursor-pointer font-medium"
             >
               <Trash2 className="h-3.5 w-3.5" /> Clear
             </button>
@@ -273,7 +273,7 @@ export function BatchSpinModal({
                 >
                   Who buys what
                 </h2>
-                <p className="mt-1 font-mono text-[10px] uppercase tracking-[0.16em] text-bt-dim">
+                <p className="mt-1 font-sans text-[11px] text-bt-dim font-medium">
                   {assignments.length} games · {modeLabel} · balanced by money
                 </p>
               </div>
@@ -320,7 +320,7 @@ export function BatchSpinModal({
                       <div className="line-clamp-2 text-sm font-semibold leading-snug text-white">
                         {a.name}
                       </div>
-                      <div className="font-mono text-[11px] text-bt-muted">
+                      <div className="font-sans text-[11px] text-bt-muted">
                         {a.priceCents > 0 ? formatMoney(a.priceCents, currency) : "Free"}
                       </div>
                     </div>
@@ -329,11 +329,11 @@ export function BatchSpinModal({
                         winner ? (
                           <>
                             <div className="leading-tight">
-                              <div className="font-condensed text-sm font-bold uppercase tracking-wide text-white">
+                              <div className="font-sans text-sm font-semibold text-white">
                                 {winner.name}
                               </div>
                               {typeof odds === "number" && (
-                                <div className="font-mono text-[10px] text-bt-dim">
+                                <div className="font-sans text-[11px] text-bt-dim">
                                   {Math.round(odds * 100)}% odds
                                 </div>
                               )}
@@ -343,18 +343,18 @@ export function BatchSpinModal({
                             </span>
                           </>
                         ) : (
-                          <span className="font-mono text-[10px] uppercase tracking-wider text-bt-dim">
+                          <span className="font-sans text-[11px] text-bt-dim font-medium">
                             {a.skipReason === "everyone-owns"
                               ? "Everyone owns it"
                               : "Nobody to assign"}
                           </span>
                         )
                       ) : isRolling ? (
-                        <span className="inline-flex items-center gap-1.5 font-mono text-[10px] uppercase tracking-wider text-bt-red">
+                        <span className="inline-flex items-center gap-1.5 font-sans text-[11px] text-bt-red font-medium">
                           <Loader2 className="h-3.5 w-3.5 animate-spin" /> Rolling
                         </span>
                       ) : (
-                        <span className="font-mono text-[10px] text-bt-dim">…</span>
+                        <span className="font-sans text-[11px] text-bt-dim">…</span>
                       )}
                     </div>
                   </li>
@@ -368,7 +368,7 @@ export function BatchSpinModal({
                   <h3 className="font-condensed text-sm font-bold uppercase tracking-[0.14em] text-white inline-flex items-center gap-1.5">
                     <Tag className="h-3.5 w-3.5 text-bt-red" /> Per person
                   </h3>
-                  <span className="font-mono text-[11px] text-bt-muted">
+                  <span className="font-sans text-[11px] text-bt-muted">
                     {formatMoney(totalCents, currency)} total
                   </span>
                 </div>
@@ -382,7 +382,7 @@ export function BatchSpinModal({
                       >
                         <div className="flex items-center gap-2.5">
                           <Avatar person={people.get(p.memberId)} size={26} />
-                          <span className="min-w-0 flex-1 truncate font-condensed text-sm font-bold uppercase tracking-wide text-white">
+                          <span className="min-w-0 flex-1 truncate font-sans text-sm font-semibold text-white">
                             {p.name}
                           </span>
                           <span className="font-display text-base text-white">
@@ -395,7 +395,7 @@ export function BatchSpinModal({
                             style={{ width: `${Math.round(share * 100)}%` }}
                           />
                         </div>
-                        <div className="mt-1.5 font-mono text-[10px] text-bt-muted line-clamp-2">
+                        <div className="mt-1.5 font-sans text-[11px] text-bt-muted line-clamp-2">
                           {p.games.length > 0
                             ? p.games.map((g) => g.name).join(" · ")
                             : "Nothing this round"}
@@ -412,7 +412,7 @@ export function BatchSpinModal({
             <button
               type="button"
               onClick={onRespin}
-              className="px-3 py-2 border border-bt-border bg-bt-bg font-mono text-[11px] uppercase tracking-wider text-bt-muted hover:text-white hover:border-bt-red/60 inline-flex items-center gap-1.5 cursor-pointer"
+              className="px-3 py-2 border border-bt-border bg-bt-bg font-sans text-[11px] text-bt-muted hover:text-white hover:border-bt-red/60 inline-flex items-center gap-1.5 cursor-pointer font-medium"
             >
               <RotateCcw className="h-3.5 w-3.5" /> Respin
             </button>
@@ -423,7 +423,7 @@ export function BatchSpinModal({
                 setSaved(true);
               }}
               disabled={!done || saved}
-              className="px-3 py-2 border border-bt-border bg-bt-bg font-mono text-[11px] uppercase tracking-wider text-bt-muted hover:text-white hover:border-bt-red/60 inline-flex items-center gap-1.5 cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
+              className="px-3 py-2 border border-bt-border bg-bt-bg font-sans text-[11px] text-bt-muted hover:text-white hover:border-bt-red/60 inline-flex items-center gap-1.5 cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed font-medium"
             >
               <Check className="h-3.5 w-3.5" /> {saved ? "Claims saved" : "Mark as claimed"}
             </button>

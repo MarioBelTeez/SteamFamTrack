@@ -224,7 +224,7 @@ export function InboxBell({
       >
         <Bell className="h-4 w-4" />
         {unread > 0 && (
-          <span className="absolute -right-2 -top-2 min-w-4 bg-bt-red px-1 text-center font-mono text-[10px] font-bold leading-4 text-[#FFFFFF]">
+          <span className="absolute -right-2 -top-2 min-w-4 bg-bt-red px-1 text-center font-sans text-[11px] font-bold leading-4 text-[#FFFFFF]">
             {unread > 9 ? "9+" : unread}
           </span>
         )}

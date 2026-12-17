@@ -358,7 +358,7 @@ export function SwapSimulator({
                 {heading}
               </h3>
             </div>
-            <span className="font-mono text-[10px] uppercase tracking-widest text-bt-muted">
+            <span className="font-sans text-[11px] text-bt-muted font-medium">
               Drag multiple or click to move
             </span>
           </div>
@@ -387,8 +387,8 @@ export function SwapSimulator({
                         : "border-bt-border/80 bg-bt-bg/60"
                     }`}
                   >
-                    <span className="font-mono text-[10px] font-semibold uppercase tracking-widest text-bt-dim tabular-nums">
-                      SLOT {slotNumber}
+                    <span className="font-sans text-[11px] font-semibold text-bt-dim tabular-nums">
+                      Slot {slotNumber}
                     </span>
                     <span className="font-condensed text-xs font-bold uppercase tracking-wider text-bt-muted">
                       {isEmptyHovered ? "DROP TO MOVE HERE" : emptyLabel}
@@ -454,14 +454,14 @@ export function SwapSimulator({
                 >
                   <div className="bg-bt-bg p-3.5 h-full flex flex-col justify-between gap-3 min-h-[126px]">
                     <div className="flex items-center justify-between gap-2">
-                      <span className="inline-flex items-center gap-1 font-mono text-[10px] font-semibold uppercase tracking-widest text-bt-dim tabular-nums">
+                      <span className="inline-flex items-center gap-1 font-sans text-[11px] font-semibold text-bt-dim tabular-nums">
                         <GripVertical className="h-3 w-3 text-bt-dim" />
                         {slotNumber}
                       </span>
 
                       <div className="flex items-center gap-1.5">
                         {cooldown && !cooldown.isSlotUnlocked && (
-                          <span className="font-mono text-[10px] font-semibold uppercase tracking-wider text-amber-400 tabular-nums">
+                          <span className="font-sans text-[11px] font-semibold text-amber-400 tabular-nums">
                             {cooldown.daysUntilUnlock}D LOCK
                           </span>
                         )}
@@ -495,12 +495,12 @@ export function SwapSimulator({
                           }`}
                         />
                       ) : (
-                        <div className="flex h-8 w-8 shrink-0 items-center justify-center border border-bt-border bg-bt-surface font-mono text-xs font-bold text-bt-muted">
+                        <div className="flex h-8 w-8 shrink-0 items-center justify-center border border-bt-border bg-bt-surface font-sans text-xs font-bold text-bt-muted">
                           {initials}
                         </div>
                       )}
                       <div className="min-w-0">
-                        <div className="font-condensed text-sm font-bold uppercase tracking-wider text-white truncate">
+                        <div className="font-sans text-sm font-semibold text-white truncate">
                           {lib.member.name}
                         </div>
                         <div className="font-mono text-[11px] tabular-nums text-bt-muted">
@@ -510,8 +510,8 @@ export function SwapSimulator({
                     </div>
 
                     <div className="flex items-center justify-between gap-2 border-t border-bt-border/80 pt-2">
-                      <span className="font-mono text-[10px] uppercase tracking-wider text-bt-dim">
-                        RAW
+                      <span className="font-sans text-[11px] text-bt-dim font-medium">
+                        Raw
                       </span>
                       <span className="font-mono text-xs font-bold tabular-nums text-emerald-400">
                         {formatAbsMoney(stats.rawValue)}
@@ -561,8 +561,8 @@ export function SwapSimulator({
 
           {simMode === "multi-swap" ? (
             <div className="flex flex-wrap items-center gap-2">
-              <span className="font-mono text-[11px] uppercase tracking-wider text-bt-muted">
-                STAGED:{" "}
+              <span className="font-sans text-[11px] text-bt-muted font-medium">
+                Staged:{" "}
                 <span className="text-bt-red font-semibold">
                   {simulation.removedMembers.length} OUT
                 </span>{" "}
@@ -575,7 +575,7 @@ export function SwapSimulator({
                 <button
                   type="button"
                   onClick={() => setCustomActiveIds(null)}
-                  className="cursor-pointer inline-flex items-center gap-1.5 border border-bt-border bg-bt-bg hover:border-emerald-500/70 px-2.5 py-1.5 font-mono text-[10px] uppercase tracking-wider text-bt-muted hover:text-white transition-colors"
+                  className="cursor-pointer inline-flex items-center gap-1.5 border border-bt-border bg-bt-bg hover:border-emerald-500/70 px-2.5 py-1.5 font-sans text-[11px] text-bt-muted hover:text-white transition-colors font-medium"
                 >
                   <Sparkles className="h-3 w-3 text-emerald-400" />
                   Best 1-for-1
@@ -588,7 +588,7 @@ export function SwapSimulator({
                     activeLibraries.slice(0, 6).map((l) => l.member.id)
                   )
                 }
-                className="cursor-pointer inline-flex items-center gap-1.5 border border-bt-border bg-bt-bg hover:border-bt-red/70 px-2.5 py-1.5 font-mono text-[10px] uppercase tracking-wider text-bt-muted hover:text-white transition-colors"
+                className="cursor-pointer inline-flex items-center gap-1.5 border border-bt-border bg-bt-bg hover:border-bt-red/70 px-2.5 py-1.5 font-sans text-[11px] text-bt-muted hover:text-white transition-colors font-medium"
               >
                 <RotateCcw className="h-3 w-3" />
                 Reset
@@ -607,7 +607,7 @@ export function SwapSimulator({
                   key={opt.id}
                   type="button"
                   onClick={() => setSplitMode(opt.id)}
-                  className={`cursor-pointer px-3 py-1.5 font-mono text-[10px] uppercase tracking-wider border transition-colors ${
+                  className={`cursor-pointer px-3 py-1.5 font-sans text-[10px] border transition-colors ${
                     splitMode === opt.id
                       ? "bg-emerald-500/20 border-emerald-400 text-emerald-300 font-semibold"
                       : "bg-bt-bg border-bt-border text-bt-muted hover:text-white"
@@ -627,8 +627,8 @@ export function SwapSimulator({
           <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
             <div className="sft-panel bg-bt-border">
               <div className="bg-bt-surface p-4">
-                <div className="font-mono text-[10px] uppercase tracking-[0.2em] text-bt-muted">
-                  SPLIT OBJECTIVE
+                <div className="font-sans text-[11px] text-bt-muted font-medium">
+                  Split objective
                 </div>
                 <div className="mt-1.5 font-display text-2xl tracking-wider uppercase text-white">
                   {splitMode === "equal-games"
@@ -641,8 +641,8 @@ export function SwapSimulator({
             </div>
             <div className="sft-panel bg-bt-border">
               <div className="bg-bt-surface p-4">
-                <div className="font-mono text-[10px] uppercase tracking-[0.2em] text-bt-muted">
-                  GAMES GAP (A VS B)
+                <div className="font-sans text-[11px] text-bt-muted font-medium">
+                  Games gap (A vs B)
                 </div>
                 <div className="mt-1.5 font-display text-2xl tracking-wider uppercase text-emerald-400 tabular-nums">
                   {twoFamilySplit.gamesGap} GAMES
@@ -651,8 +651,8 @@ export function SwapSimulator({
             </div>
             <div className="sft-panel bg-bt-border">
               <div className="bg-bt-surface p-4">
-                <div className="font-mono text-[10px] uppercase tracking-[0.2em] text-bt-muted">
-                  VALUE GAP (A VS B)
+                <div className="font-sans text-[11px] text-bt-muted font-medium">
+                  Value gap (A vs B)
                 </div>
                 <div className="mt-1.5 font-display text-2xl tracking-wider uppercase text-amber-300 tabular-nums">
                   {formatAbsMoney(twoFamilySplit.valueGap)}
@@ -686,7 +686,7 @@ export function SwapSimulator({
                         <h3 className="font-display text-2xl tracking-wider uppercase text-white leading-none">
                           {title} · {group.members.length} / 6
                         </h3>
-                        <span className="font-mono text-[11px] uppercase tracking-wider text-bt-muted tabular-nums">
+                        <span className="font-sans text-[11px] text-bt-muted tabular-nums font-medium">
                           {group.uniqueGamesCount} unique games ·{" "}
                           <span className="text-emerald-400 font-semibold">
                             {formatAbsMoney(group.uniqueCatalogValue)}
@@ -726,12 +726,12 @@ export function SwapSimulator({
                                 className="h-8 w-8 shrink-0 object-cover border border-bt-border"
                               />
                             ) : (
-                              <div className="flex h-8 w-8 shrink-0 items-center justify-center border border-bt-border bg-bt-surface font-mono text-xs font-bold text-bt-muted">
+                              <div className="flex h-8 w-8 shrink-0 items-center justify-center border border-bt-border bg-bt-surface font-sans text-xs font-bold text-bt-muted">
                                 {initials}
                               </div>
                             )}
                             <div className="min-w-0">
-                              <div className="font-condensed text-sm font-bold uppercase tracking-wider text-white truncate">
+                              <div className="font-sans text-sm font-semibold text-white truncate">
                                 {lib.member.name}
                               </div>
                               <div className="font-mono text-[10px] text-bt-muted tabular-nums">
@@ -772,7 +772,7 @@ export function SwapSimulator({
                     </p>
                   </div>
                 </div>
-                <span className="inline-flex items-center gap-1.5 border border-emerald-500/40 bg-emerald-500/15 px-3 py-1 font-mono text-xs font-semibold uppercase tracking-wider text-emerald-300">
+                <span className="inline-flex items-center gap-1.5 border border-emerald-500/40 bg-emerald-500/15 px-3 py-1 font-sans text-xs font-semibold text-emerald-300">
                   <CheckCircle2 className="h-3.5 w-3.5" />
                   0 DAYS LOCKED
                 </span>
@@ -813,7 +813,7 @@ export function SwapSimulator({
                     </div>
                   </div>
                 </div>
-                <span className="p5-tag bg-bt-red px-3 py-1 font-mono text-xs font-bold uppercase tabular-nums text-white">
+                <span className="p5-tag bg-bt-red px-3 py-1 font-sans text-xs font-bold tabular-nums text-white">
                   <span className="p5-unskew inline-block">
                     {Math.max(
                       ...lockedRemovedMembers.map(
@@ -835,7 +835,7 @@ export function SwapSimulator({
                   <span className="font-condensed text-xs font-bold uppercase tracking-[0.2em] text-bt-muted">
                     Unique Catalog Net Change (Delta)
                   </span>
-                  <span className="font-mono text-[11px] uppercase tabular-nums text-bt-muted">
+                  <span className="font-sans text-[11px] tabular-nums text-bt-muted font-medium">
                     {simulation.beforeUniqueGames} →{" "}
                     {simulation.afterUniqueGames}
                   </span>
@@ -870,7 +870,7 @@ export function SwapSimulator({
                   <span className="font-condensed text-xs font-bold uppercase tracking-[0.2em] text-bt-muted">
                     Regional Value Net Change (Delta)
                   </span>
-                  <span className="font-mono text-[11px] uppercase tabular-nums text-bt-muted">
+                  <span className="font-sans text-[11px] tabular-nums text-bt-muted font-medium">
                     {region.toUpperCase()} RAW PRICE
                   </span>
                 </div>
@@ -908,7 +908,7 @@ export function SwapSimulator({
                     Contribution % Share Shift
                   </h3>
                 </div>
-                <span className="inline-flex items-center gap-1.5 font-mono text-xs uppercase tracking-wider text-bt-muted">
+                <span className="inline-flex items-center gap-1.5 font-sans text-xs text-bt-muted font-medium">
                   <Clock className="h-3.5 w-3.5 text-bt-red" />
                   Live multi-swap simulation
                 </span>
