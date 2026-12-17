@@ -1,0 +1,154 @@
+/**
+ * Batch "Spin all" for the Game Checker cart: assigns several games to family
+ * members in one go, balancing by money. Each win charges the winner the
+ * game's price, which lowers their odds for the games that follow.
+ *
+ * Pure and framework-free so it can be unit tested.
+ */
+
+export interface BatchGame {
+  appid: number;
+  name: string;
+  /** Current (sale) price in the region's minor units. 0 for free games. */
+  priceCents: number;
+  /** Member IDs that already own the game. */
+  ownerIds: string[];
+}
+
+export interface BatchMember {
+  memberId: string;
+  name: string;
+  /**
+   * Starting offset in major currency units: positive means this member has
+   * already contributed more than average (fairness mode), 0 for everyone in
+   * equal mode.
+   */
+  baseDelta: number;
+}
+
+export type BatchSkipReason = "everyone-owns" | "no-members";
+
+export interface BatchAssignment {
+  appid: number;
+  name: string;
+  priceCents: number;
+  /** Winner, or null when the game could not be assigned. */
+  memberId: string | null;
+  /** Odds (0..1) each eligible member had for this game, by member ID. */
+  odds: Record<string, number>;
+  skipReason?: BatchSkipReason;
+}
+
+export interface BatchPersonSummary {
+  memberId: string;
+  name: string;
+  totalCents: number;
+  games: Array<{ appid: number; name: string; priceCents: number }>;
+}
+
+/** Lowest relative weight anyone can fall to, so nobody is ever at 0%. */
+const MIN_WEIGHT = 0.05;
+/** Fallback price scale (major units) when every game in the batch is free. */
+const DEFAULT_SCALE = 20;
+
+/**
+ * Odds for each member given their running deltas. Weight decays
+ * exponentially with how far a member is above the lowest contributor, in
+ * units of `scale` (the batch's average game price), so the result does not
+ * depend on the currency.
+ */
+export function batchOdds(
+  members: BatchMember[],
+  deltas: Record<string, number>,
+  scale: number
+): Record<string, number> {
+  if (members.length === 0) return {};
+  const safeScale = scale > 0 ? scale : DEFAULT_SCALE;
+  const minDelta = Math.min(...members.map((m) => deltas[m.memberId] ?? 0));
+  const weights = members.map((m) =>
+    Math.max(
+      MIN_WEIGHT,
+      Math.exp(-((deltas[m.memberId] ?? 0) - minDelta) / safeScale)
+    )
+  );
+  const total = weights.reduce((sum, w) => sum + w, 0);
+  const odds: Record<string, number> = {};
+  members.forEach((m, i) => {
+    odds[m.memberId] = weights[i] / total;
+  });
+  return odds;
+}
+
+export function spinBatch(
+  games: BatchGame[],
+  members: BatchMember[],
+  options: { excludeOwners: boolean; rng?: () => number }
+): BatchAssignment[] {
+  const rng = options.rng ?? Math.random;
+  const deltas: Record<string, number> = {};
+  for (const m of members) deltas[m.memberId] = m.baseDelta;
+
+  const paid = games.filter((g) => g.priceCents > 0);
+  const scale =
+    paid.length > 0
+      ? paid.reduce((sum, g) => sum + g.priceCents, 0) / paid.length / 100
+      : DEFAULT_SCALE;
+
+  // Most expensive first: the big purchases set the balance, cheap ones even it out.
+  const ordered = games
+    .map((g, i) => ({ g, i }))
+    .sort((x, y) => y.g.priceCents - x.g.priceCents || x.i - y.i)
+    .map(({ g }) => g);
+
+  return ordered.map((g) => {
+    const base = { appid: g.appid, name: g.name, priceCents: g.priceCents };
+    if (members.length === 0) {
+      return { ...base, memberId: null, odds: {}, skipReason: "no-members" as const };
+    }
+    const owners = new Set(g.ownerIds);
+    const eligible = options.excludeOwners
+      ? members.filter((m) => !owners.has(m.memberId))
+      : members;
+    if (eligible.length === 0) {
+      return { ...base, memberId: null, odds: {}, skipReason: "everyone-owns" as const };
+    }
+
+    const odds = batchOdds(eligible, deltas, scale);
+    let roll = rng();
+    let winner = eligible[eligible.length - 1];
+    for (const m of eligible) {
+      roll -= odds[m.memberId];
+      if (roll < 0) {
+        winner = m;
+        break;
+      }
+    }
+    deltas[winner.memberId] += g.priceCents / 100;
+    return { ...base, memberId: winner.memberId, odds };
+  });
+}
+
+/** Who buys what: one entry per member (including those with nothing), biggest spender first. */
+export function summarizeBatch(
+  assignments: BatchAssignment[],
+  members: BatchMember[]
+): BatchPersonSummary[] {
+  const people = members.map((m) => ({
+    memberId: m.memberId,
+    name: m.name,
+    totalCents: 0,
+    games: [] as BatchPersonSummary["games"],
+  }));
+  const byId = new Map(people.map((p) => [p.memberId, p]));
+  for (const a of assignments) {
+    if (!a.memberId) continue;
+    const person = byId.get(a.memberId);
+    if (!person) continue;
+    person.totalCents += a.priceCents;
+    person.games.push({ appid: a.appid, name: a.name, priceCents: a.priceCents });
+  }
+  return people
+    .map((p, i) => ({ p, i }))
+    .sort((x, y) => y.p.totalCents - x.p.totalCents || x.i - y.i)
+    .map(({ p }) => p);
+}

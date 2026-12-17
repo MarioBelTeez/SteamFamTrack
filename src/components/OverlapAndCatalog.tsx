@@ -142,7 +142,7 @@ const OverlapMatrix = memo(function OverlapMatrix({
   }, [analysis.members, analysis.overlapMatrix, hoveredCell]);
 
   return (
-    <section className="p5-frame bg-bt-border">
+    <section className="sft-panel bg-bt-border">
       <div className="bg-bt-surface overflow-hidden">
         <div className="border-b border-bt-border bg-bt-elevated/50 px-5 py-4 flex flex-col lg:flex-row lg:items-center justify-between gap-4">
           <div className="space-y-1">
@@ -361,7 +361,7 @@ const CatalogGridCard = memo(function CatalogGridCard({
   const isFree = entry.game.isFree || entry.game.rawPrice === 0;
 
   return (
-    <article className="catalog-card-opt p5-frame-sm p5-frame-interactive bg-bt-border group">
+    <article className="catalog-card-opt sft-panel p5-frame-interactive bg-bt-border group">
       <div className="bg-bt-surface flex flex-col overflow-hidden">
         {/* Steam Header Art Banner */}
         <div className="relative aspect-[460/215] w-full overflow-hidden bg-bt-bg border-b border-bt-border">
@@ -741,7 +741,7 @@ export function OverlapAndCatalog({ analysis }: OverlapAndCatalogProps) {
       />
 
       {/* Deduplicated Family Game Catalog */}
-      <section className="p5-frame bg-bt-border">
+      <section className="sft-panel bg-bt-border">
         <div className="bg-bt-surface overflow-hidden">
           {/* Header */}
           <div className="border-b border-bt-border bg-bt-elevated/50 px-5 py-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">

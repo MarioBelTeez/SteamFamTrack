@@ -197,7 +197,7 @@ export function SwapSimulator({
 
   if (allPool.length < 2) {
     return (
-      <div className="p5-frame bg-bt-border">
+      <div className="sft-panel bg-bt-border">
         <div className="bg-bt-surface p-10 text-center">
           <div className="mx-auto mb-4 flex h-12 w-12 items-center justify-center border border-bt-red/40 bg-bt-red/10 text-bt-red">
             <ArrowRightLeft className="h-6 w-6" />
@@ -344,7 +344,7 @@ export function SwapSimulator({
     const isActiveSide = side === "active";
 
     return (
-      <div className="p5-frame bg-bt-border">
+      <div className="sft-panel bg-bt-border">
         <div className="bg-bt-surface p-4 sm:p-5 space-y-3.5 h-full">
           <div className="flex flex-wrap items-center justify-between gap-2 border-b border-bt-border pb-3">
             <div className="flex items-center gap-2.5">
@@ -448,7 +448,7 @@ export function SwapSimulator({
                   onDragLeave={(e) => handleDragLeave(side, memberId, e)}
                   onDrop={(e) => handleDrop(side, memberId, e)}
                   onDragEnd={handleDragEnd}
-                  className={`p5-frame cursor-grab active:cursor-grabbing transition-all select-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-bt-red ${frameClass} ${
+                  className={`sft-panel cursor-grab active:cursor-grabbing transition-all select-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-bt-red ${frameClass} ${
                     isDragging ? "opacity-45 scale-[0.98]" : ""
                   }`}
                 >
@@ -530,7 +530,7 @@ export function SwapSimulator({
   return (
     <div className="space-y-6">
       {/* Top Mode Switcher: Multi-Swap Simulator vs. 2-Family Fair Splitter */}
-      <div className="p5-frame bg-bt-border">
+      <div className="sft-panel bg-bt-border">
         <div className="bg-bt-surface px-5 py-4 flex flex-wrap items-center justify-between gap-4">
           <div className="flex flex-wrap items-center gap-2">
             <button
@@ -625,7 +625,7 @@ export function SwapSimulator({
         <div className="space-y-5">
           {/* Split Summary Banner */}
           <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-            <div className="p5-frame bg-bt-border">
+            <div className="sft-panel bg-bt-border">
               <div className="bg-bt-surface p-4">
                 <div className="font-mono text-[10px] uppercase tracking-[0.2em] text-bt-muted">
                   SPLIT OBJECTIVE
@@ -639,7 +639,7 @@ export function SwapSimulator({
                 </div>
               </div>
             </div>
-            <div className="p5-frame bg-bt-border">
+            <div className="sft-panel bg-bt-border">
               <div className="bg-bt-surface p-4">
                 <div className="font-mono text-[10px] uppercase tracking-[0.2em] text-bt-muted">
                   GAMES GAP (A VS B)
@@ -649,7 +649,7 @@ export function SwapSimulator({
                 </div>
               </div>
             </div>
-            <div className="p5-frame bg-bt-border">
+            <div className="sft-panel bg-bt-border">
               <div className="bg-bt-surface p-4">
                 <div className="font-mono text-[10px] uppercase tracking-[0.2em] text-bt-muted">
                   VALUE GAP (A VS B)
@@ -677,7 +677,7 @@ export function SwapSimulator({
                 },
               ] as const
             ).map(({ title, accent, group }) => (
-              <div key={title} className="p5-frame bg-bt-border">
+              <div key={title} className="sft-panel bg-bt-border">
                 <div className="bg-bt-surface p-5 space-y-4 h-full">
                   <div className="flex flex-wrap items-center justify-between gap-3 border-b border-bt-border pb-3">
                     <div className="flex items-center gap-2.5">
@@ -829,7 +829,7 @@ export function SwapSimulator({
 
           {/* Result KPIs */}
           <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-            <div className="p5-frame bg-bt-border">
+            <div className="sft-panel bg-bt-border">
               <div className="bg-bt-surface p-5">
                 <div className="flex items-center justify-between gap-2">
                   <span className="font-condensed text-xs font-bold uppercase tracking-[0.2em] text-bt-muted">
@@ -864,7 +864,7 @@ export function SwapSimulator({
               </div>
             </div>
 
-            <div className="p5-frame bg-bt-border">
+            <div className="sft-panel bg-bt-border">
               <div className="bg-bt-surface p-5">
                 <div className="flex items-center justify-between gap-2">
                   <span className="font-condensed text-xs font-bold uppercase tracking-[0.2em] text-bt-muted">
@@ -899,7 +899,7 @@ export function SwapSimulator({
           </div>
 
           {/* Before -> After % Share Impact Table */}
-          <div className="p5-frame bg-bt-border">
+          <div className="sft-panel bg-bt-border">
             <div className="bg-bt-surface overflow-hidden">
               <div className="flex flex-wrap items-center justify-between gap-3 border-b border-bt-border px-5 py-4">
                 <div className="flex items-center gap-2.5">

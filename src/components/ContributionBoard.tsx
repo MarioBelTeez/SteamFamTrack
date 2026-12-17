@@ -122,7 +122,7 @@ export function ContributionBoard({ analysis }: ContributionBoardProps) {
       {/* 1. Top KPI Telemetry Strip */}
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
         {/* 01 // UNIQUE CATALOG */}
-        <div className="p5-frame p5-frame-interactive bg-bt-border">
+        <div className="sft-panel p5-frame-interactive bg-bt-border">
           <div className="bg-bt-surface p-5 h-full flex flex-col justify-between gap-4">
             <div className="flex items-center justify-between gap-2">
               <span className="font-mono text-[11px] uppercase tracking-[0.16em] text-bt-muted">
@@ -152,7 +152,7 @@ export function ContributionBoard({ analysis }: ContributionBoardProps) {
         </div>
 
         {/* 02 // TOTAL COPIES */}
-        <div className="p5-frame p5-frame-interactive bg-bt-border">
+        <div className="sft-panel p5-frame-interactive bg-bt-border">
           <div className="bg-bt-surface p-5 h-full flex flex-col justify-between gap-4">
             <div className="flex items-center justify-between gap-2">
               <span className="font-mono text-[11px] uppercase tracking-[0.16em] text-bt-muted">
@@ -210,7 +210,7 @@ export function ContributionBoard({ analysis }: ContributionBoardProps) {
         </div>
 
         {/* 04 // SHARING EXCLUDED */}
-        <div className="p5-frame p5-frame-interactive bg-bt-border">
+        <div className="sft-panel p5-frame-interactive bg-bt-border">
           <div className="bg-bt-surface p-5 h-full flex flex-col justify-between gap-4">
             <div className="flex items-center justify-between gap-2">
               <span className="font-mono text-[11px] uppercase tracking-[0.16em] text-bt-muted">
@@ -236,7 +236,7 @@ export function ContributionBoard({ analysis }: ContributionBoardProps) {
       </div>
 
       {/* 2. Member Contribution Leaderboard */}
-      <div className="p5-frame bg-bt-border">
+      <div className="sft-panel bg-bt-border">
         <div className="bg-bt-surface">
           {/* Header Bar */}
           <div className="border-b border-bt-border bg-bt-elevated/70 px-5 py-4 flex flex-wrap items-center justify-between gap-3">
@@ -507,7 +507,7 @@ export function ContributionBoard({ analysis }: ContributionBoardProps) {
       </div>
 
       {/* 3. Fairness Meter ("Who's Up Next to Contribute") */}
-      <div className="p5-frame bg-bt-border">
+      <div className="sft-panel bg-bt-border">
         <div className="bg-bt-surface">
           {/* Header */}
           <div className="border-b border-bt-border bg-bt-elevated/70 px-5 py-4 flex flex-wrap items-center justify-between gap-3">

@@ -47,7 +47,7 @@ export default function PrivacyPage() {
           </p>
         </div>
 
-        <section className="p5-frame bg-bt-border">
+        <section className="sft-panel bg-bt-border">
           <div className="bg-bt-surface p-6 space-y-3">
             <div className="flex items-center gap-2.5">
               <KeyRound className="h-4 w-4 text-bt-red shrink-0" />
@@ -69,7 +69,7 @@ export default function PrivacyPage() {
           </div>
         </section>
 
-        <section className="p5-frame bg-bt-border">
+        <section className="sft-panel bg-bt-border">
           <div className="bg-bt-surface p-6 space-y-3">
             <div className="flex items-center gap-2.5">
               <Database className="h-4 w-4 text-bt-red shrink-0" />
@@ -119,7 +119,7 @@ export default function PrivacyPage() {
           </div>
         </section>
 
-        <section className="p5-frame bg-bt-border">
+        <section className="sft-panel bg-bt-border">
           <div className="bg-bt-surface p-6 space-y-3">
             <div className="flex items-center gap-2.5">
               <Users className="h-4 w-4 text-bt-red shrink-0" />
@@ -165,7 +165,7 @@ export default function PrivacyPage() {
           </div>
         </section>
 
-        <section className="p5-frame bg-bt-border">
+        <section className="sft-panel bg-bt-border">
           <div className="bg-bt-surface p-6 space-y-3">
             <div className="flex items-center gap-2.5">
               <Bell className="h-4 w-4 text-bt-red shrink-0" />
@@ -192,7 +192,7 @@ export default function PrivacyPage() {
           </div>
         </section>
 
-        <section className="p5-frame bg-bt-border">
+        <section className="sft-panel bg-bt-border">
           <div className="bg-bt-surface p-6 space-y-3">
             <div className="flex items-center gap-2.5">
               <Trash2 className="h-4 w-4 text-bt-red shrink-0" />
@@ -219,7 +219,7 @@ export default function PrivacyPage() {
           </div>
         </section>
 
-        <section className="p5-frame bg-bt-border">
+        <section className="sft-panel bg-bt-border">
           <div className="bg-bt-surface p-6 space-y-3">
             <div className="flex items-center gap-2.5">
               <ShieldCheck className="h-4 w-4 text-bt-red shrink-0" />

@@ -162,6 +162,19 @@ body {
   clip-path: inherit;
 }
 
+/* Plain frame for neutral panels and card grids. The chamfer (.p5-frame) is
+   reserved for accent moments: red highlight cards, modals, the podium and
+   the start-screen hero, so it reads as a signal instead of wallpaper. */
+.sft-panel {
+  padding: 1px;
+  transition: transform 150ms ease, filter 150ms ease;
+}
+
+.sft-panel > * {
+  width: 100%;
+  height: 100%;
+}
+
 .p5-btn {
   clip-path: polygon(10px 0, 100% 0, calc(100% - 10px) 100%, 0 100%);
   transition: transform 150ms ease, filter 150ms ease, background-color 150ms ease;

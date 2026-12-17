@@ -223,7 +223,7 @@ export function MonthlyHistory({
   return (
     <div className="space-y-6">
       {/* Top Snapshot Capture & Mode Switcher Strip */}
-      <div className="p5-frame bg-bt-border">
+      <div className="sft-panel bg-bt-border">
         <div className="bg-bt-surface p-5 flex flex-wrap items-center justify-between gap-4">
           <div className="flex items-start gap-3">
             <span
@@ -329,7 +329,7 @@ export function MonthlyHistory({
 
       {/* Unsaved Group Callout */}
       {!slug ? (
-        <div className="p5-frame bg-bt-border">
+        <div className="sft-panel bg-bt-border">
           <div className="bg-bt-surface p-10 text-center space-y-4">
             <div className="mx-auto flex h-12 w-12 items-center justify-center border border-bt-red/40 bg-bt-red/10 text-bt-red">
               <Calendar className="h-6 w-6" />
@@ -497,7 +497,7 @@ export function MonthlyHistory({
               </div>
 
               {/* Vivid Member Period Diff & Streak Table */}
-              <div className="p5-frame bg-bt-border">
+              <div className="sft-panel bg-bt-border">
                 <div className="bg-bt-surface overflow-hidden">
                   <div className="flex flex-wrap items-center justify-between gap-3 border-b border-bt-border px-5 py-4">
                     <div className="flex items-center gap-2.5">
@@ -647,7 +647,7 @@ export function MonthlyHistory({
           )}
 
           {/* Recorded Checkpoints List (Click any card to inspect it) */}
-          <div className="p5-frame bg-bt-border">
+          <div className="sft-panel bg-bt-border">
             <div className="bg-bt-surface p-5 space-y-4">
               <div className="flex flex-wrap items-center justify-between gap-2 border-b border-bt-border pb-3">
                 <div className="flex items-center gap-2.5">

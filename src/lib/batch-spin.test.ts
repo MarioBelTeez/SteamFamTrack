@@ -1,0 +1,151 @@
+import { describe, it } from "node:test";
+import assert from "node:assert/strict";
+import type { BatchGame, BatchMember } from "./batch-spin";
+
+const { batchOdds, spinBatch, summarizeBatch } = (await import(
+  `./batch-spin${".ts"}`
+)) as typeof import("./batch-spin");
+
+const members: BatchMember[] = [
+  { memberId: "a", name: "Amo", baseDelta: 0 },
+  { memberId: "b", name: "Bilal", baseDelta: 0 },
+  { memberId: "c", name: "Chadi", baseDelta: 0 },
+];
+
+function game(appid: number, priceCents: number, ownerIds: string[] = []): BatchGame {
+  return { appid, name: `Game ${appid}`, priceCents, ownerIds };
+}
+
+/** Deterministic PRNG (mulberry32) so statistical checks are repeatable. */
+function seeded(seed: number): () => number {
+  let t = seed >>> 0;
+  return () => {
+    t = (t + 0x6d2b79f5) >>> 0;
+    let r = Math.imul(t ^ (t >>> 15), 1 | t);
+    r ^= r + Math.imul(r ^ (r >>> 7), 61 | r);
+    return ((r ^ (r >>> 14)) >>> 0) / 4294967296;
+  };
+}
+
+describe("batchOdds", () => {
+  it("gives equal odds to members with equal deltas", () => {
+    const odds = batchOdds(members, { a: 0, b: 0, c: 0 }, 20);
+    for (const id of ["a", "b", "c"]) {
+      assert.ok(Math.abs(odds[id] - 1 / 3) < 1e-9);
+    }
+  });
+
+  it("favours whoever has contributed least (lowest delta)", () => {
+    const odds = batchOdds(members, { a: -20, b: 0, c: 20 }, 20);
+    assert.ok(odds.a > odds.b && odds.b > odds.c);
+    const sum = odds.a + odds.b + odds.c;
+    assert.ok(Math.abs(sum - 1) < 1e-9);
+  });
+
+  it("never drops a member to zero odds", () => {
+    const odds = batchOdds(members, { a: 0, b: 0, c: 10_000 }, 20);
+    assert.ok(odds.c > 0);
+  });
+});
+
+describe("spinBatch", () => {
+  it("assigns the most expensive game first", () => {
+    const games = [game(1, 999), game(2, 5999), game(3, 1999)];
+    const result = spinBatch(games, members, { excludeOwners: true, rng: () => 0 });
+    assert.deepEqual(
+      result.map((r) => r.appid),
+      [2, 3, 1]
+    );
+  });
+
+  it("charges the winner the game's price, lowering their odds for the next game", () => {
+    const games = [game(1, 6000), game(2, 6000)];
+    const [first, second] = spinBatch(games, members, {
+      excludeOwners: true,
+      rng: () => 0,
+    });
+    assert.equal(first.memberId, "a");
+    assert.ok(second.odds.a < first.odds.a);
+    assert.ok(second.odds.b > first.odds.b);
+  });
+
+  it("skips owners of a game when excludeOwners is on", () => {
+    const games = [game(1, 2000, ["a", "b"])];
+    for (let i = 0; i < 20; i++) {
+      const [r] = spinBatch(games, members, { excludeOwners: true, rng: seeded(i) });
+      assert.equal(r.memberId, "c");
+      assert.equal(r.odds.a, undefined);
+    }
+  });
+
+  it("keeps owners in the draw when excludeOwners is off", () => {
+    const games = [game(1, 2000, ["a", "b"])];
+    const [r] = spinBatch(games, members, { excludeOwners: false, rng: () => 0 });
+    assert.equal(r.memberId, "a");
+  });
+
+  it("leaves a game unassigned when everyone already owns it", () => {
+    const games = [game(1, 2000, ["a", "b", "c"])];
+    const [r] = spinBatch(games, members, { excludeOwners: true, rng: () => 0 });
+    assert.equal(r.memberId, null);
+    assert.equal(r.skipReason, "everyone-owns");
+  });
+
+  it("spreads spending more evenly than independent spins", () => {
+    const games = [6000, 5000, 4000, 3000, 2000, 1000].map((p, i) => game(i + 1, p));
+    let balancedSpread = 0;
+    let naiveSpread = 0;
+    const runs = 2000;
+    const rng = seeded(42);
+    for (let run = 0; run < runs; run++) {
+      const result = spinBatch(games, members, { excludeOwners: true, rng });
+      const totals = summarizeBatch(result, members).map((p) => p.totalCents);
+      balancedSpread += Math.max(...totals) - Math.min(...totals);
+
+      const naive: Record<string, number> = { a: 0, b: 0, c: 0 };
+      for (const g of games) {
+        const id = members[Math.floor(rng() * members.length)].memberId;
+        naive[id] += g.priceCents;
+      }
+      const nt = Object.values(naive);
+      naiveSpread += Math.max(...nt) - Math.min(...nt);
+    }
+    assert.ok(
+      balancedSpread < naiveSpread * 0.8,
+      `balanced ${balancedSpread / runs} vs naive ${naiveSpread / runs}`
+    );
+  });
+
+  it("returns nothing for an empty family", () => {
+    assert.deepEqual(spinBatch([game(1, 100)], [], { excludeOwners: true }), [
+      {
+        appid: 1,
+        name: "Game 1",
+        priceCents: 100,
+        memberId: null,
+        odds: {},
+        skipReason: "no-members",
+      },
+    ]);
+  });
+});
+
+describe("summarizeBatch", () => {
+  it("groups games per member with totals, biggest spender first, and skips nobody", () => {
+    const games = [game(1, 3000), game(2, 1000), game(3, 2000)];
+    const result = [
+      { ...games[0], memberId: "b", odds: {} },
+      { ...games[1], memberId: "a", odds: {} },
+      { ...games[2], memberId: "b", odds: {} },
+    ];
+    const summary = summarizeBatch(result, members);
+    assert.deepEqual(
+      summary.map((s) => [s.memberId, s.totalCents, s.games.map((g) => g.appid)]),
+      [
+        ["b", 5000, [1, 3]],
+        ["a", 1000, [2]],
+        ["c", 0, []],
+      ]
+    );
+  });
+});

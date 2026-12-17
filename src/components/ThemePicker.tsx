@@ -249,7 +249,7 @@ export function ThemeGalleryTab({ onThemeApplied }: ThemeGalleryTabProps) {
   return (
     <div className="space-y-6">
       {/* Header & Filter Bar */}
-      <div className="p5-frame bg-bt-border">
+      <div className="sft-panel bg-bt-border">
         <div className="bg-bt-surface p-5 sm:p-6 space-y-4">
           <div className="flex flex-wrap items-start justify-between gap-4">
             <div className="flex items-start gap-3.5">
@@ -355,7 +355,7 @@ export function ThemeGalleryTab({ onThemeApplied }: ThemeGalleryTabProps) {
               onFocus={() => startPreview(theme.id)}
               onBlur={endPreview}
               aria-pressed={isSelected}
-              className={`p5-frame-sm p5-frame-interactive cursor-pointer text-left focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-bt-red ${
+              className={`sft-panel p5-frame-interactive cursor-pointer text-left focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-bt-red ${
                 isSelected || isPreviewing
                   ? "bg-bt-red"
                   : "bg-bt-border hover:bg-bt-red/70"

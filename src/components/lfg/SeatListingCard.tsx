@@ -167,7 +167,7 @@ export function SeatListingCard({
       : "List your open seats";
 
   return (
-    <div className="p5-frame bg-bt-border" data-family-id={familyId}>
+    <div className="sft-panel bg-bt-border" data-family-id={familyId}>
       <div className="bg-bt-surface p-4 space-y-3">
         <button type="button" onClick={toggle} className="cursor-pointer flex w-full items-center justify-between gap-2 text-left">
           <span className="flex items-center gap-2">

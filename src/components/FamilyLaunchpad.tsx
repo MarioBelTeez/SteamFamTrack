@@ -1038,7 +1038,7 @@ export function FamilyLaunchpad({
           </div>
 
           {/* Account-Based Access Card */}
-          <div className="p5-frame bg-bt-border">
+          <div className="sft-panel bg-bt-border">
             <div className="bg-bt-surface p-4 space-y-3">
               <div className="flex items-center justify-between gap-2">
                 <div className="flex items-center gap-2 min-w-0">

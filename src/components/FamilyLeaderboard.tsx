@@ -365,7 +365,7 @@ export function FamilyLeaderboard({
     <div className="space-y-6">
       {/* Section A: Top-3 Podium Stage */}
       {podiumTopThree.length >= 2 && (
-        <div className="p5-frame bg-bt-border">
+        <div className="sft-panel bg-bt-border">
           <div className="bg-bt-surface">
             <div className="border-b border-bt-border bg-bt-elevated/70 px-5 py-3.5 flex flex-wrap items-center justify-between gap-3">
               <div className="flex items-center gap-3">
@@ -499,7 +499,7 @@ export function FamilyLeaderboard({
       )}
 
       {/* Section B: Trophy Cabinet & Achievement Showcase */}
-      <div className="p5-frame bg-bt-border">
+      <div className="sft-panel bg-bt-border">
         <div className="bg-bt-surface">
           {/* Header + Category Filter */}
           <div className="border-b border-bt-border bg-bt-elevated/70 px-5 py-4 flex flex-wrap items-center justify-between gap-3">
@@ -697,7 +697,7 @@ export function FamilyLeaderboard({
       </div>
 
       {/* Section C: Interactive Power Rankings Table + Head-to-Head */}
-      <div className="p5-frame bg-bt-border">
+      <div className="sft-panel bg-bt-border">
         <div className="bg-bt-surface">
           {/* Header */}
           <div className="border-b border-bt-border bg-bt-elevated/70 px-5 py-4 flex flex-wrap items-center justify-between gap-3">

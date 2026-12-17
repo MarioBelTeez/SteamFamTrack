@@ -1391,7 +1391,7 @@ export function FamilyDashboard({
               </nav>
 
               {/* 2. Family Status & 6-Slot Meter Card */}
-              <div className="p5-frame bg-bt-border">
+              <div className="sft-panel bg-bt-border">
                 <div className="bg-bt-surface p-4 space-y-4">
                   <div className="flex items-center justify-between gap-2">
                     <span className="font-mono text-[10px] uppercase tracking-[0.2em] text-bt-muted">
@@ -1799,7 +1799,7 @@ export function FamilyDashboard({
                   }
                 />
               ) : loading && !analysis ? (
-                <div className="p5-frame bg-bt-border">
+                <div className="sft-panel bg-bt-border">
                   <div className="bg-bt-surface flex flex-col items-center justify-center py-24 px-6 gap-3">
                     <Loader2 className="h-7 w-7 animate-spin text-bt-red" />
                     <p className="font-mono text-xs uppercase tracking-[0.18em] text-bt-muted">

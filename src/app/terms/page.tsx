@@ -48,7 +48,7 @@ export default function TermsPage() {
           </p>
         </div>
 
-        <section className="p5-frame bg-bt-border">
+        <section className="sft-panel bg-bt-border">
           <div className="bg-bt-surface p-6 space-y-3">
             <div className="flex items-center gap-2.5">
               <Sparkles className="h-4 w-4 text-bt-red shrink-0" />
@@ -74,7 +74,7 @@ export default function TermsPage() {
           </div>
         </section>
 
-        <section className="p5-frame bg-bt-border">
+        <section className="sft-panel bg-bt-border">
           <div className="bg-bt-surface p-6 space-y-3">
             <div className="flex items-center gap-2.5">
               <FileText className="h-4 w-4 text-bt-red shrink-0" />
@@ -110,7 +110,7 @@ export default function TermsPage() {
           </div>
         </section>
 
-        <section className="p5-frame bg-bt-border">
+        <section className="sft-panel bg-bt-border">
           <div className="bg-bt-surface p-6 space-y-3">
             <div className="flex items-center gap-2.5">
               <ShieldAlert className="h-4 w-4 text-bt-red shrink-0" />
@@ -133,7 +133,7 @@ export default function TermsPage() {
           </div>
         </section>
 
-        <section className="p5-frame bg-bt-border">
+        <section className="sft-panel bg-bt-border">
           <div className="bg-bt-surface p-6 space-y-3">
             <div className="flex items-center gap-2.5">
               <Scale className="h-4 w-4 text-bt-red shrink-0" />

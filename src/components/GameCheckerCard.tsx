@@ -25,7 +25,18 @@ import {
   hasAffiliatePartners,
 } from "@/lib/monetization";
 import {
+  spinBatch,
+  type BatchAssignment,
+  type BatchMember,
+} from "@/lib/batch-spin";
+import { getActiveSteamSale } from "@/lib/steam-sales";
+import { BatchSpinModal, CartBar, type BatchPerson } from "@/components/BatchSpin";
+import {
+  ArrowUpDown,
   Check,
+  Heart,
+  Plus,
+  Snowflake,
   CheckCircle2,
   Copy,
   Dices,
@@ -50,6 +61,28 @@ import {
 
 type RouletteMode = "fairness" | "equal";
 type BrowserTab = "discounts" | "wishlists" | "starred";
+type SortMode = "popular" | "discount" | "price-asc" | "price-desc";
+
+const SORT_LABELS: Record<SortMode, string> = {
+  popular: "Popular",
+  discount: "Biggest discount",
+  "price-asc": "Lowest price",
+  "price-desc": "Highest price",
+};
+
+function sortGames<T extends EnrichedStoreGame>(items: T[], mode: SortMode): T[] {
+  if (mode === "popular") return items;
+  const price = (g: EnrichedStoreGame) => (g.isFree ? 0 : g.finalPriceCents);
+  const sorted = [...items];
+  if (mode === "discount") {
+    sorted.sort((a, b) => b.discountPercent - a.discountPercent);
+  } else if (mode === "price-asc") {
+    sorted.sort((a, b) => price(a) - price(b));
+  } else {
+    sorted.sort((a, b) => price(b) - price(a));
+  }
+  return sorted;
+}
 
 interface ClaimedGameEntry {
   byName: string;
@@ -166,8 +199,11 @@ interface BrowseGameCardProps {
   isSelected: boolean;
   wishedBy?: Array<{ memberId: string; name: string; steamId64: string }>;
   wishCount?: number;
+  avatarById?: Map<string, string | undefined>;
+  inCart: boolean;
   onInspect: (appid: number) => void;
   onToggleStar: (game: EnrichedStoreGame) => void;
+  onToggleCart: (game: EnrichedStoreGame) => void;
 }
 
 function StoreHeaderImage({
@@ -218,14 +254,17 @@ function BrowseGameCard({
   isSelected,
   wishedBy,
   wishCount,
+  avatarById,
+  inCart,
   onInspect,
   onToggleStar,
+  onToggleCart,
 }: BrowseGameCardProps) {
   return (
     <article className="relative group">
       <div
-        className={`p5-frame-sm p5-frame-interactive h-full ${
-          isSelected ? "bg-bt-red" : "bg-bt-border hover:bg-bt-red/75"
+        className={`sft-panel p5-frame-interactive h-full ${
+          isSelected || inCart ? "bg-bt-red" : "bg-bt-border hover:bg-bt-red/75"
         }`}
       >
         <button
@@ -243,10 +282,17 @@ function BrowseGameCard({
             />
             <div className="absolute inset-0 bg-gradient-to-t from-black/75 via-transparent to-black/35 pointer-events-none" />
 
-            <div className="absolute top-2 left-2 pr-10 flex flex-wrap items-center gap-1.5">
+            <div className="absolute top-2 left-2.5 pr-20 flex flex-wrap items-center gap-1.5">
               {game.discountPercent > 0 && (
-                <span className="px-2 py-0.5 bg-emerald-500 text-black font-mono text-[11px] font-extrabold tracking-tight shadow">
-                  -{game.discountPercent}%
+                <span className="p5-tag bg-emerald-400 px-2.5 py-1 shadow-[3px_3px_0_rgba(0,0,0,0.55)]">
+                  <span className="p5-unskew font-display text-xl leading-none text-black">
+                    -{game.discountPercent}%
+                  </span>
+                </span>
+              )}
+              {inCart && (
+                <span className="px-2 py-0.5 bg-white text-black font-mono text-[10px] font-bold uppercase tracking-wider shadow">
+                  In cart
                 </span>
               )}
               {claim && (
@@ -300,15 +346,28 @@ function BrowseGameCard({
               </div>
 
               {wishedBy && wishedBy.length > 0 && (
-                <div className="flex flex-wrap gap-1 pt-0.5">
-                  {wishedBy.map((w) => (
-                    <span
-                      key={w.memberId}
-                      className="px-1.5 py-0.5 bg-bt-bg border border-bt-border text-[10px] font-mono text-bt-muted"
-                    >
-                      {w.name}
-                    </span>
-                  ))}
+                <div className="flex flex-wrap items-center gap-1.5 pt-0.5">
+                  <span className="inline-flex items-center gap-1 font-mono text-[10px] uppercase tracking-wider text-pink-300/90">
+                    <Heart className="h-3 w-3 fill-pink-400/80 text-pink-400" />
+                    Wishlisted by
+                  </span>
+                  {wishedBy.map((w) => {
+                    const avatar = avatarById?.get(w.memberId);
+                    return (
+                      <span
+                        key={w.memberId}
+                        className="inline-flex items-center gap-1 bg-bt-bg border border-bt-border pr-1.5 text-[10px] font-mono text-white"
+                      >
+                        {avatar ? (
+                          // eslint-disable-next-line @next/next/no-img-element
+                          <img src={avatar} alt="" className="h-4 w-4 object-cover" />
+                        ) : (
+                          <span className="h-4 w-4 bg-bt-elevated" aria-hidden="true" />
+                        )}
+                        {w.name}
+                      </span>
+                    );
+                  })}
                 </div>
               )}
             </div>
@@ -345,7 +404,22 @@ function BrowseGameCard({
         </button>
       </div>
 
-      {/* Sibling Star toggle avoids nested interactive buttons */}
+      {/* Sibling Cart + Star toggles avoid nested interactive buttons */}
+      <button
+        type="button"
+        data-keep-white="true"
+        onClick={() => onToggleCart(game)}
+        aria-pressed={inCart}
+        aria-label={inCart ? `Remove ${game.name} from cart` : `Add ${game.name} to cart`}
+        title={inCart ? "Remove from the spin cart" : "Add to the spin cart"}
+        className={`absolute top-2.5 right-12 z-10 w-8 h-8 flex items-center justify-center border transition-colors cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-bt-red ${
+          inCart
+            ? "bg-bt-red border-white/70 text-white"
+            : "bg-black/65 border-white/20 text-white/80 hover:bg-bt-red/80 hover:text-white"
+        }`}
+      >
+        {inCart ? <Check className="w-4 h-4" /> : <Plus className="w-4 h-4" />}
+      </button>
       <button
         type="button"
         data-keep-white="true"
@@ -405,6 +479,18 @@ export function GameCheckerCard({
   >([]);
   const [wishlistsLoading, setWishlistsLoading] = useState(false);
   const [wishlistsError, setWishlistsError] = useState<string | null>(null);
+
+  const [sortMode, setSortMode] = useState<SortMode>("popular");
+  const [priceCap, setPriceCap] = useState("");
+  const [cart, setCart] = useState<EnrichedStoreGame[]>([]);
+  const [batch, setBatch] = useState<BatchAssignment[] | null>(null);
+  const [activeSale, setActiveSale] =
+    useState<ReturnType<typeof getActiveSteamSale>>(null);
+
+  useEffect(() => {
+    // Client clock only, so the server render never disagrees with the browser.
+    queueMicrotask(() => setActiveSale(getActiveSteamSale()));
+  }, []);
 
   const spinTimersRef = useRef<number[]>([]);
   const checkAbortRef = useRef<AbortController | null>(null);
@@ -861,6 +947,13 @@ export function GameCheckerCard({
     [starredGames, livePriceByAppId]
   );
 
+  const priceCapCents = useMemo(() => {
+    const n = Number(priceCap.replace(",", "."));
+    return priceCap.trim() !== "" && Number.isFinite(n) && n >= 0
+      ? Math.round(n * 100)
+      : null;
+  }, [priceCap]);
+
   const matchesBrowserFilters = useCallback(
     (item: EnrichedStoreGame) => {
       if (hideOwnedFilter && (ownedByAppId.get(item.appid)?.length ?? 0) > 0) {
@@ -873,24 +966,136 @@ export function GameCheckerCard({
       ) {
         return false;
       }
+      if (
+        priceCapCents !== null &&
+        !item.isFree &&
+        item.finalPriceCents > priceCapCents
+      ) {
+        return false;
+      }
       return true;
     },
-    [hideOwnedFilter, familyShareOnlyFilter, ownedByAppId]
+    [hideOwnedFilter, familyShareOnlyFilter, ownedByAppId, priceCapCents]
   );
 
   const filteredDiscounts = useMemo(
-    () => discounts.filter(matchesBrowserFilters),
-    [discounts, matchesBrowserFilters]
+    () => sortGames(discounts.filter(matchesBrowserFilters), sortMode),
+    [discounts, matchesBrowserFilters, sortMode]
   );
   const filteredWishlists = useMemo(
-    () => wishlists.filter(matchesBrowserFilters),
-    [wishlists, matchesBrowserFilters]
+    () => sortGames(wishlists.filter(matchesBrowserFilters), sortMode),
+    [wishlists, matchesBrowserFilters, sortMode]
   );
   const filteredStarred = useMemo(
-    () => hydratedStarredGames.filter(matchesBrowserFilters),
-    [hydratedStarredGames, matchesBrowserFilters]
+    () => sortGames(hydratedStarredGames.filter(matchesBrowserFilters), sortMode),
+    [hydratedStarredGames, matchesBrowserFilters, sortMode]
   );
-  const hasBrowserFilters = hideOwnedFilter || familyShareOnlyFilter;
+  const hasBrowserFilters =
+    hideOwnedFilter || familyShareOnlyFilter || priceCapCents !== null;
+
+  function clearBrowserFilters() {
+    setHideOwnedFilter(false);
+    setFamilyShareOnlyFilter(false);
+    setPriceCap("");
+  }
+
+  // Who in the family wishlisted each game, so deals can show it too.
+  const wishedByAppId = useMemo(() => {
+    const map = new Map<number, FamilyWishlistGame["wishedBy"]>();
+    for (const item of wishlists) map.set(item.appid, item.wishedBy);
+    return map;
+  }, [wishlists]);
+
+  const avatarById = useMemo(() => {
+    const map = new Map<string, string | undefined>();
+    for (const lib of activeLibraries) map.set(lib.member.id, lib.avatarUrl);
+    return map;
+  }, [activeLibraries]);
+
+  // ---- Spin cart -------------------------------------------------------
+  const cartAppIds = useMemo(() => new Set(cart.map((g) => g.appid)), [cart]);
+
+  const toggleCart = useCallback((game: EnrichedStoreGame) => {
+    setCart((prev) =>
+      prev.some((g) => g.appid === game.appid)
+        ? prev.filter((g) => g.appid !== game.appid)
+        : [...prev, game]
+    );
+  }, []);
+
+  const batchMembers = useMemo<BatchMember[]>(
+    () =>
+      activeLibraries.map((lib) => {
+        const fairnessMember = fairness?.members.find(
+          (m) => m.memberId === lib.member.id
+        );
+        return {
+          memberId: lib.member.id,
+          name: lib.personaName || lib.member.name,
+          baseDelta:
+            rouletteMode === "fairness"
+              ? fairnessMember?.deltaFromAverageValue ?? 0
+              : 0,
+        };
+      }),
+    [activeLibraries, fairness, rouletteMode]
+  );
+
+  const batchPeople = useMemo(() => {
+    const map = new Map<string, BatchPerson>();
+    for (const lib of activeLibraries) {
+      map.set(lib.member.id, {
+        memberId: lib.member.id,
+        name: lib.personaName || lib.member.name,
+        avatarUrl: lib.avatarUrl,
+      });
+    }
+    return map;
+  }, [activeLibraries]);
+
+  const ownerIdsByAppId = useMemo(() => {
+    const map = new Map<number, string[]>();
+    for (const lib of activeLibraries) {
+      for (const g of lib.games) {
+        const list = map.get(g.appid);
+        if (list) list.push(lib.member.id);
+        else map.set(g.appid, [lib.member.id]);
+      }
+    }
+    return map;
+  }, [activeLibraries]);
+
+  const runBatchSpin = useCallback(() => {
+    if (cart.length === 0 || batchMembers.length === 0) return;
+    const games = cart.map((g) => ({
+      appid: g.appid,
+      name: g.name,
+      priceCents: g.isFree ? 0 : g.finalPriceCents,
+      ownerIds: ownerIdsByAppId.get(g.appid) ?? [],
+    }));
+    setBatch(
+      spinBatch(games, batchMembers, { excludeOwners: excludeOwnersFromRoulette })
+    );
+  }, [cart, batchMembers, ownerIdsByAppId, excludeOwnersFromRoulette]);
+
+  const saveBatchClaims = useCallback(() => {
+    if (!batch) return;
+    const at = new Date().toISOString();
+    setClaimedGames((prev) => {
+      const next: ClaimedGamesMap = { ...prev };
+      for (const a of batch) {
+        const person = a.memberId ? batchPeople.get(a.memberId) : undefined;
+        if (person) next[String(a.appid)] = { byName: person.name, at };
+      }
+      saveClaimedToStorage(next);
+      return next;
+    });
+  }, [batch, batchPeople]);
+
+  const cartHeaderImages = useMemo(
+    () => new Map(cart.map((g) => [g.appid, g.headerImage])),
+    [cart]
+  );
 
   function handleSpinFromHero() {
     rouletteRef.current?.scrollIntoView({
@@ -906,7 +1111,7 @@ export function GameCheckerCard({
 
   return (
     <div className="space-y-7">
-      <div className="p5-frame bg-bt-border">
+      <div className="sft-panel bg-bt-border">
         <div className="bg-bt-surface p-6 sm:p-7 space-y-5">
           <div className="flex flex-wrap items-center justify-between gap-3">
             <div>
@@ -964,7 +1169,7 @@ export function GameCheckerCard({
       {/* Spotlight Anchor & Hero Card */}
       <div ref={spotlightRef} className="scroll-mt-4">
         {result && (
-          <div className="p5-frame bg-bt-border">
+          <div className="sft-panel bg-bt-border">
             <div className="bg-bt-surface overflow-hidden">
             <div className="grid grid-cols-1 lg:grid-cols-[460px_1fr]">
               {/* Left Hero Image & Pricing Column */}
@@ -1488,7 +1693,7 @@ export function GameCheckerCard({
       </div>
 
       {/* 3-Tab Game Browser */}
-      <div className="p5-frame bg-bt-border">
+      <div className="sft-panel bg-bt-border">
         <div className="bg-bt-surface p-5 sm:p-7 space-y-6">
         <div className="flex flex-wrap items-center justify-between gap-3 border-b border-bt-border pb-4">
           <div
@@ -1583,6 +1788,33 @@ export function GameCheckerCard({
             >
               Family Share Only
             </button>
+            <label className="inline-flex items-center gap-1.5 border border-bt-border bg-bt-bg px-2 py-1 font-mono text-[10px] uppercase tracking-wider text-bt-muted focus-within:border-bt-red/70">
+              Max {regionInfo.symbol}
+              <input
+                type="text"
+                inputMode="decimal"
+                value={priceCap}
+                onChange={(e) => setPriceCap(e.target.value.replace(/[^0-9.,]/g, ""))}
+                placeholder="any"
+                aria-label={`Maximum price in ${regionInfo.currency}`}
+                className="w-12 bg-transparent text-white placeholder:text-bt-dim outline-none"
+              />
+            </label>
+            <label className="inline-flex items-center gap-1.5 border border-bt-border bg-bt-bg px-2 py-1 font-mono text-[10px] uppercase tracking-wider text-bt-muted focus-within:border-bt-red/70">
+              <ArrowUpDown className="h-3 w-3" />
+              <span className="sr-only">Sort games</span>
+              <select
+                value={sortMode}
+                onChange={(e) => setSortMode(e.target.value as SortMode)}
+                className="bg-transparent text-white outline-none cursor-pointer uppercase"
+              >
+                {(Object.keys(SORT_LABELS) as SortMode[]).map((m) => (
+                  <option key={m} value={m} className="bg-bt-surface normal-case">
+                    {SORT_LABELS[m]}
+                  </option>
+                ))}
+              </select>
+            </label>
             <span className="hidden sm:inline font-mono text-[10px] uppercase tracking-[0.18em] text-bt-dim pl-1">
               {regionInfo.code.toUpperCase()}
             </span>
@@ -1592,6 +1824,45 @@ export function GameCheckerCard({
         {/* Tab 1: Popular Steam Discounts */}
         {activeTab === "discounts" && (
           <div className="space-y-4">
+            {activeSale && (
+              <div className="p5-frame bg-bt-red">
+                <div className="relative overflow-hidden bg-gradient-to-r from-bt-red/35 via-bt-surface to-bt-surface px-4 py-3.5 sm:px-5 flex flex-wrap items-center gap-x-5 gap-y-2">
+                  <Snowflake
+                    aria-hidden="true"
+                    className="pointer-events-none absolute -right-4 -top-6 h-28 w-28 text-white/[0.05]"
+                  />
+                  <div className="flex items-center gap-3">
+                    <span className="p5-tag bg-white px-2 py-0.5">
+                      <span className="p5-unskew font-mono text-[10px] font-bold uppercase tracking-[0.2em] text-black">
+                        Live
+                      </span>
+                    </span>
+                    <div>
+                      <div className="font-display text-2xl leading-none tracking-wide text-white uppercase">
+                        {activeSale.name}
+                      </div>
+                      <div className="mt-1 font-mono text-[11px] text-bt-muted">
+                        Ends{" "}
+                        {activeSale.endsAt.toLocaleDateString(undefined, {
+                          day: "numeric",
+                          month: "short",
+                        })}{" "}
+                        ·{" "}
+                        <span className="text-white">
+                          {activeSale.daysLeft}{" "}
+                          {activeSale.daysLeft === 1 ? "day" : "days"} left
+                        </span>
+                      </div>
+                    </div>
+                  </div>
+                  <p className="relative max-w-md text-xs leading-relaxed text-bt-muted">
+                    Tap <Plus className="inline h-3 w-3 align-[-2px] text-white" /> on
+                    a few deals, then <span className="text-white font-semibold">Spin all</span>:
+                    the wheel splits the whole cart, balanced by money.
+                  </p>
+                </div>
+              </div>
+            )}
             {(hasAffiliatePartners() || Boolean(getTipJarUrl())) && (
               <div className="border border-bt-border/80 bg-bt-surface/60 px-3.5 py-2 flex flex-wrap items-center justify-between gap-2 text-[11px] font-mono text-bt-muted">
                 <span>
@@ -1644,10 +1915,7 @@ export function GameCheckerCard({
                 {hasBrowserFilters && (
                   <button
                     type="button"
-                    onClick={() => {
-                      setHideOwnedFilter(false);
-                      setFamilyShareOnlyFilter(false);
-                    }}
+                    onClick={clearBrowserFilters}
                     className="px-3 py-1.5 bg-bt-red text-white font-mono text-xs uppercase tracking-wider cursor-pointer"
                   >
                     Clear Filters
@@ -1664,8 +1932,12 @@ export function GameCheckerCard({
                     claim={claimedGames[String(item.appid)]}
                     owners={ownedByAppId.get(item.appid) ?? []}
                     isSelected={result?.appid === item.appid}
+                    wishedBy={wishedByAppId.get(item.appid)}
+                    avatarById={avatarById}
+                    inCart={cartAppIds.has(item.appid)}
                     onInspect={inspectFromBrowser}
                     onToggleStar={toggleStar}
+                    onToggleCart={toggleCart}
                   />
                 ))}
               </div>
@@ -1727,10 +1999,7 @@ export function GameCheckerCard({
                 {hasBrowserFilters && (
                   <button
                     type="button"
-                    onClick={() => {
-                      setHideOwnedFilter(false);
-                      setFamilyShareOnlyFilter(false);
-                    }}
+                    onClick={clearBrowserFilters}
                     className="px-3 py-1.5 bg-bt-red text-white font-mono text-xs uppercase tracking-wider cursor-pointer"
                   >
                     Clear Filters
@@ -1749,8 +2018,11 @@ export function GameCheckerCard({
                     isSelected={result?.appid === item.appid}
                     wishedBy={item.wishedBy}
                     wishCount={item.wishCount}
+                    avatarById={avatarById}
+                    inCart={cartAppIds.has(item.appid)}
                     onInspect={inspectFromBrowser}
                     onToggleStar={toggleStar}
+                    onToggleCart={toggleCart}
                   />
                 ))}
               </div>
@@ -1780,10 +2052,7 @@ export function GameCheckerCard({
                 {hasBrowserFilters && (
                   <button
                     type="button"
-                    onClick={() => {
-                      setHideOwnedFilter(false);
-                      setFamilyShareOnlyFilter(false);
-                    }}
+                    onClick={clearBrowserFilters}
                     className="px-3 py-1.5 bg-bt-red text-white font-mono text-xs uppercase tracking-wider cursor-pointer"
                   >
                     Clear Filters
@@ -1800,8 +2069,12 @@ export function GameCheckerCard({
                     claim={claimedGames[String(item.appid)]}
                     owners={ownedByAppId.get(item.appid) ?? []}
                     isSelected={result?.appid === item.appid}
+                    wishedBy={wishedByAppId.get(item.appid)}
+                    avatarById={avatarById}
+                    inCart={cartAppIds.has(item.appid)}
                     onInspect={inspectFromBrowser}
                     onToggleStar={toggleStar}
+                    onToggleCart={toggleCart}
                   />
                 ))}
               </div>
@@ -1810,6 +2083,34 @@ export function GameCheckerCard({
         )}
         </div>
       </div>
+
+      {/* Leave room so the fixed cart bar never hides the last row */}
+      {cart.length > 0 && <div aria-hidden="true" className="h-24" />}
+
+      <CartBar
+        cart={cart}
+        currency={regionInfo.currency}
+        canSpin={batchMembers.length > 0}
+        onClear={() => setCart([])}
+        onRemove={(appid) => setCart((prev) => prev.filter((g) => g.appid !== appid))}
+        onSpin={runBatchSpin}
+      />
+
+      {batch && (
+        <BatchSpinModal
+          assignments={batch}
+          members={batchMembers}
+          people={batchPeople}
+          currency={regionInfo.currency}
+          modeLabel={`${rouletteMode === "fairness" ? "Fairness" : "Equal"} odds${
+            excludeOwnersFromRoulette ? ", owners skipped" : ""
+          }`}
+          headerImages={cartHeaderImages}
+          onRespin={runBatchSpin}
+          onSaveClaims={saveBatchClaims}
+          onClose={() => setBatch(null)}
+        />
+      )}
     </div>
   );
 }
