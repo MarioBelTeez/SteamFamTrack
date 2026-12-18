@@ -33,14 +33,23 @@ export async function listCartItems(
   );
 }
 
-/** Removes the game if it is in the cart, otherwise adds it (unless the cart is full). */
-export async function toggleCartRow(
+/**
+ * Puts the game in the cart or takes it out, as the caller asked. Asking twice gives the
+ * same result, so a stale screen can never flip someone else's change back.
+ */
+export async function setCartRow(
   db: SteamFamDb,
   familyId: string,
   game: EnrichedStoreGame,
+  inCart: boolean,
   steamId64: string,
   addedByName: string
-): Promise<{ added: boolean; rejected?: "full" }> {
+): Promise<{ rejected?: "full" }> {
+  if (!inCart) {
+    await removeCartRows(db, familyId, [game.appid]);
+    return {};
+  }
+
   const { data: existing, error: lookupError } = await db
     .from("family_cart_items")
     .select("appid")
@@ -48,23 +57,14 @@ export async function toggleCartRow(
     .eq("appid", game.appid)
     .maybeSingle();
   if (lookupError) fail("update the cart", lookupError.message);
-
-  if (existing) {
-    const { error } = await db
-      .from("family_cart_items")
-      .delete()
-      .eq("family_id", familyId)
-      .eq("appid", game.appid);
-    if (error) fail("remove from the cart", error.message);
-    return { added: false };
-  }
+  if (existing) return {};
 
   const { count, error: countError } = await db
     .from("family_cart_items")
     .select("appid", { count: "exact", head: true })
     .eq("family_id", familyId);
   if (countError) fail("update the cart", countError.message);
-  if ((count ?? 0) >= CART_MAX_ITEMS) return { added: false, rejected: "full" };
+  if ((count ?? 0) >= CART_MAX_ITEMS) return { rejected: "full" };
 
   // Upsert on the primary key, so two people adding the same game at once leave one row.
   const { error } = await db.from("family_cart_items").upsert(
@@ -78,16 +78,17 @@ export async function toggleCartRow(
     { onConflict: "family_id,appid", ignoreDuplicates: true }
   );
   if (error) fail("add to the cart", error.message);
-  return { added: true };
+  return {};
 }
 
-export async function clearCartRows(
+/** Removes the listed games, or every game when no list is given. */
+export async function removeCartRows(
   db: SteamFamDb,
-  familyId: string
+  familyId: string,
+  appids?: number[]
 ): Promise<void> {
-  const { error } = await db
-    .from("family_cart_items")
-    .delete()
-    .eq("family_id", familyId);
-  if (error) fail("clear the cart", error.message);
+  let query = db.from("family_cart_items").delete().eq("family_id", familyId);
+  if (appids) query = query.in("appid", appids);
+  const { error } = await query;
+  if (error) fail("remove from the cart", error.message);
 }

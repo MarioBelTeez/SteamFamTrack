@@ -3,14 +3,17 @@ import {
   getSteamUserFromRequest,
   loadFamilyRecord,
 } from "@/lib/family-access";
-import { canEditFamilyCart, CART_MAX_ITEMS } from "@/lib/family-cart";
 import {
-  clearCartRows,
+  canEditFamilyCart,
+  CART_MAX_ITEMS,
+  parseCartMutation,
+} from "@/lib/family-cart";
+import {
   listCartItems,
-  toggleCartRow,
+  removeCartRows,
+  setCartRow,
 } from "@/lib/family-cart-store";
 import { checkRateLimit } from "@/lib/rate-limit";
-import type { EnrichedStoreGame } from "@/lib/steam-check";
 import { getSteamFamDb } from "@/lib/supabase";
 
 interface RouteContext {
@@ -110,21 +113,27 @@ export async function PUT(req: NextRequest, context: RouteContext) {
   const limited = rateLimited(access.steamId64, slug);
   if (limited) return limited;
 
-  let game: EnrichedStoreGame | undefined;
+  let body: unknown;
   try {
-    game = ((await req.json()) as { game?: EnrichedStoreGame }).game;
+    body = await req.json();
   } catch {
-    game = undefined;
+    body = null;
   }
-  if (!game || typeof game.appid !== "number" || typeof game.name !== "string") {
-    return NextResponse.json({ error: "Send a game to add or remove." }, { status: 400 });
+  // Says outright whether to add or remove, so a stale screen cannot flip a change back.
+  const mutation = parseCartMutation(body);
+  if (!mutation) {
+    return NextResponse.json(
+      { error: "Send a Steam game and whether it is in the cart." },
+      { status: 400 }
+    );
   }
 
   try {
-    const result = await toggleCartRow(
+    const result = await setCartRow(
       access.db,
       access.familyId,
-      game,
+      mutation.game,
+      mutation.inCart,
       access.steamId64,
       access.personaName
     );
@@ -135,7 +144,6 @@ export async function PUT(req: NextRequest, context: RouteContext) {
       );
     }
     return NextResponse.json({
-      added: result.added,
       items: await listCartItems(access.db, access.familyId),
     });
   } catch (error) {
@@ -152,9 +160,35 @@ export async function DELETE(req: NextRequest, context: RouteContext) {
   const limited = rateLimited(access.steamId64, slug);
   if (limited) return limited;
 
+  // No body clears the whole cart. A body with `appids` removes only those games.
+  let appids: number[] | undefined;
+  const text = await req.text().catch(() => "");
+  if (text.trim()) {
+    let parsed: { appids?: unknown } | null = null;
+    try {
+      parsed = JSON.parse(text) as { appids?: unknown };
+    } catch {
+      parsed = null;
+    }
+    const list = parsed?.appids;
+    if (
+      !Array.isArray(list) ||
+      list.length > CART_MAX_ITEMS ||
+      !list.every((id) => typeof id === "number" && Number.isInteger(id) && id > 0)
+    ) {
+      return NextResponse.json(
+        { error: "Send a list of game ids to remove." },
+        { status: 400 }
+      );
+    }
+    appids = list as number[];
+  }
+
   try {
-    await clearCartRows(access.db, access.familyId);
-    return NextResponse.json({ items: [] });
+    await removeCartRows(access.db, access.familyId, appids);
+    return NextResponse.json({
+      items: await listCartItems(access.db, access.familyId),
+    });
   } catch (error) {
     console.error("[family-cart] clear failed:", error);
     return NextResponse.json({ error: "Could not clear the cart." }, { status: 500 });

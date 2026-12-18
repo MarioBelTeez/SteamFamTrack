@@ -5,6 +5,7 @@ import {
   canEditFamilyCart,
   CART_MAX_ITEMS,
   parseCartItems,
+  removeCartAppids,
   toggleCartItem,
   type FamilyCartItem,
 } from "@/lib/family-cart";
@@ -51,6 +52,8 @@ export function useFamilyCart(opts: {
   error: string | null;
   toggle: (game: EnrichedStoreGame) => void;
   remove: (appid: number) => void;
+  /** Takes out only these games (used after claims), leaving anything added meanwhile. */
+  removeMany: (appids: number[]) => void;
   clear: () => void;
 } {
   const { familySlug, role, userName } = opts;
@@ -166,10 +169,27 @@ export function useFamilyCart(opts: {
       setError(null);
       versionRef.current += 1;
       commit(next.items);
-      if (shared) void send({ method: "PUT", body: JSON.stringify({ game }) });
-      else saveLocal(next.items);
+      if (shared) {
+        // Say what we want (in or out), not "flip it": the server's copy may differ from ours.
+        void send({
+          method: "PUT",
+          body: JSON.stringify({ game, inCart: next.added }),
+        });
+      } else saveLocal(next.items);
     },
     [shared, userName, commit, send]
+  );
+
+  const removeMany = useCallback(
+    (appids: number[]) => {
+      if (appids.length === 0) return;
+      setError(null);
+      versionRef.current += 1;
+      commit(removeCartAppids(itemsRef.current, appids));
+      if (shared) void send({ method: "DELETE", body: JSON.stringify({ appids }) });
+      else saveLocal(itemsRef.current);
+    },
+    [shared, commit, send]
   );
 
   const remove = useCallback(
@@ -190,5 +210,12 @@ export function useFamilyCart(opts: {
 
   const games = useMemo(() => items.map((item) => item.game), [items]);
 
-  return { items, games, shared, error, toggle, remove, clear };
+  // The message shows above the tabs wherever games are added, so let it go by itself.
+  useEffect(() => {
+    if (!error) return;
+    const timer = window.setTimeout(() => setError(null), 8000);
+    return () => window.clearTimeout(timer);
+  }, [error]);
+
+  return { items, games, shared, error, toggle, remove, removeMany, clear };
 }

@@ -502,6 +502,7 @@ export function GameCheckerCard({
     error: cartError,
     toggle: toggleCart,
     remove: removeFromCart,
+    removeMany: removeManyFromCart,
     clear: clearCart,
   } = useFamilyCart({
     familySlug,
@@ -1112,9 +1113,10 @@ export function GameCheckerCard({
       saveClaimedToStorage(next);
       return next;
     });
-    // The games are decided and claimed, so the family's cart starts fresh.
-    clearCart();
-  }, [batch, batchPeople, clearCart]);
+    // Only the games that were just claimed leave the cart; anything a family member added
+    // while the spin was open stays.
+    removeManyFromCart(batch.map((a) => a.appid));
+  }, [batch, batchPeople, removeManyFromCart]);
 
   function handleSpinFromHero() {
     rouletteRef.current?.scrollIntoView({
@@ -1714,6 +1716,14 @@ export function GameCheckerCard({
       {/* 3-Tab Game Browser */}
       <div className="sft-panel bg-bt-border">
         <div className="bg-bt-surface p-5 sm:p-7 space-y-6">
+        {cartError && (
+          <div
+            role="alert"
+            className="border border-bt-red bg-bt-red/10 px-3 py-2 text-xs text-white"
+          >
+            {cartError}
+          </div>
+        )}
         <div className="flex flex-wrap items-center justify-between gap-3 border-b border-bt-border pb-4">
           <div
             role="tablist"
@@ -2138,15 +2148,6 @@ export function GameCheckerCard({
                 </span>
               )}
             </div>
-
-            {cartError && (
-              <div
-                role="alert"
-                className="border border-bt-red bg-bt-red/10 px-3 py-2 text-xs text-white"
-              >
-                {cartError}
-              </div>
-            )}
 
             {cartItems.length === 0 ? (
               <div className="border border-bt-border bg-bt-surface/60 p-8 text-center space-y-2">

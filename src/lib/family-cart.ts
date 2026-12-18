@@ -16,17 +16,105 @@ export function canEditFamilyCart(role: FamilyRole | undefined): boolean {
   return role === "owner" || role === "active";
 }
 
-function isCartItem(value: unknown): value is FamilyCartItem {
-  if (!value || typeof value !== "object") return false;
-  const item = value as Partial<FamilyCartItem>;
-  const game = item.game as Partial<EnrichedStoreGame> | undefined;
+const STEAM_IMAGE_HOSTS = ["steamstatic.com", "steampowered.com", "akamaihd.net"];
+
+function hostOf(value: string): string | null {
+  try {
+    const url = new URL(value);
+    return url.protocol === "https:" ? url.hostname : null;
+  } catch {
+    return null;
+  }
+}
+
+function isSteamImage(value: string): boolean {
+  if (value === "") return true;
+  const host = hostOf(value);
   return (
-    !!game &&
-    typeof game.appid === "number" &&
-    typeof game.name === "string" &&
-    typeof item.addedByName === "string" &&
-    typeof item.addedAt === "string"
+    host !== null &&
+    STEAM_IMAGE_HOSTS.some((h) => host === h || host.endsWith(`.${h}`))
   );
+}
+
+function isShortText(value: unknown, max: number): value is string {
+  return typeof value === "string" && value.length <= max;
+}
+
+/**
+ * Rebuilds a game from untrusted JSON, keeping only the known fields and only if each has
+ * the right type. The cart is shared and its games are drawn on screen and used as spin
+ * prices, so one malformed or hand-made game must never reach other members' browsers.
+ */
+export function normalizeGame(raw: unknown): EnrichedStoreGame | null {
+  if (!raw || typeof raw !== "object") return null;
+  const g = raw as Record<string, unknown>;
+  if (
+    typeof g.appid !== "number" ||
+    !Number.isInteger(g.appid) ||
+    g.appid <= 0 ||
+    !isShortText(g.name, 200) ||
+    !isShortText(g.headerImage, 500) ||
+    !isSteamImage(g.headerImage) ||
+    !isShortText(g.storeUrl, 500) ||
+    hostOf(g.storeUrl) !== "store.steampowered.com" ||
+    typeof g.isFree !== "boolean" ||
+    typeof g.familySharingSupported !== "boolean" ||
+    typeof g.discountPercent !== "number" ||
+    !Number.isFinite(g.discountPercent) ||
+    !isShortText(g.initialFormatted, 40) ||
+    !isShortText(g.finalFormatted, 40) ||
+    typeof g.finalPriceCents !== "number" ||
+    !Number.isInteger(g.finalPriceCents) ||
+    g.finalPriceCents < 0
+  ) {
+    return null;
+  }
+  return {
+    appid: g.appid,
+    name: g.name,
+    headerImage: g.headerImage,
+    storeUrl: g.storeUrl,
+    isFree: g.isFree,
+    familySharingSupported: g.familySharingSupported,
+    discountPercent: g.discountPercent,
+    initialFormatted: g.initialFormatted,
+    finalFormatted: g.finalFormatted,
+    finalPriceCents: g.finalPriceCents,
+  };
+}
+
+/** A request to put a game in the cart (`inCart: true`) or take it out (`false`). */
+export function parseCartMutation(
+  raw: unknown
+): { game: EnrichedStoreGame; inCart: boolean } | null {
+  if (!raw || typeof raw !== "object") return null;
+  const body = raw as { game?: unknown; inCart?: unknown };
+  if (typeof body.inCart !== "boolean") return null;
+  const game = normalizeGame(body.game);
+  return game ? { game, inCart: body.inCart } : null;
+}
+
+/** Drops only the listed games, so ones added by someone else meanwhile stay. */
+export function removeCartAppids(
+  items: FamilyCartItem[],
+  appids: number[]
+): FamilyCartItem[] {
+  const drop = new Set(appids);
+  return items.filter((item) => !drop.has(item.game.appid));
+}
+
+function toCartItem(value: unknown): FamilyCartItem | null {
+  if (!value || typeof value !== "object") return null;
+  const item = value as Partial<FamilyCartItem>;
+  const game = normalizeGame(item.game);
+  if (
+    !game ||
+    typeof item.addedByName !== "string" ||
+    typeof item.addedAt !== "string"
+  ) {
+    return null;
+  }
+  return { game, addedByName: item.addedByName, addedAt: item.addedAt };
 }
 
 /** Keeps valid entries only, one per appid, capped at CART_MAX_ITEMS. */
@@ -34,8 +122,9 @@ export function parseCartItems(raw: unknown): FamilyCartItem[] {
   if (!Array.isArray(raw)) return [];
   const seen = new Set<number>();
   const items: FamilyCartItem[] = [];
-  for (const entry of raw) {
-    if (!isCartItem(entry) || seen.has(entry.game.appid)) continue;
+  for (const value of raw) {
+    const entry = toCartItem(value);
+    if (!entry || seen.has(entry.game.appid)) continue;
     seen.add(entry.game.appid);
     items.push(entry);
     if (items.length === CART_MAX_ITEMS) break;

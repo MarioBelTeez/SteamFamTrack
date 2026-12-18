@@ -36,12 +36,12 @@ one list the whole family shares and that survives a refresh.
   added_at), unique on (family_id, appid).
 - `GET/PUT /api/families/[slug]/cart`, same auth as the family routes: Steam session
   cookie, active members only (`family.userRole` is a member, not waitlist).
-  PUT is toggle add/remove per appid and clear.
+  PUT says explicitly whether a game is in the cart (`inCart: true|false`), so a stale screen cannot flip it back; DELETE with no body clears, with `{ appids }` removes only those. Game JSON is rebuilt from known fields and restricted to Steam URLs (`normalizeGame`).
 - Client: cart state loads from the API for saved families, from `localStorage` for
   unsaved ones. Refetch on tab focus and every ~20s. Two people adding at once merge
   because rows are per appid.
 - UI: **Cart (n)** tab shows each game, who added it, remove, and the Spin button.
-  "Save claims" clears the cart.
+  "Save claims" removes only the claimed games from the cart.
 
 ## Left to the builder
 - Exact table/column names, rate limiting (reuse `checkRateLimit`), the poll

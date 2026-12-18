@@ -1,8 +1,15 @@
 import { describe, it } from "node:test";
 import assert from "node:assert/strict";
 
-const { CART_MAX_ITEMS, canEditFamilyCart, parseCartItems, toggleCartItem } =
-  (await import(`./family-cart${".ts"}`)) as typeof import("./family-cart");
+const {
+  CART_MAX_ITEMS,
+  canEditFamilyCart,
+  normalizeGame,
+  parseCartItems,
+  parseCartMutation,
+  removeCartAppids,
+  toggleCartItem,
+} = (await import(`./family-cart${".ts"}`)) as typeof import("./family-cart");
 
 type Game = Parameters<typeof toggleCartItem>[1];
 
@@ -90,5 +97,107 @@ describe("toggleCartItem", () => {
     const out = toggleCartItem(full, game(1), "Amo");
     assert.equal(out.added, false);
     assert.equal(out.items.length, CART_MAX_ITEMS - 1);
+  });
+});
+
+const REAL_IMAGE =
+  "https://shared.fastly.steamstatic.com/store_item_assets/steam/apps/10/header.jpg";
+
+function realGame(appid: number): Game {
+  return {
+    ...game(appid),
+    headerImage: REAL_IMAGE,
+    storeUrl: `https://store.steampowered.com/app/${appid}/`,
+  };
+}
+
+describe("normalizeGame", () => {
+  it("keeps a real Steam store game unchanged", () => {
+    assert.deepEqual(normalizeGame(realGame(10)), realGame(10));
+  });
+
+  it("allows a game with no header image", () => {
+    assert.equal(normalizeGame({ ...realGame(10), headerImage: "" })?.headerImage, "");
+  });
+
+  it("drops fields that are not plain Steam data", () => {
+    const extra = { ...realGame(10), evil: "x" };
+    assert.equal("evil" in (normalizeGame(extra) as object), false);
+  });
+
+  it("rejects a price label that is not text", () => {
+    assert.equal(normalizeGame({ ...realGame(10), finalFormatted: {} }), null);
+  });
+
+  it("rejects a price that is not a whole non-negative number", () => {
+    assert.equal(normalizeGame({ ...realGame(10), finalPriceCents: NaN }), null);
+    assert.equal(normalizeGame({ ...realGame(10), finalPriceCents: -5 }), null);
+    assert.equal(normalizeGame({ ...realGame(10), finalPriceCents: 9.5 }), null);
+  });
+
+  it("rejects an appid that is not a positive whole number", () => {
+    assert.equal(normalizeGame({ ...realGame(10), appid: 1.5 }), null);
+    assert.equal(normalizeGame({ ...realGame(10), appid: 0 }), null);
+  });
+
+  it("rejects pictures and links that point outside Steam", () => {
+    assert.equal(
+      normalizeGame({ ...realGame(10), headerImage: "https://evil.example/pixel.png" }),
+      null
+    );
+    assert.equal(
+      normalizeGame({ ...realGame(10), storeUrl: "https://evil.example/app/10" }),
+      null
+    );
+    assert.equal(normalizeGame({ ...realGame(10), headerImage: "javascript:alert(1)" }), null);
+  });
+
+  it("rejects an absurdly long name", () => {
+    assert.equal(normalizeGame({ ...realGame(10), name: "x".repeat(500) }), null);
+  });
+
+  it("rejects anything that is not an object", () => {
+    assert.equal(normalizeGame(null), null);
+    assert.equal(normalizeGame("game"), null);
+  });
+});
+
+describe("parseCartItems with bad field types", () => {
+  it("drops an entry whose price label is an object so it cannot crash the page", () => {
+    const bad = { ...entry(1), game: { ...game(1), finalFormatted: {} } };
+    assert.deepEqual(parseCartItems([bad, entry(2)]), [entry(2)]);
+  });
+});
+
+describe("parseCartMutation", () => {
+  it("reads an explicit add", () => {
+    assert.deepEqual(parseCartMutation({ game: realGame(10), inCart: true }), {
+      game: realGame(10),
+      inCart: true,
+    });
+  });
+
+  it("reads an explicit remove", () => {
+    assert.equal(parseCartMutation({ game: realGame(10), inCart: false })?.inCart, false);
+  });
+
+  it("rejects a request that does not say add or remove", () => {
+    assert.equal(parseCartMutation({ game: realGame(10) }), null);
+  });
+
+  it("rejects a bad game or a non-object body", () => {
+    assert.equal(parseCartMutation({ game: { appid: 1 }, inCart: true }), null);
+    assert.equal(parseCartMutation(null), null);
+  });
+});
+
+describe("removeCartAppids", () => {
+  it("removes only the listed games and keeps ones added meanwhile", () => {
+    const out = removeCartAppids([entry(1), entry(2), entry(3)], [1, 3]);
+    assert.deepEqual(out, [entry(2)]);
+  });
+
+  it("ignores appids that are not in the cart", () => {
+    assert.deepEqual(removeCartAppids([entry(1)], [99]), [entry(1)]);
   });
 });
