@@ -30,7 +30,13 @@ import {
   type BatchMember,
 } from "@/lib/batch-spin";
 import { getActiveSteamSale } from "@/lib/steam-sales";
-import { BatchSpinModal, CartBar, type BatchPerson } from "@/components/BatchSpin";
+import {
+  BatchSpinModal,
+  CartBar,
+  formatMoney,
+  type BatchPerson,
+} from "@/components/BatchSpin";
+import { useFamilyCart } from "@/components/useFamilyCart";
 import {
   ArrowUpDown,
   Check,
@@ -51,16 +57,18 @@ import {
   Scale,
   Search,
   ShieldAlert,
+  ShoppingCart,
   Sparkles,
   Star,
   Tag,
   Trophy,
   Users,
+  X,
   XCircle,
 } from "lucide-react";
 
 type RouletteMode = "fairness" | "equal";
-type BrowserTab = "discounts" | "wishlists" | "starred";
+type BrowserTab = "discounts" | "wishlists" | "starred" | "cart";
 type SortMode = "popular" | "discount" | "price-asc" | "price-desc";
 
 const SORT_LABELS: Record<SortMode, string> = {
@@ -100,6 +108,9 @@ interface GameCheckerCardProps {
   region: SteamRegion;
   fairness?: FairnessSummary;
   currentUserName?: string;
+  /** Saved family the viewer belongs to; its cart is shared with the other members. */
+  familySlug?: string;
+  familyRole?: "owner" | "active" | "waitlist";
 }
 
 function toEnrichedStoreGame(r: SteamGameCheckResult): EnrichedStoreGame {
@@ -447,6 +458,8 @@ export function GameCheckerCard({
   region,
   fairness,
   currentUserName,
+  familySlug,
+  familyRole,
 }: GameCheckerCardProps) {
   const [query, setQuery] = useState("");
   const [loading, setLoading] = useState(false);
@@ -482,7 +495,23 @@ export function GameCheckerCard({
 
   const [sortMode, setSortMode] = useState<SortMode>("popular");
   const [priceCap, setPriceCap] = useState("");
-  const [cart, setCart] = useState<EnrichedStoreGame[]>([]);
+  const {
+    items: cartItems,
+    games: cart,
+    shared: cartShared,
+    error: cartError,
+    toggle: toggleCart,
+    remove: removeFromCart,
+    clear: clearCart,
+  } = useFamilyCart({
+    familySlug,
+    role: familyRole,
+    userName: currentUserName,
+  });
+  // Captured when the spin runs, so the result keeps its pictures after the cart clears.
+  const [cartHeaderImages, setCartHeaderImages] = useState<Map<number, string>>(
+    () => new Map()
+  );
   const [batch, setBatch] = useState<BatchAssignment[] | null>(null);
   const [activeSale, setActiveSale] =
     useState<ReturnType<typeof getActiveSteamSale>>(null);
@@ -1015,14 +1044,6 @@ export function GameCheckerCard({
   // ---- Spin cart -------------------------------------------------------
   const cartAppIds = useMemo(() => new Set(cart.map((g) => g.appid)), [cart]);
 
-  const toggleCart = useCallback((game: EnrichedStoreGame) => {
-    setCart((prev) =>
-      prev.some((g) => g.appid === game.appid)
-        ? prev.filter((g) => g.appid !== game.appid)
-        : [...prev, game]
-    );
-  }, []);
-
   const batchMembers = useMemo<BatchMember[]>(
     () =>
       activeLibraries.map((lib) => {
@@ -1073,6 +1094,7 @@ export function GameCheckerCard({
       priceCents: g.isFree ? 0 : g.finalPriceCents,
       ownerIds: ownerIdsByAppId.get(g.appid) ?? [],
     }));
+    setCartHeaderImages(new Map(cart.map((g) => [g.appid, g.headerImage])));
     setBatch(
       spinBatch(games, batchMembers, { excludeOwners: excludeOwnersFromRoulette })
     );
@@ -1090,12 +1112,9 @@ export function GameCheckerCard({
       saveClaimedToStorage(next);
       return next;
     });
-  }, [batch, batchPeople]);
-
-  const cartHeaderImages = useMemo(
-    () => new Map(cart.map((g) => [g.appid, g.headerImage])),
-    [cart]
-  );
+    // The games are decided and claimed, so the family's cart starts fresh.
+    clearCart();
+  }, [batch, batchPeople, clearCart]);
 
   function handleSpinFromHero() {
     rouletteRef.current?.scrollIntoView({
@@ -1761,6 +1780,21 @@ export function GameCheckerCard({
               />
               Starred ({starredGames.length})
             </button>
+
+            <button
+              type="button"
+              role="tab"
+              aria-selected={activeTab === "cart"}
+              onClick={() => setActiveTab("cart")}
+              className={`px-3.5 py-2 border font-condensed font-bold uppercase tracking-wider text-sm inline-flex items-center gap-2 transition-colors cursor-pointer ${
+                activeTab === "cart"
+                  ? "bg-bt-red border-bt-red text-white"
+                  : "bg-bt-surface border-bt-border text-bt-muted hover:text-white hover:border-bt-red/60"
+              }`}
+            >
+              <ShoppingCart className="w-4 h-4" />
+              Cart ({cart.length})
+            </button>
           </div>
 
           <div className="flex flex-wrap items-center gap-2">
@@ -2081,6 +2115,109 @@ export function GameCheckerCard({
             )}
           </div>
         )}
+
+        {/* Tab 4: Cart */}
+        {activeTab === "cart" && (
+          <div className="space-y-4">
+            <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-bt-muted">
+              <span>
+                {cartShared
+                  ? "Shared with your family. Everyone sees the same cart."
+                  : "Saved on this device only."}
+              </span>
+              {cart.length > 0 && (
+                <span className="font-semibold text-white">
+                  Total{" "}
+                  {formatMoney(
+                    cart.reduce(
+                      (sum, g) => sum + (g.isFree ? 0 : g.finalPriceCents),
+                      0
+                    ),
+                    regionInfo.currency
+                  )}
+                </span>
+              )}
+            </div>
+
+            {cartError && (
+              <div
+                role="alert"
+                className="border border-bt-red bg-bt-red/10 px-3 py-2 text-xs text-white"
+              >
+                {cartError}
+              </div>
+            )}
+
+            {cartItems.length === 0 ? (
+              <div className="border border-bt-border bg-bt-surface/60 p-8 text-center space-y-2">
+                <div className="flex justify-center">
+                  <ShoppingCart className="w-6 h-6 text-bt-red/70" />
+                </div>
+                <div className="text-sm text-bt-muted">
+                  The cart is empty. Click the{" "}
+                  <span className="text-white font-semibold">+</span> button on
+                  any game to add it, then spin to split the buying between you.
+                </div>
+              </div>
+            ) : (
+              <>
+                <ul className="space-y-2">
+                  {cartItems.map((item) => (
+                    <li
+                      key={item.game.appid}
+                      className="flex items-center gap-3 border border-bt-border bg-bt-surface/60 p-2.5"
+                    >
+                      {item.game.headerImage && (
+                        // eslint-disable-next-line @next/next/no-img-element
+                        <img
+                          src={item.game.headerImage}
+                          alt=""
+                          className="h-12 w-24 shrink-0 object-cover"
+                        />
+                      )}
+                      <div className="min-w-0 flex-1">
+                        <div className="truncate text-sm font-semibold text-white">
+                          {item.game.name}
+                        </div>
+                        <div className="text-[11px] text-bt-muted">
+                          {item.game.isFree
+                            ? "Free"
+                            : item.game.finalFormatted}{" "}
+                          · added by {item.addedByName}
+                        </div>
+                      </div>
+                      <button
+                        type="button"
+                        onClick={() => removeFromCart(item.game.appid)}
+                        aria-label={`Remove ${item.game.name} from cart`}
+                        className="cursor-pointer border border-bt-border p-1.5 text-bt-muted hover:border-bt-red hover:text-white transition-colors"
+                      >
+                        <X className="h-4 w-4" />
+                      </button>
+                    </li>
+                  ))}
+                </ul>
+                <div className="flex flex-wrap gap-2">
+                  <button
+                    type="button"
+                    onClick={runBatchSpin}
+                    disabled={batchMembers.length === 0}
+                    className="cursor-pointer bg-bt-red px-4 py-2 font-condensed text-sm font-bold uppercase tracking-wider text-white disabled:cursor-not-allowed disabled:opacity-50"
+                  >
+                    Spin the cart
+                  </button>
+                  <button
+                    type="button"
+                    onClick={clearCart}
+                    className="cursor-pointer border border-bt-border px-4 py-2 font-condensed text-sm font-bold uppercase tracking-wider text-bt-muted hover:border-bt-red hover:text-white transition-colors"
+                  >
+                    Clear cart
+                  </button>
+                </div>
+              </>
+            )}
+          </div>
+        )}
         </div>
       </div>
 
@@ -2091,8 +2228,8 @@ export function GameCheckerCard({
         cart={cart}
         currency={regionInfo.currency}
         canSpin={batchMembers.length > 0}
-        onClear={() => setCart([])}
-        onRemove={(appid) => setCart((prev) => prev.filter((g) => g.appid !== appid))}
+        onClear={clearCart}
+        onRemove={removeFromCart}
         onSpin={runBatchSpin}
       />
 

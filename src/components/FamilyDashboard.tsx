@@ -1845,6 +1845,8 @@ export function FamilyDashboard({
                         region={region}
                         fairness={analysis.fairness}
                         currentUserName={steamUser?.personaName}
+                        familySlug={activeSavedFamily?.slug}
+                        familyRole={activeSavedFamily?.userRole}
                       />
                     )}
                     {activeTab === "leaderboard" && (
