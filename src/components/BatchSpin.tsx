@@ -594,7 +594,9 @@ export function BatchSpinModal({
             <button
               type="button"
               onClick={onRespin}
-              className="px-3 py-2 border border-bt-border bg-bt-bg font-sans text-[11px] text-bt-muted hover:text-white hover:border-bt-red/60 inline-flex items-center gap-1.5 cursor-pointer font-medium"
+              disabled={!done}
+              title={done ? undefined : "Available once the results are in"}
+              className="px-3 py-2 border border-bt-border bg-bt-bg font-sans text-[11px] text-bt-muted hover:text-white hover:border-bt-red/60 inline-flex items-center gap-1.5 cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed disabled:hover:text-bt-muted disabled:hover:border-bt-border font-medium"
             >
               <RotateCcw className="h-3.5 w-3.5" /> Respin
             </button>
