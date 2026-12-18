@@ -1,12 +1,12 @@
 "use client";
 
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import {
   Check,
   Copy,
   Dices,
+  FastForward,
   Gamepad2,
-  Loader2,
   RotateCcw,
   ShoppingCart,
   Tag,
@@ -19,6 +19,8 @@ import {
   type BatchAssignment,
   type BatchMember,
 } from "@/lib/batch-spin";
+import { SpinWheel } from "@/components/SpinWheel";
+import { oddsChanges, wheelSlices } from "@/lib/wheel";
 
 export interface BatchPerson {
   memberId: string;
@@ -158,7 +160,145 @@ export function CartBar({
 /* Result modal                                                        */
 /* ------------------------------------------------------------------ */
 
-const REVEAL_MS = 650;
+/** How long the winner stays on screen before the next wheel starts. */
+const WINNER_HOLD_MS = 2400;
+
+/** One game's wheel: the game, the spinning wheel, everyone's odds and how they moved. */
+function WheelStage({
+  assignment,
+  gameNumber,
+  gameCount,
+  image,
+  currency,
+  members,
+  people,
+  previousOdds,
+  landed,
+  durationMs,
+  onLanded,
+  onNext,
+}: {
+  assignment: BatchAssignment;
+  gameNumber: number;
+  gameCount: number;
+  image?: string;
+  currency: string;
+  members: BatchMember[];
+  people: Map<string, BatchPerson>;
+  previousOdds?: Record<string, number>;
+  landed: boolean;
+  durationMs: number;
+  onLanded: () => void;
+  onNext: () => void;
+}) {
+  const slices = useMemo(
+    () =>
+      wheelSlices(
+        assignment.odds,
+        members.map((m) => m.memberId)
+      ),
+    [assignment.odds, members]
+  );
+  const changes = useMemo(
+    () => oddsChanges(previousOdds, assignment.odds),
+    [previousOdds, assignment.odds]
+  );
+  const winnerId = assignment.memberId;
+  const winner = winnerId ? people.get(winnerId) : undefined;
+  const byOdds = [...slices].sort((a, b) => b.odds - a.odds);
+
+  return (
+    <section className="space-y-4" aria-live="polite">
+      <div className="flex items-center gap-3">
+        {image ? (
+          // eslint-disable-next-line @next/next/no-img-element
+          <img
+            src={image}
+            alt=""
+            className="h-12 w-[104px] shrink-0 border border-bt-border object-cover"
+          />
+        ) : (
+          <Gamepad2 className="h-6 w-6 shrink-0 text-bt-dim" />
+        )}
+        <div className="min-w-0 flex-1">
+          <div className="font-sans text-[11px] font-medium uppercase tracking-wider text-bt-dim">
+            Game {gameNumber} of {gameCount}
+          </div>
+          <div className="truncate text-base font-semibold text-white">{assignment.name}</div>
+        </div>
+        <div className="font-display text-xl text-white">
+          {assignment.priceCents > 0 ? formatMoney(assignment.priceCents, currency) : "Free"}
+        </div>
+      </div>
+
+      <div className="grid items-center gap-4 sm:grid-cols-[minmax(0,1fr)_14rem]">
+        <SpinWheel
+          slices={slices}
+          people={people}
+          winnerId={winnerId as string}
+          durationMs={durationMs}
+          onLanded={onLanded}
+        />
+
+        <ul className="space-y-1.5">
+          {byOdds.map((slice) => {
+            const person = people.get(slice.memberId);
+            const change = changes[slice.memberId];
+            const isWinner = landed && slice.memberId === winnerId;
+            return (
+              <li
+                key={slice.memberId}
+                className={`flex items-center gap-2 border px-2 py-1.5 transition-colors ${
+                  isWinner ? "border-bt-red bg-bt-red/15" : "border-bt-border bg-bt-bg/60"
+                }`}
+              >
+                <Avatar person={person} size={24} />
+                <span className="min-w-0 flex-1 truncate font-sans text-xs font-semibold text-white">
+                  {person?.name ?? "?"}
+                </span>
+                <span className="font-display text-sm text-white">
+                  {Math.round(slice.odds * 100)}%
+                </span>
+                {change !== null && change !== 0 && (
+                  <span
+                    className={`w-12 text-right font-sans text-[10px] font-semibold ${
+                      change > 0 ? "text-emerald-400" : "text-bt-red"
+                    }`}
+                    title="Change since the last wheel"
+                  >
+                    {change > 0 ? "▲" : "▼"} {Math.abs(change)}
+                  </span>
+                )}
+              </li>
+            );
+          })}
+        </ul>
+      </div>
+
+      <div className="flex min-h-[3.25rem] items-center justify-center">
+        {landed && winner ? (
+          <div className="sft-pop flex flex-wrap items-center justify-center gap-3 text-center">
+            <Avatar person={winner} size={36} />
+            <span className="font-display text-xl uppercase tracking-wide text-white">
+              {winner.name} buys it
+            </span>
+            <button
+              type="button"
+              onClick={onNext}
+              className="cursor-pointer border border-bt-border bg-bt-bg px-3 py-1.5 font-sans text-[11px] font-medium text-bt-muted transition-colors hover:border-bt-red/60 hover:text-white"
+            >
+              {gameNumber >= gameCount ? "See results" : "Next game"}
+            </button>
+          </div>
+        ) : (
+          <span className="font-sans text-xs font-medium uppercase tracking-widest text-bt-dim">
+            Spinning…
+          </span>
+        )}
+      </div>
+    </section>
+  );
+}
 
 export function BatchSpinModal({
   assignments,
@@ -181,30 +321,48 @@ export function BatchSpinModal({
   onSaveClaims: () => void;
   onClose: () => void;
 }) {
-  const [revealed, setRevealed] = useState(0);
+  // Which game the wheel is on. Past the last game, the results are shown.
+  const [stage, setStage] = useState(0);
+  const [landed, setLanded] = useState(false);
   const [copied, setCopied] = useState(false);
   const [saved, setSaved] = useState(false);
-  const timers = useRef<number[]>([]);
 
-  // Reveal the rows one by one; restart whenever a new spin comes in.
+  // A new spin starts again from the first wheel.
   useEffect(() => {
-    for (const t of timers.current) window.clearTimeout(t);
-    timers.current = [];
     queueMicrotask(() => {
-      setRevealed(0);
+      setStage(0);
+      setLanded(false);
       setCopied(false);
       setSaved(false);
     });
-    assignments.forEach((_, i) => {
-      timers.current.push(
-        window.setTimeout(() => setRevealed(i + 1), REVEAL_MS * (i + 1))
-      );
-    });
-    const pending = timers.current;
-    return () => {
-      for (const t of pending) window.clearTimeout(t);
-    };
   }, [assignments]);
+
+  const current = stage < assignments.length ? assignments[stage] : undefined;
+
+  // A game nobody can buy (everyone owns it) has no wheel: move straight on.
+  useEffect(() => {
+    if (current && !current.memberId) queueMicrotask(() => setStage((s) => s + 1));
+  }, [current]);
+
+  // Once the wheel has stopped, show who won for a moment, then go to the next game.
+  useEffect(() => {
+    if (!landed) return;
+    const timer = window.setTimeout(() => {
+      setLanded(false);
+      setStage((s) => s + 1);
+    }, WINNER_HOLD_MS);
+    return () => window.clearTimeout(timer);
+  }, [landed]);
+
+  function nextWheel() {
+    setLanded(false);
+    setStage((s) => s + 1);
+  }
+
+  function skipToResults() {
+    setLanded(false);
+    setStage(assignments.length);
+  }
 
   useEffect(() => {
     function onKey(e: KeyboardEvent) {
@@ -214,7 +372,7 @@ export function BatchSpinModal({
     return () => window.removeEventListener("keydown", onKey);
   }, [onClose]);
 
-  const done = revealed >= assignments.length;
+  const done = stage >= assignments.length;
   const summary = useMemo(
     () => summarizeBatch(assignments, members),
     [assignments, members]
@@ -289,17 +447,37 @@ export function BatchSpinModal({
           </div>
 
           <div className="overflow-y-auto px-5 py-4 space-y-5">
+            {!done && current?.memberId && (
+              <WheelStage
+                key={current.appid}
+                assignment={current}
+                gameNumber={stage + 1}
+                gameCount={assignments.length}
+                image={headerImages.get(current.appid)}
+                currency={currency}
+                members={members}
+                people={people}
+                previousOdds={assignments
+                  .slice(0, stage)
+                  .reverse()
+                  .find((a) => a.memberId)?.odds}
+                landed={landed}
+                durationMs={assignments.length > 6 ? 4500 : 7000}
+                onLanded={() => setLanded(true)}
+                onNext={nextWheel}
+              />
+            )}
+
+            {done && (
             <ol className="space-y-2" aria-live="polite">
-              {assignments.map((a, i) => {
-                const isShown = i < revealed;
-                const isRolling = i === revealed && !done;
+              {assignments.map((a) => {
                 const winner = a.memberId ? people.get(a.memberId) : undefined;
                 const odds = a.memberId ? a.odds[a.memberId] : undefined;
                 return (
                   <li
                     key={a.appid}
                     className={`flex items-center gap-3 border px-2.5 py-2 transition-colors ${
-                      isShown && winner
+                      winner
                         ? "border-bt-red/50 bg-bt-red/[0.07]"
                         : "border-bt-border bg-bt-bg/60"
                     }`}
@@ -325,7 +503,7 @@ export function BatchSpinModal({
                       </div>
                     </div>
                     <div className="flex shrink-0 items-center justify-end gap-2 text-right sm:min-w-[8.5rem]">
-                      {isShown ? (
+                      {(
                         winner ? (
                           <>
                             <div className="leading-tight">
@@ -349,18 +527,13 @@ export function BatchSpinModal({
                               : "Nobody to assign"}
                           </span>
                         )
-                      ) : isRolling ? (
-                        <span className="inline-flex items-center gap-1.5 font-sans text-[11px] text-bt-red font-medium">
-                          <Loader2 className="h-3.5 w-3.5 animate-spin" /> Rolling
-                        </span>
-                      ) : (
-                        <span className="font-sans text-[11px] text-bt-dim">…</span>
                       )}
                     </div>
                   </li>
                 );
               })}
             </ol>
+            )}
 
             {done && (
               <section className="space-y-2.5">
@@ -409,6 +582,15 @@ export function BatchSpinModal({
           </div>
 
           <div className="flex flex-wrap items-center justify-end gap-2 border-t border-bt-border px-5 py-3.5 shrink-0">
+            {!done && (
+              <button
+                type="button"
+                onClick={skipToResults}
+                className="px-3 py-2 border border-bt-border bg-bt-bg font-sans text-[11px] text-bt-muted hover:text-white hover:border-bt-red/60 inline-flex items-center gap-1.5 cursor-pointer font-medium"
+              >
+                <FastForward className="h-3.5 w-3.5" /> Skip to results
+              </button>
+            )}
             <button
               type="button"
               onClick={onRespin}
