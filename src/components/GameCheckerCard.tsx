@@ -37,11 +37,14 @@ import {
   type BatchPerson,
 } from "@/components/BatchSpin";
 import { CartBudgetPanel } from "@/components/CartBudgetPanel";
+import { DiscordMark } from "@/components/DiscordMark";
 import { useFamilyCart } from "@/components/useFamilyCart";
+import { useLiveSpin } from "@/components/useLiveSpin";
 import {
   budgetKeyForMember,
   summarizeCartBudgets,
 } from "@/lib/cart-budget";
+import { isDiscordActivityEnvironment } from "@/lib/discord-activity";
 import {
   ArrowUpDown,
   Check,
@@ -573,13 +576,30 @@ export function GameCheckerCard({
     () => new Map()
   );
   const [batch, setBatch] = useState<BatchAssignment[] | null>(null);
+  const [isDiscordActivity, setIsDiscordActivity] = useState(false);
   const [activeSale, setActiveSale] =
     useState<ReturnType<typeof getActiveSteamSale>>(null);
 
   useEffect(() => {
-    // Client clock only, so the server render never disagrees with the browser.
-    queueMicrotask(() => setActiveSale(getActiveSteamSale()));
+    // Client clock & environment only, so SSR never disagrees with the browser.
+    queueMicrotask(() => {
+      setActiveSale(getActiveSteamSale());
+      setIsDiscordActivity(isDiscordActivityEnvironment());
+    });
   }, []);
+
+  const liveSpinEnabled = isDiscordActivity && cartShared && Boolean(familySlug);
+  const {
+    liveSpin,
+    starting: liveSpinStarting,
+    error: liveSpinError,
+    startSpin: startLiveSpinSession,
+    markClaimed: markLiveSpinClaimed,
+    dismiss: dismissLiveSpin,
+  } = useLiveSpin({
+    familySlug,
+    enabled: liveSpinEnabled,
+  });
 
   const spinTimersRef = useRef<number[]>([]);
   const checkAbortRef = useRef<AbortController | null>(null);
@@ -1146,6 +1166,10 @@ export function GameCheckerCard({
     return map;
   }, [activeLibraries]);
 
+  const batchModeLabel = `${rouletteMode === "fairness" ? "Fairness" : "Equal"} odds${
+    excludeOwnersFromRoulette ? ", owners skipped" : ""
+  }`;
+
   const runBatchSpin = useCallback(() => {
     if (cart.length === 0 || batchMembers.length === 0) return;
     const games = cart.map((g) => ({
@@ -1154,19 +1178,76 @@ export function GameCheckerCard({
       priceCents: g.isFree ? 0 : g.finalPriceCents,
       ownerIds: ownerIdsByAppId.get(g.appid) ?? [],
     }));
-    setCartHeaderImages(new Map(cart.map((g) => [g.appid, g.headerImage])));
-    setBatch(
-      spinBatch(games, batchMembers, { excludeOwners: excludeOwnersFromRoulette })
-    );
-  }, [cart, batchMembers, ownerIdsByAppId, excludeOwnersFromRoulette]);
+    const assignments = spinBatch(games, batchMembers, {
+      excludeOwners: excludeOwnersFromRoulette,
+    });
+    const headerMap = new Map(cart.map((g) => [g.appid, g.headerImage]));
+    setCartHeaderImages(headerMap);
+
+    if (liveSpinEnabled) {
+      const headerImages: Record<string, string> = {};
+      for (const g of cart) {
+        if (g.headerImage) headerImages[String(g.appid)] = g.headerImage;
+      }
+      const membersPayload = batchMembers.map((m) => ({
+        ...m,
+        avatarUrl: batchPeople.get(m.memberId)?.avatarUrl,
+      }));
+      void startLiveSpinSession({
+        modeLabel: batchModeLabel,
+        members: membersPayload,
+        assignments,
+        headerImages,
+      });
+      return;
+    }
+
+    setBatch(assignments);
+  }, [
+    cart,
+    batchMembers,
+    batchPeople,
+    batchModeLabel,
+    ownerIdsByAppId,
+    excludeOwnersFromRoulette,
+    liveSpinEnabled,
+    startLiveSpinSession,
+  ]);
+
+  const activeModalAssignments = liveSpin ? liveSpin.assignments : batch;
+  const activeModalMembers = useMemo(
+    () => (liveSpin ? liveSpin.members : batchMembers),
+    [liveSpin, batchMembers]
+  );
+  const activeModalPeople = useMemo(() => {
+    if (!liveSpin) return batchPeople;
+    const map = new Map<string, BatchPerson>();
+    for (const m of liveSpin.members) {
+      map.set(m.memberId, {
+        memberId: m.memberId,
+        name: m.name,
+        avatarUrl: m.avatarUrl ?? batchPeople.get(m.memberId)?.avatarUrl,
+      });
+    }
+    return map;
+  }, [liveSpin, batchPeople]);
+  const activeModalHeaderImages = useMemo(() => {
+    if (!liveSpin) return cartHeaderImages;
+    const map = new Map<number, string>();
+    for (const [k, v] of Object.entries(liveSpin.headerImages)) {
+      const id = Number(k);
+      if (Number.isInteger(id)) map.set(id, v);
+    }
+    return map;
+  }, [liveSpin, cartHeaderImages]);
 
   const saveBatchClaims = useCallback(() => {
-    if (!batch) return;
+    if (!activeModalAssignments) return;
     const at = new Date().toISOString();
     setClaimedGames((prev) => {
       const next: ClaimedGamesMap = { ...prev };
-      for (const a of batch) {
-        const person = a.memberId ? batchPeople.get(a.memberId) : undefined;
+      for (const a of activeModalAssignments) {
+        const person = a.memberId ? activeModalPeople.get(a.memberId) : undefined;
         if (person) next[String(a.appid)] = { byName: person.name, at };
       }
       saveClaimedToStorage(next);
@@ -1174,8 +1255,17 @@ export function GameCheckerCard({
     });
     // Only the games that were just claimed leave the cart; anything a family member added
     // while the spin was open stays.
-    removeManyFromCart(batch.map((a) => a.appid));
-  }, [batch, batchPeople, removeManyFromCart]);
+    removeManyFromCart(activeModalAssignments.map((a) => a.appid));
+    if (liveSpin) {
+      void markLiveSpinClaimed(liveSpin.spinId);
+    }
+  }, [
+    activeModalAssignments,
+    activeModalPeople,
+    removeManyFromCart,
+    liveSpin,
+    markLiveSpinClaimed,
+  ]);
 
   function handleSpinFromHero() {
     rouletteRef.current?.scrollIntoView({
@@ -2270,14 +2360,19 @@ export function GameCheckerCard({
                     </li>
                   ))}
                 </ul>
-                <div className="flex flex-wrap gap-2">
+                <div className="flex flex-wrap items-center gap-2">
                   <button
                     type="button"
                     onClick={runBatchSpin}
-                    disabled={batchMembers.length === 0}
-                    className="cursor-pointer bg-bt-red px-4 py-2 font-condensed text-sm font-bold uppercase tracking-wider text-white disabled:cursor-not-allowed disabled:opacity-50"
+                    disabled={batchMembers.length === 0 || liveSpinStarting}
+                    className="cursor-pointer bg-bt-red px-4 py-2 font-condensed text-sm font-bold uppercase tracking-wider text-white disabled:cursor-not-allowed disabled:opacity-50 inline-flex items-center gap-2"
                   >
-                    Spin the cart
+                    <Dices className="h-4 w-4" />
+                    {liveSpinEnabled
+                      ? liveSpinStarting
+                        ? "Starting live spin..."
+                        : "Spin live together"
+                      : "Spin the cart"}
                   </button>
                   <button
                     type="button"
@@ -2287,6 +2382,24 @@ export function GameCheckerCard({
                     Clear cart
                   </button>
                 </div>
+
+                {liveSpinError && (
+                  <p className="text-xs text-red-300">{liveSpinError}</p>
+                )}
+
+                {!isDiscordActivity && (
+                  <div className="flex items-center gap-2.5 border border-[#5865F2]/40 bg-[#5865F2]/[0.08] px-3.5 py-2.5 text-xs text-bt-muted">
+                    <DiscordMark className="h-4 w-4 shrink-0 text-[#8ea1e1]" />
+                    <span>
+                      <strong className="text-white">
+                        Live synced wheel spins
+                      </strong>{" "}
+                      are a Discord Activity exclusive — launch SteamFT in a
+                      Discord voice channel so the whole family watches the same
+                      wheel spin together.
+                    </span>
+                  </div>
+                )}
               </>
             )}
           </div>
@@ -2300,27 +2413,39 @@ export function GameCheckerCard({
       <CartBar
         cart={cart}
         currency={regionInfo.currency}
-        canSpin={batchMembers.length > 0}
+        canSpin={batchMembers.length > 0 && !liveSpinStarting}
         potCapCents={budgetSummary.active ? budgetSummary.totalCapCents : undefined}
+        spinLabel={liveSpinEnabled ? "Spin live" : "Spin all"}
         onClear={clearCart}
         onRemove={removeFromCart}
         onSpin={runBatchSpin}
       />
 
-      {batch && (
+      {activeModalAssignments && (
         <BatchSpinModal
-          assignments={batch}
-          members={batchMembers}
-          people={batchPeople}
+          assignments={activeModalAssignments}
+          members={activeModalMembers}
+          people={activeModalPeople}
           currency={regionInfo.currency}
-          modeLabel={`${rouletteMode === "fairness" ? "Fairness" : "Equal"} odds${
-            excludeOwnersFromRoulette ? ", owners skipped" : ""
-          }`}
-          headerImages={cartHeaderImages}
+          modeLabel={liveSpin ? liveSpin.modeLabel : batchModeLabel}
+          headerImages={activeModalHeaderImages}
           budgetsByMemberId={budgetSummary.active ? budgetsByMemberId : undefined}
+          liveSpin={
+            liveSpin
+              ? {
+                  spinId: liveSpin.spinId,
+                  startedByName: liveSpin.startedByName,
+                  startedAt: liveSpin.startedAt,
+                  status: liveSpin.status,
+                }
+              : undefined
+          }
           onRespin={runBatchSpin}
           onSaveClaims={saveBatchClaims}
-          onClose={() => setBatch(null)}
+          onClose={() => {
+            if (liveSpin) dismissLiveSpin();
+            else setBatch(null);
+          }}
         />
       )}
     </div>

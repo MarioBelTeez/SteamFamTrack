@@ -20,6 +20,7 @@ import {
   type BatchMember,
 } from "@/lib/batch-spin";
 import { SpinWheel } from "@/components/SpinWheel";
+import { computeSyncedGameIndex } from "@/lib/live-spin";
 import { oddsChanges, wheelSlices } from "@/lib/wheel";
 
 export interface BatchPerson {
@@ -76,6 +77,7 @@ export function CartBar({
   currency,
   canSpin,
   potCapCents,
+  spinLabel = "Spin all",
   onClear,
   onRemove,
   onSpin,
@@ -84,6 +86,7 @@ export function CartBar({
   currency: string;
   canSpin: boolean;
   potCapCents?: number;
+  spinLabel?: string;
   onClear: () => void;
   onRemove: (appid: number) => void;
   onSpin: () => void;
@@ -152,7 +155,7 @@ export function CartBar({
               title={canSpin ? undefined : "Add your family members first"}
               className="p5-btn px-5 py-2.5 bg-bt-red text-white font-condensed font-bold uppercase tracking-wider text-sm inline-flex items-center gap-2 cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
             >
-              <Dices className="h-4 w-4" /> Spin all
+              <Dices className="h-4 w-4" /> {spinLabel}
             </button>
           </div>
         </div>
@@ -313,6 +316,7 @@ export function BatchSpinModal({
   modeLabel,
   headerImages,
   budgetsByMemberId,
+  liveSpin,
   onRespin,
   onSaveClaims,
   onClose,
@@ -324,6 +328,12 @@ export function BatchSpinModal({
   modeLabel: string;
   headerImages: Map<number, string>;
   budgetsByMemberId?: Map<string, number>;
+  liveSpin?: {
+    spinId: string;
+    startedByName: string;
+    startedAt: string;
+    status: "active" | "claimed" | "closed";
+  };
   onRespin: () => void;
   onSaveClaims: () => void;
   onClose: () => void;
@@ -334,15 +344,27 @@ export function BatchSpinModal({
   const [copied, setCopied] = useState(false);
   const [saved, setSaved] = useState(false);
 
-  // A new spin starts again from the first wheel.
+  const spinKey = liveSpin?.spinId ?? null;
+  const liveStartedAt = liveSpin?.startedAt ?? null;
+  const liveClaimed = liveSpin?.status === "claimed";
+
+  // A new spin starts again from the first wheel (or synced position for late joiners).
   useEffect(() => {
     queueMicrotask(() => {
-      setStage(0);
+      const initialStage = liveStartedAt
+        ? computeSyncedGameIndex(
+            liveStartedAt,
+            Date.now(),
+            assignments.length,
+            (assignments.length > 6 ? 4500 : 7000) + WINNER_HOLD_MS
+          )
+        : 0;
+      setStage(initialStage);
       setLanded(false);
       setCopied(false);
-      setSaved(false);
+      setSaved(liveClaimed);
     });
-  }, [assignments]);
+  }, [assignments, spinKey, liveStartedAt, liveClaimed]);
 
   const current = stage < assignments.length ? assignments[stage] : undefined;
 
@@ -432,12 +454,20 @@ export function BatchSpinModal({
             <div className="flex items-center gap-2.5">
               <Dices className="h-5 w-5 text-bt-red shrink-0" />
               <div>
-                <h2
-                  id="batch-spin-title"
-                  className="font-display text-2xl tracking-wider uppercase text-white leading-none"
-                >
-                  Who buys what
-                </h2>
+                <div className="flex flex-wrap items-center gap-2">
+                  <h2
+                    id="batch-spin-title"
+                    className="font-display text-2xl tracking-wider uppercase text-white leading-none"
+                  >
+                    Who buys what
+                  </h2>
+                  {liveSpin && (
+                    <span className="inline-flex items-center gap-1.5 border border-[#5865F2]/60 bg-[#5865F2]/20 px-2 py-0.5 font-mono text-[10px] uppercase tracking-wider text-[#c9cdfb]">
+                      <span className="h-1.5 w-1.5 rounded-full bg-emerald-400 animate-pulse" />
+                      Live in Discord · {liveSpin.startedByName}
+                    </span>
+                  )}
+                </div>
                 <p className="mt-1 font-sans text-[11px] text-bt-dim font-medium">
                   {assignments.length} games · {modeLabel} · balanced by money
                 </p>
