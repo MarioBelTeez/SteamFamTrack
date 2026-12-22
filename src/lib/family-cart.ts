@@ -5,6 +5,7 @@ export const CART_MAX_ITEMS = 50;
 
 export interface FamilyCartItem {
   game: EnrichedStoreGame;
+  addedBySteamId64?: string;
   addedByName: string;
   addedAt: string;
 }
@@ -114,7 +115,18 @@ function toCartItem(value: unknown): FamilyCartItem | null {
   ) {
     return null;
   }
-  return { game, addedByName: item.addedByName, addedAt: item.addedAt };
+  const addedBySteamId64 =
+    typeof item.addedBySteamId64 === "string" && item.addedBySteamId64.trim()
+      ? item.addedBySteamId64.trim()
+      : undefined;
+  return addedBySteamId64
+    ? {
+        game,
+        addedBySteamId64,
+        addedByName: item.addedByName,
+        addedAt: item.addedAt,
+      }
+    : { game, addedByName: item.addedByName, addedAt: item.addedAt };
 }
 
 /** Keeps valid entries only, one per appid, capped at CART_MAX_ITEMS. */
@@ -136,7 +148,8 @@ export function toggleCartItem(
   items: FamilyCartItem[],
   game: EnrichedStoreGame,
   addedByName: string,
-  now: string = new Date().toISOString()
+  now: string = new Date().toISOString(),
+  addedBySteamId64?: string
 ): { items: FamilyCartItem[]; added: boolean; rejected?: "full" } {
   if (items.some((item) => item.game.appid === game.appid)) {
     return {
@@ -147,8 +160,11 @@ export function toggleCartItem(
   if (items.length >= CART_MAX_ITEMS) {
     return { items, added: false, rejected: "full" };
   }
+  const entry: FamilyCartItem = addedBySteamId64
+    ? { game, addedBySteamId64, addedByName, addedAt: now }
+    : { game, addedByName, addedAt: now };
   return {
-    items: [...items, { game, addedByName, addedAt: now }],
+    items: [...items, entry],
     added: true,
   };
 }

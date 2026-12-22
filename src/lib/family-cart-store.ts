@@ -1,5 +1,9 @@
 import type { SteamFamDb } from "./family-access";
 import {
+  parseCartBudgets,
+  type CartBudgetsMap,
+} from "./cart-budget";
+import {
   CART_MAX_ITEMS,
   parseCartItems,
   type FamilyCartItem,
@@ -19,7 +23,7 @@ export async function listCartItems(
 ): Promise<FamilyCartItem[]> {
   const { data, error } = await db
     .from("family_cart_items")
-    .select("game, added_by_name, added_at")
+    .select("game, added_by_steam_id64, added_by_name, added_at")
     .eq("family_id", familyId)
     .order("added_at", { ascending: true });
   if (error) fail("load the cart", error.message);
@@ -27,10 +31,84 @@ export async function listCartItems(
   return parseCartItems(
     (data ?? []).map((row) => ({
       game: row.game,
+      addedBySteamId64: row.added_by_steam_id64,
       addedByName: row.added_by_name,
       addedAt: row.added_at,
     }))
   );
+}
+
+function isMissingBudgetTable(error: { code?: string; message?: string } | null): boolean {
+  if (!error) return false;
+  return (
+    error.code === "42P01" ||
+    error.code === "PGRST205" ||
+    Boolean(error.message?.includes("family_cart_budgets"))
+  );
+}
+
+export async function listCartBudgets(
+  db: SteamFamDb,
+  familyId: string
+): Promise<CartBudgetsMap> {
+  const { data, error } = await db
+    .from("family_cart_budgets")
+    .select("steam_id64, budget_cents")
+    .eq("family_id", familyId);
+  if (error) {
+    if (isMissingBudgetTable(error)) return {};
+    fail("load cart budgets", error.message);
+  }
+  const raw: Record<string, number> = {};
+  for (const row of data ?? []) {
+    if (typeof row.steam_id64 === "string" && typeof row.budget_cents === "number") {
+      raw[row.steam_id64] = row.budget_cents;
+    }
+  }
+  return parseCartBudgets(raw);
+}
+
+export async function setCartBudget(
+  db: SteamFamDb,
+  familyId: string,
+  steamId64: string,
+  budgetCents: number
+): Promise<void> {
+  if (budgetCents <= 0) {
+    const { error } = await db
+      .from("family_cart_budgets")
+      .delete()
+      .eq("family_id", familyId)
+      .eq("steam_id64", steamId64);
+    if (error && !isMissingBudgetTable(error)) {
+      fail("clear member budget", error.message);
+    }
+    return;
+  }
+
+  const { error } = await db.from("family_cart_budgets").upsert(
+    {
+      family_id: familyId,
+      steam_id64: steamId64,
+      budget_cents: budgetCents,
+      updated_at: new Date().toISOString(),
+    },
+    { onConflict: "family_id,steam_id64" }
+  );
+  if (error) fail("save member budget", error.message);
+}
+
+export async function clearCartBudgets(
+  db: SteamFamDb,
+  familyId: string
+): Promise<void> {
+  const { error } = await db
+    .from("family_cart_budgets")
+    .delete()
+    .eq("family_id", familyId);
+  if (error && !isMissingBudgetTable(error)) {
+    fail("clear cart budgets", error.message);
+  }
 }
 
 /**

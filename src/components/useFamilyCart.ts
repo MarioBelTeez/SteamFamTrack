@@ -2,6 +2,11 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
+  canAddGameUnderBudget,
+  parseCartBudgets,
+  type CartBudgetsMap,
+} from "@/lib/cart-budget";
+import {
   canEditFamilyCart,
   CART_MAX_ITEMS,
   parseCartItems,
@@ -12,6 +17,7 @@ import {
 import type { EnrichedStoreGame } from "@/lib/steam-check";
 
 const LOCAL_CART_KEY = "steamft-cart-v1";
+const LOCAL_BUDGETS_KEY = "steamft-cart-budgets-v1";
 const POLL_MS = 20_000;
 /** Statuses that mean "this device cannot use the shared cart": quietly use the local one. */
 const FALLBACK_STATUSES = new Set([401, 403, 503]);
@@ -35,6 +41,37 @@ function saveLocal(items: FamilyCartItem[]): void {
   }
 }
 
+function loadLocalBudgets(): CartBudgetsMap {
+  try {
+    const raw = window.localStorage.getItem(LOCAL_BUDGETS_KEY);
+    return raw ? parseCartBudgets(JSON.parse(raw)) : {};
+  } catch {
+    return {};
+  }
+}
+
+function saveLocalBudgets(budgets: CartBudgetsMap): void {
+  try {
+    window.localStorage.setItem(LOCAL_BUDGETS_KEY, JSON.stringify(budgets));
+  } catch {
+    // Ignore storage quota / privacy mode errors
+  }
+}
+
+function formatCentsFallback(cents: number, currency?: string): string {
+  if (currency) {
+    try {
+      return new Intl.NumberFormat(undefined, {
+        style: "currency",
+        currency,
+      }).format(cents / 100);
+    } catch {
+      // fall through
+    }
+  }
+  return `$${(cents / 100).toFixed(2)}`;
+}
+
 /**
  * The spin cart. For a saved family the signed-in member belongs to, it is one list
  * shared with the whole family (server side, refreshed on focus and every 20 s).
@@ -45,24 +82,31 @@ export function useFamilyCart(opts: {
   familySlug?: string;
   role?: Role;
   userName?: string;
+  userSteamId64?: string;
+  currency?: string;
 }): {
   items: FamilyCartItem[];
   games: EnrichedStoreGame[];
+  budgets: CartBudgetsMap;
   shared: boolean;
   error: string | null;
-  toggle: (game: EnrichedStoreGame) => void;
+  toggle: (game: EnrichedStoreGame, actor?: { key?: string; name?: string }) => void;
   remove: (appid: number) => void;
   /** Takes out only these games (used after claims), leaving anything added meanwhile. */
   removeMany: (appids: number[]) => void;
   clear: () => void;
+  setBudget: (memberKey: string, budgetCents: number) => void;
+  clearBudgets: () => void;
 } {
-  const { familySlug, role, userName } = opts;
+  const { familySlug, role, userName, userSteamId64, currency } = opts;
   const [fellBack, setFellBack] = useState(false);
   const shared = Boolean(familySlug) && canEditFamilyCart(role) && !fellBack;
   const [items, setItems] = useState<FamilyCartItem[]>([]);
+  const [budgets, setBudgets] = useState<CartBudgetsMap>({});
   const [error, setError] = useState<string | null>(null);
 
   const itemsRef = useRef<FamilyCartItem[]>([]);
+  const budgetsRef = useRef<CartBudgetsMap>({});
   // Bumped on every local change so a slower poll cannot overwrite a newer cart.
   const versionRef = useRef(0);
 
@@ -75,16 +119,25 @@ export function useFamilyCart(opts: {
     setItems(next);
   }, []);
 
+  const commitBudgets = useCallback((next: CartBudgetsMap) => {
+    budgetsRef.current = next;
+    setBudgets(next);
+  }, []);
+
   const fallBackToLocal = useCallback(() => {
     saveLocal(itemsRef.current);
+    saveLocalBudgets(budgetsRef.current);
     setFellBack(true);
   }, []);
 
-  // Local mode: read this browser's cart.
+  // Local mode: read this browser's cart and budgets.
   useEffect(() => {
     if (shared) return;
-    queueMicrotask(() => commit(loadLocal()));
-  }, [shared, commit]);
+    queueMicrotask(() => {
+      commit(loadLocal());
+      commitBudgets(loadLocalBudgets());
+    });
+  }, [shared, commit, commitBudgets]);
 
   // Shared mode: load, then refetch on focus and on a timer.
   useEffect(() => {
@@ -101,9 +154,12 @@ export function useFamilyCart(opts: {
           return;
         }
         if (!res.ok) return;
-        const data = (await res.json()) as { items?: unknown };
+        const data = (await res.json()) as { items?: unknown; budgets?: unknown };
         if (!cancelled && versionRef.current === startedAt) {
           commit(parseCartItems(data.items));
+          if (data.budgets !== undefined) {
+            commitBudgets(parseCartBudgets(data.budgets));
+          }
         }
       } catch {
         // Offline or a hiccup: keep the last known cart.
@@ -122,7 +178,7 @@ export function useFamilyCart(opts: {
       window.clearInterval(timer);
       document.removeEventListener("visibilitychange", onVisible);
     };
-  }, [shared, url, commit, fallBackToLocal]);
+  }, [shared, url, commit, commitBudgets, fallBackToLocal]);
 
   const send = useCallback(
     async (init: RequestInit) => {
@@ -139,29 +195,73 @@ export function useFamilyCart(opts: {
         }
         const data = (await res.json().catch(() => ({}))) as {
           items?: unknown;
+          budgets?: unknown;
           error?: string;
         };
         if (res.ok) {
           commit(parseCartItems(data.items));
+          if (data.budgets !== undefined) {
+            commitBudgets(parseCartBudgets(data.budgets));
+          }
         } else {
           setError(data.error ?? "Could not update the cart.");
           // Put the server's view back so the screen matches what is saved.
           const again = await fetch(url, { cache: "no-store" }).catch(() => null);
           if (again?.ok) {
-            const fresh = (await again.json()) as { items?: unknown };
+            const fresh = (await again.json()) as {
+              items?: unknown;
+              budgets?: unknown;
+            };
             commit(parseCartItems(fresh.items));
+            if (fresh.budgets !== undefined) {
+              commitBudgets(parseCartBudgets(fresh.budgets));
+            }
           }
         }
       } catch {
         setError("Could not reach the server. Your change may not be saved.");
       }
     },
-    [url, commit, fallBackToLocal]
+    [url, commit, commitBudgets, fallBackToLocal]
   );
 
   const toggle = useCallback(
-    (game: EnrichedStoreGame) => {
-      const next = toggleCartItem(itemsRef.current, game, userName || "Someone");
+    (game: EnrichedStoreGame, actor?: { key?: string; name?: string }) => {
+      const alreadyInCart = itemsRef.current.some(
+        (item) => item.game.appid === game.appid
+      );
+      const effectiveKey = actor?.key ?? userSteamId64 ?? "";
+      const effectiveName = actor?.name ?? userName ?? "Someone";
+
+      if (!alreadyInCart && effectiveKey) {
+        const check = canAddGameUnderBudget(
+          itemsRef.current,
+          budgetsRef.current,
+          effectiveKey,
+          game,
+          effectiveName
+        );
+        if (!check.allowed) {
+          if (check.reason === "no-budget") {
+            setError(
+              `Set ${effectiveName}'s wheel budget first before adding paid games.`
+            );
+          } else {
+            setError(
+              `Over ${effectiveName}'s 50% wheel cap (${formatCentsFallback(check.capCents, currency)} max on ${formatCentsFallback(check.budgetCents, currency)} budget — ${formatCentsFallback(check.remainingCents, currency)} left).`
+            );
+          }
+          return;
+        }
+      }
+
+      const next = toggleCartItem(
+        itemsRef.current,
+        game,
+        effectiveName,
+        new Date().toISOString(),
+        effectiveKey || undefined
+      );
       if (next.rejected === "full") {
         setError(`Cart is full (${CART_MAX_ITEMS} games).`);
         return;
@@ -177,8 +277,46 @@ export function useFamilyCart(opts: {
         });
       } else saveLocal(next.items);
     },
-    [shared, userName, commit, send]
+    [shared, userName, userSteamId64, currency, commit, send]
   );
+
+  const setBudget = useCallback(
+    (memberKey: string, budgetCents: number) => {
+      const clean = Math.max(0, Math.trunc(budgetCents));
+      const next: CartBudgetsMap = { ...budgetsRef.current };
+      if (clean > 0) next[memberKey] = clean;
+      else delete next[memberKey];
+      setError(null);
+      versionRef.current += 1;
+      commitBudgets(next);
+      if (shared) {
+        void send({
+          method: "PATCH",
+          body: JSON.stringify({
+            steamId64: /^\d{17}$/.test(memberKey) ? memberKey : undefined,
+            budgetCents: clean,
+          }),
+        });
+      } else {
+        saveLocalBudgets(next);
+      }
+    },
+    [shared, commitBudgets, send]
+  );
+
+  const clearBudgets = useCallback(() => {
+    setError(null);
+    versionRef.current += 1;
+    commitBudgets({});
+    if (shared) {
+      void send({
+        method: "PATCH",
+        body: JSON.stringify({ clearBudgets: true }),
+      });
+    } else {
+      saveLocalBudgets({});
+    }
+  }, [shared, commitBudgets, send]);
 
   const removeMany = useCallback(
     (appids: number[]) => {
@@ -217,5 +355,17 @@ export function useFamilyCart(opts: {
     return () => window.clearTimeout(timer);
   }, [error]);
 
-  return { items, games, shared, error, toggle, remove, removeMany, clear };
+  return {
+    items,
+    games,
+    budgets,
+    shared,
+    error,
+    toggle,
+    remove,
+    removeMany,
+    clear,
+    setBudget,
+    clearBudgets,
+  };
 }

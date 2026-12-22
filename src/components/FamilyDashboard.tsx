@@ -1845,6 +1845,7 @@ export function FamilyDashboard({
                         region={region}
                         fairness={analysis.fairness}
                         currentUserName={steamUser?.personaName}
+                        currentUserSteamId64={steamUser?.steamId64}
                         familySlug={activeSavedFamily?.slug}
                         familyRole={activeSavedFamily?.userRole}
                       />

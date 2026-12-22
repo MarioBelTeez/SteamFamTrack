@@ -36,7 +36,12 @@ import {
   formatMoney,
   type BatchPerson,
 } from "@/components/BatchSpin";
+import { CartBudgetPanel } from "@/components/CartBudgetPanel";
 import { useFamilyCart } from "@/components/useFamilyCart";
+import {
+  budgetKeyForMember,
+  summarizeCartBudgets,
+} from "@/lib/cart-budget";
 import {
   ArrowUpDown,
   Check,
@@ -108,6 +113,7 @@ interface GameCheckerCardProps {
   region: SteamRegion;
   fairness?: FairnessSummary;
   currentUserName?: string;
+  currentUserSteamId64?: string;
   /** Saved family the viewer belongs to; its cart is shared with the other members. */
   familySlug?: string;
   familyRole?: "owner" | "active" | "waitlist";
@@ -458,6 +464,7 @@ export function GameCheckerCard({
   region,
   fairness,
   currentUserName,
+  currentUserSteamId64,
   familySlug,
   familyRole,
 }: GameCheckerCardProps) {
@@ -495,20 +502,72 @@ export function GameCheckerCard({
 
   const [sortMode, setSortMode] = useState<SortMode>("popular");
   const [priceCap, setPriceCap] = useState("");
+  const regionCurrency = STEAM_REGIONS[region].currency;
   const {
     items: cartItems,
     games: cart,
+    budgets: cartBudgets,
     shared: cartShared,
     error: cartError,
-    toggle: toggleCart,
+    toggle: rawToggleCart,
     remove: removeFromCart,
     removeMany: removeManyFromCart,
     clear: clearCart,
+    setBudget: setCartBudget,
+    clearBudgets: clearCartBudgets,
   } = useFamilyCart({
     familySlug,
     role: familyRole,
     userName: currentUserName,
+    userSteamId64: currentUserSteamId64,
+    currency: regionCurrency,
   });
+
+  const budgetMembers = useMemo(
+    () =>
+      activeLibraries.map((lib) => ({
+        memberId: lib.member.id,
+        steamId64: lib.steamId64,
+        name: lib.personaName || lib.member.name,
+      })),
+    [activeLibraries]
+  );
+
+  const [selectedLocalActorKey, setSelectedLocalActorKey] = useState<string>("");
+  const effectiveLocalActor = useMemo(() => {
+    if (budgetMembers.length === 0) return null;
+    const matched = budgetMembers.find(
+      (m) => budgetKeyForMember(m) === selectedLocalActorKey
+    );
+    const chosen = matched ?? budgetMembers[0];
+    return { key: budgetKeyForMember(chosen), name: chosen.name };
+  }, [budgetMembers, selectedLocalActorKey]);
+
+  const toggleCart = useCallback(
+    (game: EnrichedStoreGame) => {
+      if (cartShared) {
+        rawToggleCart(game);
+      } else if (effectiveLocalActor) {
+        rawToggleCart(game, effectiveLocalActor);
+      } else {
+        rawToggleCart(game);
+      }
+    },
+    [cartShared, effectiveLocalActor, rawToggleCart]
+  );
+
+  const budgetSummary = useMemo(
+    () => summarizeCartBudgets(cartItems, budgetMembers, cartBudgets),
+    [cartItems, budgetMembers, cartBudgets]
+  );
+
+  const budgetsByMemberId = useMemo(() => {
+    const map = new Map<string, number>();
+    for (const m of budgetSummary.members) {
+      if (m.budgetCents > 0) map.set(m.memberId, m.budgetCents);
+    }
+    return map;
+  }, [budgetSummary]);
   // Captured when the spin runs, so the result keeps its pictures after the cart clears.
   const [cartHeaderImages, setCartHeaderImages] = useState<Map<number, string>>(
     () => new Map()
@@ -2129,6 +2188,19 @@ export function GameCheckerCard({
         {/* Tab 4: Cart */}
         {activeTab === "cart" && (
           <div className="space-y-4">
+            <CartBudgetPanel
+              summary={budgetSummary}
+              currency={regionInfo.currency}
+              shared={cartShared}
+              canEditAll={!cartShared || familyRole === "owner"}
+              currentUserSteamId64={currentUserSteamId64}
+              avatarById={avatarById}
+              localActorKey={effectiveLocalActor?.key}
+              onSelectLocalActor={setSelectedLocalActorKey}
+              onSetBudget={setCartBudget}
+              onClearBudgets={clearCartBudgets}
+            />
+
             <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-bt-muted">
               <span>
                 {cartShared
@@ -2229,6 +2301,7 @@ export function GameCheckerCard({
         cart={cart}
         currency={regionInfo.currency}
         canSpin={batchMembers.length > 0}
+        potCapCents={budgetSummary.active ? budgetSummary.totalCapCents : undefined}
         onClear={clearCart}
         onRemove={removeFromCart}
         onSpin={runBatchSpin}
@@ -2244,6 +2317,7 @@ export function GameCheckerCard({
             excludeOwnersFromRoulette ? ", owners skipped" : ""
           }`}
           headerImages={cartHeaderImages}
+          budgetsByMemberId={budgetSummary.active ? budgetsByMemberId : undefined}
           onRespin={runBatchSpin}
           onSaveClaims={saveBatchClaims}
           onClose={() => setBatch(null)}

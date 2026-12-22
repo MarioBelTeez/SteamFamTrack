@@ -75,6 +75,7 @@ export function CartBar({
   cart,
   currency,
   canSpin,
+  potCapCents,
   onClear,
   onRemove,
   onSpin,
@@ -82,6 +83,7 @@ export function CartBar({
   cart: EnrichedStoreGame[];
   currency: string;
   canSpin: boolean;
+  potCapCents?: number;
   onClear: () => void;
   onRemove: (appid: number) => void;
   onSpin: () => void;
@@ -103,7 +105,10 @@ export function CartBar({
                 {cart.length} {cart.length === 1 ? "GAME" : "GAMES"}
               </div>
               <div className="font-sans text-[11px] text-bt-muted">
-                {formatMoney(totalCents, currency)} total
+                {formatMoney(totalCents, currency)}
+                {potCapCents && potCapCents > 0
+                  ? ` / ${formatMoney(potCapCents, currency)} cap`
+                  : " total"}
               </div>
             </div>
           </div>
@@ -307,6 +312,7 @@ export function BatchSpinModal({
   currency,
   modeLabel,
   headerImages,
+  budgetsByMemberId,
   onRespin,
   onSaveClaims,
   onClose,
@@ -317,6 +323,7 @@ export function BatchSpinModal({
   currency: string;
   modeLabel: string;
   headerImages: Map<number, string>;
+  budgetsByMemberId?: Map<string, number>;
   onRespin: () => void;
   onSaveClaims: () => void;
   onClose: () => void;
@@ -548,6 +555,7 @@ export function BatchSpinModal({
                 <ul className="grid gap-2 sm:grid-cols-2">
                   {summary.map((p) => {
                     const share = totalCents > 0 ? p.totalCents / totalCents : 0;
+                    const memberBudget = budgetsByMemberId?.get(p.memberId) ?? 0;
                     return (
                       <li
                         key={p.memberId}
@@ -560,6 +568,11 @@ export function BatchSpinModal({
                           </span>
                           <span className="font-display text-base text-white">
                             {formatMoney(p.totalCents, currency)}
+                            {memberBudget > 0 && (
+                              <span className="ml-1 font-mono text-[10px] text-bt-muted">
+                                / {formatMoney(memberBudget, currency)}
+                              </span>
+                            )}
                           </span>
                         </div>
                         <div className="mt-2 h-1.5 w-full bg-bt-elevated">

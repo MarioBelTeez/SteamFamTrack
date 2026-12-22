@@ -1,5 +1,9 @@
 import { NextRequest, NextResponse } from "next/server";
 import {
+  canAddGameUnderBudget,
+  parseBudgetPatch,
+} from "@/lib/cart-budget";
+import {
   getSteamUserFromRequest,
   loadFamilyRecord,
 } from "@/lib/family-access";
@@ -9,8 +13,11 @@ import {
   parseCartMutation,
 } from "@/lib/family-cart";
 import {
+  clearCartBudgets,
+  listCartBudgets,
   listCartItems,
   removeCartRows,
+  setCartBudget,
   setCartRow,
 } from "@/lib/family-cart-store";
 import { checkRateLimit } from "@/lib/rate-limit";
@@ -25,6 +32,7 @@ type Resolved =
   | {
       db: NonNullable<ReturnType<typeof getSteamFamDb>>;
       familyId: string;
+      userRole: "owner" | "active";
       steamId64: string;
       personaName: string;
     };
@@ -77,6 +85,7 @@ async function resolveCartAccess(
   return {
     db,
     familyId: family.id,
+    userRole: family.userRole as "owner" | "active",
     steamId64: user.steamId64,
     personaName: user.personaName,
   };
@@ -96,9 +105,11 @@ export async function GET(req: NextRequest, context: RouteContext) {
   if ("error" in access) return access.error;
 
   try {
-    return NextResponse.json({
-      items: await listCartItems(access.db, access.familyId),
-    });
+    const [items, budgets] = await Promise.all([
+      listCartItems(access.db, access.familyId),
+      listCartBudgets(access.db, access.familyId),
+    ]);
+    return NextResponse.json({ items, budgets });
   } catch (error) {
     console.error("[family-cart] list failed:", error);
     return NextResponse.json({ error: "Could not load the cart." }, { status: 500 });
@@ -129,6 +140,30 @@ export async function PUT(req: NextRequest, context: RouteContext) {
   }
 
   try {
+    if (mutation.inCart) {
+      const [currentItems, budgets] = await Promise.all([
+        listCartItems(access.db, access.familyId),
+        listCartBudgets(access.db, access.familyId),
+      ]);
+      const check = canAddGameUnderBudget(
+        currentItems,
+        budgets,
+        access.steamId64,
+        mutation.game,
+        access.personaName
+      );
+      if (!check.allowed) {
+        const message =
+          check.reason === "no-budget"
+            ? "Set your wheel budget contribution first before adding paid games."
+            : `Exceeds your 50% wheel cap (${(check.capCents / 100).toFixed(2)} max on ${(check.budgetCents / 100).toFixed(2)} budget — ${(check.remainingCents / 100).toFixed(2)} left).`;
+        return NextResponse.json(
+          { error: message, rejected: check.reason },
+          { status: 409 }
+        );
+      }
+    }
+
     const result = await setCartRow(
       access.db,
       access.familyId,
@@ -143,12 +178,82 @@ export async function PUT(req: NextRequest, context: RouteContext) {
         { status: 409 }
       );
     }
-    return NextResponse.json({
-      items: await listCartItems(access.db, access.familyId),
-    });
+    const [items, budgets] = await Promise.all([
+      listCartItems(access.db, access.familyId),
+      listCartBudgets(access.db, access.familyId),
+    ]);
+    return NextResponse.json({ items, budgets });
   } catch (error) {
     console.error("[family-cart] toggle failed:", error);
     return NextResponse.json({ error: "Could not update the cart." }, { status: 500 });
+  }
+}
+
+export async function PATCH(req: NextRequest, context: RouteContext) {
+  const access = await resolveCartAccess(req, context);
+  if ("error" in access) return access.error;
+
+  const { slug } = await context.params;
+  const limited = rateLimited(access.steamId64, slug);
+  if (limited) return limited;
+
+  let body: unknown;
+  try {
+    body = await req.json();
+  } catch {
+    body = null;
+  }
+
+  if (
+    body &&
+    typeof body === "object" &&
+    (body as { clearBudgets?: unknown }).clearBudgets === true
+  ) {
+    if (access.userRole !== "owner") {
+      return NextResponse.json(
+        { error: "Only the family owner can reset everyone's budgets." },
+        { status: 403 }
+      );
+    }
+    try {
+      await clearCartBudgets(access.db, access.familyId);
+      const [items, budgets] = await Promise.all([
+        listCartItems(access.db, access.familyId),
+        listCartBudgets(access.db, access.familyId),
+      ]);
+      return NextResponse.json({ items, budgets });
+    } catch (error) {
+      console.error("[family-cart] clear budgets failed:", error);
+      return NextResponse.json({ error: "Could not reset budgets." }, { status: 500 });
+    }
+  }
+
+  const patch = parseBudgetPatch(body);
+  if (!patch) {
+    return NextResponse.json(
+      { error: "Send a valid budget amount in cents." },
+      { status: 400 }
+    );
+  }
+
+  const targetSteamId64 = patch.steamId64 ?? access.steamId64;
+  if (targetSteamId64 !== access.steamId64 && access.userRole !== "owner") {
+    return NextResponse.json(
+      { error: "Only the family owner can edit another member's budget." },
+      { status: 403 }
+    );
+  }
+
+  try {
+    await setCartBudget(access.db, access.familyId, targetSteamId64, patch.budgetCents);
+    const [items, budgets] = await Promise.all([
+      listCartItems(access.db, access.familyId),
+      listCartBudgets(access.db, access.familyId),
+    ]);
+    return NextResponse.json({ items, budgets });
+  } catch (error) {
+    console.error("[family-cart] budget update failed:", error);
+    return NextResponse.json({ error: "Could not save the budget." }, { status: 500 });
   }
 }
 
@@ -186,9 +291,11 @@ export async function DELETE(req: NextRequest, context: RouteContext) {
 
   try {
     await removeCartRows(access.db, access.familyId, appids);
-    return NextResponse.json({
-      items: await listCartItems(access.db, access.familyId),
-    });
+    const [items, budgets] = await Promise.all([
+      listCartItems(access.db, access.familyId),
+      listCartBudgets(access.db, access.familyId),
+    ]);
+    return NextResponse.json({ items, budgets });
   } catch (error) {
     console.error("[family-cart] clear failed:", error);
     return NextResponse.json({ error: "Could not clear the cart." }, { status: 500 });
