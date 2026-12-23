@@ -66,3 +66,30 @@ export function pickLfgTeasers(rows: LfgRow[]): LfgTeaser[] {
     gamesOwned: r.owned_appids?.length ?? 0,
   }));
 }
+
+export interface HomeStatItem {
+  value: number;
+  label: string;
+}
+
+/**
+ * The numbers shown under the start screen hero. Only real counts, and never a
+ * zero: "0 open spots in Argentina" tells a first-time visitor the site is
+ * empty, so a zero local count falls back to worldwide and a zero is dropped.
+ */
+export function homeStatItems(
+  stats: HomeStats | null,
+  nameOf: (countryCode: string) => string,
+): HomeStatItem[] {
+  if (!stats || stats.families <= 0) return [];
+  const spots: HomeStatItem =
+    stats.country && stats.openSpotsLocal
+      ? { value: stats.openSpotsLocal, label: `open spots in ${nameOf(stats.country)}` }
+      : { value: stats.openSpots, label: "open spots in families" };
+  return [
+    { value: stats.families, label: "families tracked" },
+    { value: stats.players, label: "players in tracked families" },
+    { value: stats.lookingForFamily, label: "looking for a family" },
+    spots,
+  ].filter((item) => item.value > 0);
+}

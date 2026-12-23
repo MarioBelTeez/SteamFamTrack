@@ -66,3 +66,42 @@ test("openSpotsIn only counts family listings in that country", () => {
   assert.equal(openSpotsIn(rows, "IT"), 2);
   assert.equal(openSpotsIn(rows, "DE"), 0);
 });
+
+const { homeStatItems } = (await import(`./home-stats${".ts"}`)) as typeof import("./home-stats");
+
+const STATS = {
+  families: 9,
+  players: 35,
+  lookingForFamily: 1,
+  openSpots: 4,
+  country: "AR",
+  openSpotsLocal: 2,
+  lfgTeasers: [],
+};
+const nameOf = (code: string) => (code === "AR" ? "Argentina" : code);
+
+test("homeStatItems shows nothing until there is a tracked family", () => {
+  assert.deepEqual(homeStatItems(null, nameOf), []);
+  assert.deepEqual(homeStatItems({ ...STATS, families: 0 }, nameOf), []);
+});
+
+test("homeStatItems prefers the visitor's own country for open spots", () => {
+  const items = homeStatItems(STATS, nameOf);
+  assert.deepEqual(items.map((i) => i.label), [
+    "families tracked",
+    "players in tracked families",
+    "looking for a family",
+    "open spots in Argentina",
+  ]);
+  assert.equal(items[3].value, 2);
+});
+
+test("homeStatItems never shows a zero: falls back to worldwide spots, then drops the item", () => {
+  const worldwide = homeStatItems({ ...STATS, openSpotsLocal: 0 }, nameOf);
+  assert.equal(worldwide.at(-1)?.label, "open spots in families");
+  assert.equal(worldwide.at(-1)?.value, 4);
+
+  const none = homeStatItems({ ...STATS, openSpotsLocal: 0, openSpots: 0, lookingForFamily: 0 }, nameOf);
+  assert.deepEqual(none.map((i) => i.label), ["families tracked", "players in tracked families"]);
+  assert.ok(none.every((i) => i.value > 0));
+});

@@ -2,11 +2,11 @@
 
 import Link from "next/link";
 import { useEffect, useState, type ReactNode } from "react";
-import { ArrowRight } from "lucide-react";
+import { ArrowRight, Sparkles } from "lucide-react";
 import { SteamFamilyFaq } from "@/components/SteamFamilyFaq";
 import { SAMPLE_FAMILY, barTone, type BarTone } from "@/lib/sample-family";
 import { DISCORD_BOT_INSTALL_URL } from "@/lib/community-links";
-import type { HomeStats, LfgTeaser } from "@/lib/home-stats";
+import { homeStatItems, type HomeStats, type LfgTeaser } from "@/lib/home-stats";
 import { countryName } from "@/lib/lfg";
 
 // Every bar gets room for its avatar (a share of the column width) plus the
@@ -106,7 +106,7 @@ function SlackerChart() {
           })}
         </div>
         <p className="mt-3 text-center text-[11px] text-bt-dim">
-          Sample: the Abou Ali family. Yours is one sign-in away.
+          Sample: the Abou Ali family. Paste yours, no sign-in needed.
         </p>
       </div>
       </div>
@@ -177,7 +177,25 @@ function Sticker({
   );
 }
 
-const FEATURES = [
+// The shareable features first: they are what people screenshot and send.
+const FEATURES: { title: string; detail: string; href?: string; cta?: string }[] = [
+  {
+    title: "Spin for who buys next",
+    detail:
+      "Put sale games in a cart and spin the wheel. Fair mode gives better odds to whoever has added the least.",
+  },
+  {
+    title: "Spin it live in Discord",
+    detail:
+      "Open SteamFT as a Discord Activity in a voice call and the whole family watches the same wheel land.",
+  },
+  {
+    title: "Family Wrapped 2026",
+    detail:
+      "Your family's year on one shareable card: who carried, what you played together, money saved on duplicates.",
+    href: "/wrapped",
+    cta: "Make yours, no login",
+  },
   {
     title: "See who's carrying",
     detail:
@@ -213,17 +231,7 @@ function useHomeStats(): HomeStats | null {
 const formatCount = (n: number) => n.toLocaleString("en-US");
 
 function StatsStrip({ stats }: { stats: HomeStats | null }) {
-  const items =
-    stats && stats.families > 0
-      ? [
-          { value: stats.families, label: "families tracked" },
-          { value: stats.players, label: "players in tracked families" },
-          { value: stats.lookingForFamily, label: "looking for a family" },
-          stats.country && stats.openSpotsLocal !== null
-            ? { value: stats.openSpotsLocal, label: `open spots in ${countryName(stats.country)}` }
-            : { value: stats.openSpots, label: "open spots in families" },
-        ]
-      : [];
+  const items = homeStatItems(stats, countryName);
   return (
     <div className="min-h-[5.5rem] mt-2 mb-4 flex flex-wrap items-center justify-center gap-x-12 gap-y-4">
       {items.map(({ value, label }, i) => (
@@ -290,6 +298,7 @@ function LfgTeasers({ teasers }: { teasers: LfgTeaser[] }) {
 }
 
 const BOT_COMMANDS = [
+  { cmd: "Activity", what: "Spin the buyer wheel live in a voice call" },
   { cmd: "/family board", what: "Your family's contribution leaderboard" },
   { cmd: "/family waitlist", what: "When each seat unlocks" },
   { cmd: "/check game", what: "Sale price, sharing support and who owns it" },
@@ -306,8 +315,9 @@ function DiscordBotCard() {
           Bring it into Discord
         </h2>
         <p className="max-w-md text-sm text-bt-muted leading-relaxed">
-          Check the leaderboard, seat unlock dates and whether a game can be
-          shared without leaving your server.
+          Spin the wheel together in a voice call, check the leaderboard, seat
+          unlock dates and whether a game can be shared without leaving your
+          server.
         </p>
         <a
           href={DISCORD_BOT_INSTALL_URL}
@@ -332,7 +342,10 @@ function DiscordBotCard() {
   );
 }
 
-const TRACK_SIGN_IN_HREF = `/api/auth/steam?returnTo=${encodeURIComponent("/?start=track")}`;
+// A plain link so it works before hydration too: a full load of /?start=track
+// opens the same guided setup. No sign-in needed: profiles can be pasted, and
+// signing in (to pick friends or save) is offered inside the setup.
+const TRACK_HREF = "/?start=track";
 
 export function StartScreen({
   signedIn,
@@ -342,14 +355,6 @@ export function StartScreen({
   onTrack: () => void;
 }) {
   const stats = useHomeStats();
-  const trackClass =
-    "p5-btn group cursor-pointer flex items-center justify-between gap-3 border border-bt-border bg-bt-elevated px-6 py-4 font-display text-2xl sm:text-3xl tracking-wider uppercase text-white hover:border-bt-red transition-colors";
-  const trackLabel = (
-    <>
-      <span>YES, LET&apos;S TRACK IT</span>
-      <ArrowRight className="h-6 w-6 shrink-0 text-bt-red transition-transform group-hover:translate-x-1" />
-    </>
-  );
   return (
     <section className="w-full">
       <div className="relative isolate">
@@ -360,62 +365,83 @@ export function StartScreen({
               "radial-gradient(ellipse 55% 60% at 78% 62%, rgb(var(--bt-accent-rgb) / 0.16), transparent 70%)",
           }}
         />
-        <div className="grid grid-cols-1 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.1fr)] gap-10 lg:gap-12 items-center min-w-0 py-8 lg:py-12">
-          <div className="space-y-7">
+        <div className="grid grid-cols-1 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.1fr)] gap-10 lg:gap-12 items-center min-w-0 pt-4 pb-8 lg:py-12">
+          <div className="space-y-6">
+            <p className="font-sans text-sm sm:text-base font-semibold text-bt-red">
+              Free Steam Family tracker
+            </p>
             <h1
-              className="font-display uppercase leading-[0.88] tracking-wide text-white -rotate-3 origin-bottom-left pt-2"
+              className="font-display uppercase leading-[0.88] tracking-wide text-white -rotate-3 origin-bottom-left"
               style={{ textShadow: "5px 5px 0 rgb(var(--bt-accent-rgb))" }}
             >
-              <span className="block text-5xl sm:text-6xl lg:text-7xl">Got a Steam</span>
-              <span className="block text-7xl sm:text-8xl lg:text-9xl">Family yet?</span>
+              <span className="block text-5xl sm:text-6xl lg:text-7xl">Who&apos;s carrying your</span>
+              <span className="block text-7xl sm:text-8xl lg:text-9xl">Steam Family?</span>
             </h1>
 
             <div className="inline-block -rotate-2 bg-bt-red px-4 py-1.5 font-condensed text-lg sm:text-2xl font-bold uppercase tracking-wide text-white">
-              Find one. Or find out who&apos;s slacking.
+              And who&apos;s slacking.
             </div>
+
+            <p className="max-w-md text-base sm:text-lg leading-relaxed text-bt-muted">
+              Paste your family&apos;s Steam profiles. See who added which games,
+              what you can all play, when locked seats free up, and spin a wheel
+              for who buys next.
+            </p>
 
             <div className="flex flex-col gap-3 max-w-md">
-              <Link
-                href="/lfg"
+              <a
+                href={TRACK_HREF}
+                onClick={(e) => {
+                  e.preventDefault();
+                  onTrack();
+                }}
                 className="p5-btn group flex items-center justify-between gap-3 bg-bt-red px-6 py-4 font-display text-2xl sm:text-3xl tracking-wider uppercase text-white hover:bg-bt-red-hover transition-colors"
               >
-                <span>NOT YET, FIND ME ONE</span>
+                <span>Track my family</span>
                 <ArrowRight className="h-6 w-6 shrink-0 transition-transform group-hover:translate-x-1" />
+              </a>
+              <Link
+                href="/lfg"
+                className="p5-btn group flex items-center justify-between gap-3 border border-bt-border bg-bt-elevated px-6 py-3 font-display text-xl sm:text-2xl tracking-wider uppercase text-white hover:border-bt-red transition-colors"
+              >
+                <span>No family yet? Find one</span>
+                <ArrowRight className="h-5 w-5 shrink-0 text-bt-red transition-transform group-hover:translate-x-1" />
               </Link>
-              {signedIn ? (
-                <button type="button" onClick={onTrack} className={trackClass}>
-                  {trackLabel}
-                </button>
-              ) : (
-                <a href={TRACK_SIGN_IN_HREF} className={trackClass}>
-                  {trackLabel}
-                </a>
-              )}
             </div>
 
-            {signedIn ? (
-              <p className="text-sm text-bt-muted">
-                Free. Sign in with Steam or Discord.
-              </p>
-            ) : (
-              <p className="text-sm text-bt-muted">
-                Free. Sign in with{" "}
-                <a
-                  href="/api/auth/steam?returnTo=%2F"
-                  className="text-white underline-offset-2 hover:underline"
-                >
-                  Steam
-                </a>{" "}
-                or{" "}
-                <a
-                  href="/api/auth/discord?returnTo=%2F"
-                  className="text-white underline-offset-2 hover:underline"
-                >
-                  Discord
-                </a>
-                .
-              </p>
-            )}
+            <div className="space-y-2">
+              {signedIn ? (
+                <p className="text-sm text-bt-muted">
+                  Free and open source. Nothing to install.
+                </p>
+              ) : (
+                <p className="text-sm text-bt-muted">
+                  Free and open source. No sign-up to try; sign in with{" "}
+                  <a
+                    href="/api/auth/steam?returnTo=%2F"
+                    className="text-white underline-offset-2 hover:underline"
+                  >
+                    Steam
+                  </a>{" "}
+                  or{" "}
+                  <a
+                    href="/api/auth/discord?returnTo=%2F"
+                    className="text-white underline-offset-2 hover:underline"
+                  >
+                    Discord
+                  </a>{" "}
+                  only to save your family.
+                </p>
+              )}
+              <Link
+                href="/wrapped"
+                className="group inline-flex items-center gap-1.5 text-sm font-semibold text-white underline-offset-2 hover:underline"
+              >
+                <Sparkles className="h-4 w-4 text-amber-400" />
+                Or make your family&apos;s 2026 Wrapped
+                <ArrowRight className="h-4 w-4 text-amber-400 transition-transform group-hover:translate-x-0.5" />
+              </Link>
+            </div>
 
             <LfgTeasers teasers={stats?.lfgTeasers ?? []} />
           </div>
@@ -426,8 +452,8 @@ export function StartScreen({
 
       <StatsStrip stats={stats} />
 
-      <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
-        {FEATURES.map(({ title, detail }) => (
+      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
+        {FEATURES.map(({ title, detail, href, cta }) => (
           <div
             key={title}
             className="relative overflow-hidden border border-bt-border bg-bt-surface/85 p-5 space-y-2"
@@ -441,6 +467,15 @@ export function StartScreen({
             <p className="relative text-sm text-bt-muted leading-relaxed">
               {detail}
             </p>
+            {href && cta ? (
+              <Link
+                href={href}
+                className="relative inline-flex items-center gap-1.5 text-sm font-semibold text-white underline-offset-2 hover:underline"
+              >
+                {cta}
+                <ArrowRight className="h-4 w-4 text-bt-red" />
+              </Link>
+            ) : null}
           </div>
         ))}
       </div>
