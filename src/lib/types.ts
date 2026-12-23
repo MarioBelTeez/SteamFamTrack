@@ -39,6 +39,17 @@ export interface FamilyMemberInput {
   isWaitlist?: boolean;
 }
 
+/** A seat held by a kicked member's remaining 1-year Steam Family cooldown. */
+export interface LockedSlot {
+  id: string;
+  formerName: string;
+  formerSteamId64?: string;
+  /** Original YYYY-MM-DD join date of the departed member. */
+  joinDate: string;
+  /** YYYY-MM-DD date when this seat unlocks (joinDate + 1 year). */
+  unlocksAt: string;
+}
+
 export interface MemberLibrary {
   member: FamilyMemberInput;
   steamId64: string;
@@ -208,6 +219,7 @@ export interface SavedFamilyData {
   userRole?: "owner" | "active" | "waitlist";
   members: FamilyMemberInput[];
   waitlist: FamilyMemberInput[];
+  lockedSlots?: LockedSlot[];
   snapshots: MonthlySnapshotRecord[];
   createdAt: string;
   updatedAt: string;

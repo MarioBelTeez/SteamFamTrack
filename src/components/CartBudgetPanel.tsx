@@ -31,6 +31,7 @@ interface CartBudgetPanelProps {
   shared: boolean;
   canEditAll: boolean;
   eventMode: boolean;
+  canToggleEventMode?: boolean;
   onToggleEventMode: () => void;
   budgetRejectTick: number;
   currentUserSteamId64?: string;
@@ -340,6 +341,7 @@ export function CartBudgetPanel({
   shared,
   canEditAll,
   eventMode,
+  canToggleEventMode = true,
   onToggleEventMode,
   budgetRejectTick,
   currentUserSteamId64,
@@ -401,8 +403,18 @@ export function CartBudgetPanel({
             type="button"
             role="switch"
             aria-checked={eventMode}
+            disabled={!canToggleEventMode}
+            title={
+              canToggleEventMode
+                ? undefined
+                : "Only the family owner can turn off Event Mode while budgets are active"
+            }
             onClick={onToggleEventMode}
-            className={`relative inline-flex h-6 w-11 shrink-0 items-center border transition-colors cursor-pointer ${
+            className={`relative inline-flex h-6 w-11 shrink-0 items-center border transition-colors ${
+              canToggleEventMode
+                ? "cursor-pointer"
+                : "cursor-not-allowed opacity-60"
+            } ${
               eventMode
                 ? "border-bt-red bg-bt-red"
                 : "border-bt-border bg-bt-bg hover:border-bt-muted"

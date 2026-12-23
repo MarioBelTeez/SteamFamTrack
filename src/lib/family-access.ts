@@ -7,8 +7,10 @@ import {
   verifySteamSession,
 } from "./steam-auth";
 import type { getSteamFamDb } from "./supabase";
+import { parseLockedSlots } from "./locked-slots";
 import {
   type FamilyMemberInput,
+  type LockedSlot,
   type MonthlySnapshotRecord,
   STEAM_REGIONS,
   type SavedFamilyData,
@@ -84,22 +86,40 @@ export async function loadFamilyRecord(
   const { data: family, error: famErr } = await query.maybeSingle();
   if (famErr || !family) return null;
 
-  const [{ data: memberRows }, { data: snapshotRows }] = await Promise.all([
-    db
-      .from("family_members")
-      .select(
-        "id, display_name, steam_input, steam_id64, join_date, is_waitlist, position"
-      )
-      .eq("family_id", family.id)
-      .order("position", { ascending: true }),
-    db
-      .from("monthly_snapshots")
-      .select(
-        "id, snapshot_month, region, unique_games_count, unique_catalog_value, sum_copies_count, sum_copies_value, member_breakdown, created_at"
-      )
-      .eq("family_id", family.id)
-      .order("snapshot_month", { ascending: false }),
-  ]);
+  const [{ data: memberRows }, { data: snapshotRows }, lockedRes] =
+    await Promise.all([
+      db
+        .from("family_members")
+        .select(
+          "id, display_name, steam_input, steam_id64, join_date, is_waitlist, position"
+        )
+        .eq("family_id", family.id)
+        .order("position", { ascending: true }),
+      db
+        .from("monthly_snapshots")
+        .select(
+          "id, snapshot_month, region, unique_games_count, unique_catalog_value, sum_copies_count, sum_copies_value, member_breakdown, created_at"
+        )
+        .eq("family_id", family.id)
+        .order("snapshot_month", { ascending: false }),
+      db
+        .from("family_locked_slots")
+        .select("id, former_name, former_steam_id64, joined_at, unlocks_at")
+        .eq("family_id", family.id)
+        .order("unlocks_at", { ascending: true }),
+    ]);
+
+  const lockedSlots: LockedSlot[] = lockedRes.error
+    ? []
+    : parseLockedSlots(
+        (lockedRes.data ?? []).map((r) => ({
+          id: r.id,
+          formerName: r.former_name,
+          formerSteamId64: r.former_steam_id64 ?? undefined,
+          joinDate: r.joined_at,
+          unlocksAt: r.unlocks_at,
+        }))
+      );
 
   const rows = memberRows ?? [];
   const allMembers: FamilyMemberInput[] = rows.map((r) => ({
@@ -148,6 +168,7 @@ export async function loadFamilyRecord(
     userRole,
     members: allMembers.filter((m) => !m.isWaitlist),
     waitlist: allMembers.filter((m) => m.isWaitlist),
+    lockedSlots,
     snapshots,
     createdAt: family.created_at,
     updatedAt: family.updated_at,

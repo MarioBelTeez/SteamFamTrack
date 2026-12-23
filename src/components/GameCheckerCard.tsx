@@ -517,18 +517,6 @@ export function GameCheckerCard({
     }
   }, []);
 
-  const toggleEventMode = useCallback(() => {
-    setEventMode((prev) => {
-      const next = !prev;
-      try {
-        window.localStorage.setItem("steamft-event-mode-v1", next ? "1" : "0");
-      } catch {
-        // ignore storage errors
-      }
-      return next;
-    });
-  }, []);
-
   const budgetMembers = useMemo(
     () =>
       activeLibraries.map((lib) => ({
@@ -569,7 +557,10 @@ export function GameCheckerCard({
     userName: currentUserName,
     userSteamId64: currentUserSteamId64,
     currency: regionCurrency,
-    enforceBudgetCap: eventMode,
+    enforceBudgetCap:
+      Boolean(familySlug) && (familyRole === "owner" || familyRole === "active")
+        ? true
+        : eventMode,
     userOnRoster: budgetMembers.length > 0 ? Boolean(viewerMember) : undefined,
     isOwner: familyRole === "owner",
   });
@@ -634,6 +625,37 @@ export function GameCheckerCard({
     () => summarizeCartBudgets(cartItems, budgetMembers, cartBudgets),
     [cartItems, budgetMembers, cartBudgets]
   );
+
+  // In a shared family, active DB budgets keep Event Mode on for everyone so the
+  // UI never disagrees with server-side 50% cap enforcement.
+  const effectiveEventMode = cartShared
+    ? eventMode || budgetSummary.active
+    : eventMode;
+  const canToggleEventMode = !(
+    cartShared &&
+    budgetSummary.active &&
+    familyRole !== "owner"
+  );
+
+  const toggleEventMode = useCallback(() => {
+    if (!canToggleEventMode) return;
+    const next = !effectiveEventMode;
+    setEventMode(next);
+    try {
+      window.localStorage.setItem("steamft-event-mode-v1", next ? "1" : "0");
+    } catch {
+      // ignore storage errors
+    }
+    if (!next && cartShared && budgetSummary.active) {
+      clearCartBudgets();
+    }
+  }, [
+    canToggleEventMode,
+    effectiveEventMode,
+    cartShared,
+    budgetSummary.active,
+    clearCartBudgets,
+  ]);
 
   const budgetsByMemberId = useMemo(() => {
     const map = new Map<string, number>();
@@ -2366,7 +2388,8 @@ export function GameCheckerCard({
               currency={regionInfo.currency}
               shared={cartShared}
               canEditAll={!cartShared || familyRole === "owner"}
-              eventMode={eventMode}
+              eventMode={effectiveEventMode}
+              canToggleEventMode={canToggleEventMode}
               onToggleEventMode={toggleEventMode}
               budgetRejectTick={budgetRejectTick}
               currentUserSteamId64={currentUserSteamId64}
@@ -2583,7 +2606,7 @@ export function GameCheckerCard({
         currency={regionInfo.currency}
         canSpin={batchMembers.length > 0 && !liveSpinStarting}
         allowances={
-          eventMode && budgetSummary.active
+          effectiveEventMode && budgetSummary.active
             ? budgetSummary.members.map((m) => ({
                 key: m.key,
                 name: m.name,
@@ -2597,7 +2620,7 @@ export function GameCheckerCard({
         selfKey={cartShared ? viewerKey : localActor?.key}
         selfIsViewer={cartShared}
         localActorOptions={
-          eventMode && !cartShared && budgetMembers.length > 1
+          effectiveEventMode && !cartShared && budgetMembers.length > 1
             ? budgetMembers.map((m) => ({
                 key: budgetKeyForMember(m),
                 name: m.name,
@@ -2606,7 +2629,7 @@ export function GameCheckerCard({
         }
         onSelectLocalActor={setLocalActorKey}
         proxyFor={
-          eventMode && ownerProxy
+          effectiveEventMode && ownerProxy
             ? { ...ownerProxy, onStop: () => setOwnerProxyKey(null) }
             : undefined
         }
@@ -2626,7 +2649,7 @@ export function GameCheckerCard({
           modeLabel={liveSpin ? liveSpin.modeLabel : batchModeLabel}
           headerImages={activeModalHeaderImages}
           budgetsByMemberId={
-            eventMode && budgetSummary.active ? budgetsByMemberId : undefined
+            effectiveEventMode && budgetSummary.active ? budgetsByMemberId : undefined
           }
           liveSpin={
             liveSpin

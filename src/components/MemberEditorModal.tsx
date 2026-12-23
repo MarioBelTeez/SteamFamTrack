@@ -3,7 +3,13 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { JoinDateGuide } from "@/components/JoinDateGuide";
 import { isValidJoinDate, validateFilledJoinDates } from "@/lib/join-dates";
-import { FamilyMemberInput } from "@/lib/types";
+import {
+  activeLockedSlots,
+  daysUntilUnlock,
+  lockedSlotFromMember,
+  MAX_FAMILY_SEATS,
+} from "@/lib/locked-slots";
+import { FamilyMemberInput, LockedSlot } from "@/lib/types";
 import {
   AlertTriangle,
   Check,
@@ -38,11 +44,13 @@ export interface MemberEditorModalProps {
   onClose: () => void;
   members: FamilyMemberInput[];
   waitlist: FamilyMemberInput[];
+  lockedSlots?: LockedSlot[];
   hasApiKey?: boolean;
   steamUser?: SteamSessionUser | null;
   onSave: (
     members: FamilyMemberInput[],
-    waitlist: FamilyMemberInput[]
+    waitlist: FamilyMemberInput[],
+    lockedSlots: LockedSlot[]
   ) => void;
   /** Block saving while a join date that was filled in is not a real date (saving to a stored family). Blank dates are fine. */
   requireJoinDates?: boolean;
@@ -154,6 +162,7 @@ export function MemberEditorModal({
   onClose,
   members,
   waitlist,
+  lockedSlots = [],
   hasApiKey = false,
   steamUser = null,
   onSave,
@@ -176,6 +185,9 @@ export function MemberEditorModal({
 
   const [draftWaitlist, setDraftWaitlist] =
     useState<FamilyMemberInput[]>(() => waitlist);
+  const [draftLockedSlots, setDraftLockedSlots] = useState<LockedSlot[]>(() =>
+    lockedSlots.length > 0 ? activeLockedSlots(lockedSlots) : []
+  );
 
   const [showFreshBanner, setShowFreshBanner] = useState<boolean>(false);
   const [bulkOpen, setBulkOpen] = useState<boolean>(false);
@@ -682,7 +694,14 @@ export function MemberEditorModal({
       setValidationError(joinDateCheck.error);
       return;
     }
-    onSave(cleanActivePreview, cleanWaitlistPreview);
+    const liveLocks = activeLockedSlots(draftLockedSlots);
+    if (cleanActivePreview.length + liveLocks.length > MAX_FAMILY_SEATS) {
+      setValidationError(
+        `Active members (${cleanActivePreview.length}) + locked cooldown seats (${liveLocks.length}) cannot exceed ${MAX_FAMILY_SEATS}. Remove a member or clear an old lock first.`
+      );
+      return;
+    }
+    onSave(cleanActivePreview, cleanWaitlistPreview, liveLocks);
     onClose();
   };
 
@@ -1320,6 +1339,40 @@ export function MemberEditorModal({
                               <span>Verify</span>
                             </button>
                           )}
+                          {(() => {
+                            const pendingLock = lockedSlotFromMember(
+                              m,
+                              verifications[m.id]?.steamId64
+                            );
+                            if (!pendingLock) return null;
+                            return (
+                              <button
+                                type="button"
+                                onClick={() => {
+                                  delete lastVerifiedInputsRef.current[m.id];
+                                  setDraftMembers((prev) =>
+                                    prev.filter((x) => x.id !== m.id)
+                                  );
+                                  setVerifications((prev) => {
+                                    const next = { ...prev };
+                                    delete next[m.id];
+                                    return next;
+                                  });
+                                  setDraftLockedSlots((prev) => [
+                                    ...prev,
+                                    pendingLock,
+                                  ]);
+                                }}
+                                disabled={draftMembers.length <= 1}
+                                className="cursor-pointer inline-flex items-center gap-1 border border-amber-500/45 bg-amber-500/10 px-2 py-1.5 font-condensed text-[10px] font-bold uppercase tracking-wider text-amber-300 hover:border-amber-400 hover:bg-amber-500/20 transition-colors disabled:opacity-30 disabled:cursor-not-allowed"
+                                title={`Kick ${m.name || "member"} and keep their seat locked until ${pendingLock.unlocksAt} (1 year from join date)`}
+                                aria-label={`Kick ${m.name || `member ${idx + 1}`} and keep seat lock`}
+                              >
+                                <Lock className="h-3 w-3" />
+                                <span>Kick + Lock</span>
+                              </button>
+                            );
+                          })()}
                           <button
                             type="button"
                             onClick={() => {
@@ -1335,7 +1388,7 @@ export function MemberEditorModal({
                             }}
                             disabled={draftMembers.length <= 1}
                             className="cursor-pointer flex items-center justify-center p-1.5 text-bt-muted hover:text-bt-red transition-colors disabled:opacity-30 disabled:cursor-not-allowed"
-                            title="Remove member"
+                            title="Remove member (no seat lock)"
                             aria-label={`Remove ${m.name || `member ${idx + 1}`}`}
                           >
                             <Trash2 className="h-4 w-4" />
@@ -1348,6 +1401,52 @@ export function MemberEditorModal({
                   );
                 })}
               </div>
+
+              {draftLockedSlots.length > 0 && (
+                <div className="mt-4 border border-amber-500/40 bg-amber-500/[0.06] p-3 space-y-2">
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="font-condensed text-[11px] font-bold uppercase tracking-[0.18em] text-amber-300 inline-flex items-center gap-1.5">
+                      <Lock className="h-3.5 w-3.5" /> Locked Cooldown Seats ({draftLockedSlots.length})
+                    </span>
+                    <span className="font-mono text-[10px] text-bt-muted">
+                      {cleanActivePreview.length + draftLockedSlots.length}/{MAX_FAMILY_SEATS} seats occupied
+                    </span>
+                  </div>
+                  <p className="text-[11px] text-bt-muted">
+                    Counted as taken for seat math and LFG open seats until 1 year after the kicked member&apos;s join date; excluded from libraries and contributions.
+                  </p>
+                  <ul className="space-y-1.5">
+                    {draftLockedSlots.map((slot) => (
+                      <li
+                        key={slot.id}
+                        className="flex items-center justify-between gap-2 border border-bt-border bg-bt-bg/80 px-2.5 py-1.5 text-xs"
+                      >
+                        <div className="min-w-0">
+                          <span className="font-semibold text-white">
+                            {slot.formerName}
+                          </span>
+                          <span className="ml-2 font-mono text-[10px] text-amber-300">
+                            Unlocks {slot.unlocksAt} ({daysUntilUnlock(slot.unlocksAt)}d left)
+                          </span>
+                        </div>
+                        <button
+                          type="button"
+                          onClick={() =>
+                            setDraftLockedSlots((prev) =>
+                              prev.filter((s) => s.id !== slot.id)
+                            )
+                          }
+                          title="Remove locked seat"
+                          aria-label={`Remove locked seat for ${slot.formerName}`}
+                          className="cursor-pointer p-1 text-bt-muted hover:text-bt-red transition-colors"
+                        >
+                          <X className="h-3.5 w-3.5" />
+                        </button>
+                      </li>
+                    ))}
+                  </ul>
+                </div>
+              )}
             </div>
 
             {/* Waitlist Challengers Section */}

@@ -13,9 +13,15 @@ import {
 import { newWaitlistSteamIds } from "@/lib/inbox";
 import { createWaitlistAddedItems } from "@/lib/inbox-store";
 import { latestAllowedJoinDate, validateFilledJoinDates } from "@/lib/join-dates";
+import { activeLockedSlots, MAX_FAMILY_SEATS, parseLockedSlots } from "@/lib/locked-slots";
 import { checkRateLimit, getClientIp } from "@/lib/rate-limit";
 import { getSteamFamDb } from "@/lib/supabase";
-import { FamilyMemberInput, STEAM_REGIONS, SteamRegion } from "@/lib/types";
+import {
+  FamilyMemberInput,
+  LockedSlot,
+  STEAM_REGIONS,
+  SteamRegion,
+} from "@/lib/types";
 
 interface RouteContext {
   params: Promise<{ slug: string }>;
@@ -69,6 +75,7 @@ interface UpdateFamilyBody {
   region?: SteamRegion;
   members?: FamilyMemberInput[];
   waitlist?: FamilyMemberInput[];
+  lockedSlots?: LockedSlot[];
 }
 
 export async function PUT(req: NextRequest, context: RouteContext) {
@@ -138,6 +145,19 @@ export async function PUT(req: NextRequest, context: RouteContext) {
         );
       }
     }
+    if (body.lockedSlots !== undefined) {
+      const parsedLocks = activeLockedSlots(parseLockedSlots(body.lockedSlots));
+      const activeCount = body.members ? body.members.slice(0, MAX_FAMILY_SEATS).length : 0;
+      if (activeCount + parsedLocks.length > MAX_FAMILY_SEATS) {
+        return NextResponse.json(
+          {
+            error: `Active members (${activeCount}) + locked seats (${parsedLocks.length}) cannot exceed ${MAX_FAMILY_SEATS}.`,
+          },
+          { status: 400 }
+        );
+      }
+    }
+
     const patch: Record<string, unknown> = {
       updated_at: new Date().toISOString(),
     };
@@ -247,6 +267,35 @@ export async function PUT(req: NextRequest, context: RouteContext) {
           "[families PUT] confirmation prune failed",
           pruneErr instanceof Error ? pruneErr.message : pruneErr
         );
+      }
+    }
+
+    if (body.lockedSlots !== undefined) {
+      const parsedLocks = activeLockedSlots(parseLockedSlots(body.lockedSlots));
+      const { error: delLockErr } = await db
+        .from("family_locked_slots")
+        .delete()
+        .eq("family_id", family.id);
+      if (
+        delLockErr &&
+        delLockErr.code !== "42P01" &&
+        delLockErr.code !== "PGRST205"
+      ) {
+        throw new Error(delLockErr.message);
+      }
+      if (!delLockErr && parsedLocks.length > 0) {
+        const { error: insLockErr } = await db
+          .from("family_locked_slots")
+          .insert(
+            parsedLocks.map((s) => ({
+              family_id: family.id,
+              former_name: s.formerName,
+              former_steam_id64: s.formerSteamId64 ?? null,
+              joined_at: s.joinDate,
+              unlocks_at: s.unlocksAt,
+            }))
+          );
+        if (insLockErr) throw new Error(insLockErr.message);
       }
     }
 

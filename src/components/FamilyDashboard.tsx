@@ -47,8 +47,14 @@ import {
 } from "@/components/ThemePicker";
 import { isValidThemeId, type ThemeId } from "@/lib/themes";
 import {
+  activeLockedSlots,
+  daysUntilUnlock,
+  MAX_FAMILY_SEATS,
+} from "@/lib/locked-slots";
+import {
   FamilyAnalysis,
   FamilyMemberInput,
+  LockedSlot,
   MemberLibrary,
   MonthlySnapshotRecord,
   STEAM_REGIONS,
@@ -67,6 +73,7 @@ import {
   FlaskConical,
   Grid3X3,
   Loader2,
+  Lock,
   LogIn,
   LogOut,
   Palette,
@@ -236,6 +243,9 @@ export function FamilyDashboard({
   const [waitlist, setWaitlist] = useState<FamilyMemberInput[]>(
     initialFamily?.waitlist ?? []
   );
+  const [lockedSlots, setLockedSlots] = useState<LockedSlot[]>(
+    initialFamily?.lockedSlots ?? []
+  );
   const [snapshots, setSnapshots] = useState<MonthlySnapshotRecord[]>(
     initialFamily?.snapshots ?? []
   );
@@ -321,6 +331,7 @@ export function FamilyDashboard({
       setRegion(effectiveRegion);
       setMembers(fam.members);
       setWaitlist(fam.waitlist);
+      setLockedSlots(activeLockedSlots(fam.lockedSlots));
       setSnapshots(fam.snapshots ?? []);
       setActiveTab("board");
       setAnalysis(null);
@@ -645,6 +656,7 @@ export function FamilyDashboard({
     setRegion(nextRegion);
     setMembers(nextMembers);
     setWaitlist(nextWaitlist);
+    setLockedSlots([]);
     setActiveTab("board");
     setAnalysis(null);
     setActiveLibraries([]);
@@ -702,10 +714,13 @@ export function FamilyDashboard({
 
   const handleSaveMembers = async (
     nextMembers: FamilyMemberInput[],
-    nextWaitlist: FamilyMemberInput[]
+    nextWaitlist: FamilyMemberInput[],
+    nextLockedSlots: LockedSlot[] = lockedSlots
   ) => {
+    const cleanLocks = activeLockedSlots(nextLockedSlots);
     setMembers(nextMembers);
     setWaitlist(nextWaitlist);
+    setLockedSlots(cleanLocks);
     setNotice(null);
     setError(null);
 
@@ -731,6 +746,7 @@ export function FamilyDashboard({
           region,
           members: nextMembers,
           waitlist: nextWaitlist,
+          lockedSlots: cleanLocks,
         }),
       });
       const data = await res.json();
@@ -1843,7 +1859,41 @@ export function FamilyDashboard({
                 analysis && (
                   <>
                     {activeTab === "board" && (
+                      <>
+                        {lockedSlots.length > 0 && activeLockedSlots(lockedSlots).length > 0 && (
+                          <div className="mb-4 border border-amber-500/40 bg-amber-500/[0.06] px-4 py-3 flex flex-wrap items-center justify-between gap-2 text-xs">
+                            <div className="flex flex-wrap items-center gap-2">
+                              <Lock className="h-3.5 w-3.5 text-amber-300 shrink-0" />
+                              <span className="font-condensed font-bold uppercase tracking-wider text-amber-300">
+                                {activeLockedSlots(lockedSlots).length} Locked{" "}
+                                {activeLockedSlots(lockedSlots).length === 1
+                                  ? "Seat"
+                                  : "Seats"}
+                              </span>
+                              <span className="text-bt-muted">
+                                ({members.length + activeLockedSlots(lockedSlots).length}/
+                                {MAX_FAMILY_SEATS} occupied) ·{" "}
+                                {activeLockedSlots(lockedSlots)
+                                  .map(
+                                    (s) =>
+                                      `${s.formerName} unlocks ${s.unlocksAt} (${daysUntilUnlock(s.unlocksAt)}d left)`
+                                  )
+                                  .join(" · ")}
+                              </span>
+                            </div>
+                            {isOwner && (
+                              <button
+                                type="button"
+                                onClick={() => setEditorOpen(true)}
+                                className="font-mono text-[10px] uppercase tracking-wider text-amber-300 hover:text-white underline cursor-pointer"
+                              >
+                                Manage seats
+                              </button>
+                            )}
+                          </div>
+                        )}
                       <ContributionBoard analysis={analysis} />
+                      </>
                     )}
                     {activeTab === "overlap" && (
                       <OverlapAndCatalog
@@ -1912,11 +1962,12 @@ export function FamilyDashboard({
       <SiteFooter />
 
       <MemberEditorModal
-        key={`${editorOpen}-${members.length}-${waitlist.length}`}
+        key={`${editorOpen}-${members.length}-${waitlist.length}-${lockedSlots.length}`}
         isOpen={editorOpen}
         onClose={() => setEditorOpen(false)}
         members={members}
         waitlist={waitlist}
+        lockedSlots={lockedSlots}
         hasApiKey={hasApiKey}
         steamUser={steamUser}
         onSave={handleSaveMembers}

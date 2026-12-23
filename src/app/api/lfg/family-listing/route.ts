@@ -15,6 +15,8 @@ import {
   type LfgVisibility,
   type OpenSeat,
 } from "@/lib/lfg";
+import { activeLockedSlots, parseLockedSlots } from "@/lib/locked-slots";
+import type { LockedSlot } from "@/lib/types";
 import {
   parseReplacementInput,
   replacementSeat,
@@ -44,6 +46,7 @@ interface OwnedFamily {
   name: string;
   ownerSteamId64: string;
   members: Array<{ steamId64: string | null; name: string; joinDate: string | null }>;
+  lockedSlots: LockedSlot[];
 }
 
 async function loadOwnedFamily(
@@ -59,13 +62,31 @@ async function loadOwnedFamily(
   if (error) throw new Error(error.message);
   if (!family) return null;
 
-  const { data: rows, error: memErr } = await db
-    .from("family_members")
-    .select("steam_id64, display_name, persona_name, position, join_date")
-    .eq("family_id", family.id)
-    .eq("is_waitlist", false)
-    .order("position", { ascending: true });
+  const [{ data: rows, error: memErr }, lockedRes] = await Promise.all([
+    db
+      .from("family_members")
+      .select("steam_id64, display_name, persona_name, position, join_date")
+      .eq("family_id", family.id)
+      .eq("is_waitlist", false)
+      .order("position", { ascending: true }),
+    db
+      .from("family_locked_slots")
+      .select("id, former_name, former_steam_id64, joined_at, unlocks_at")
+      .eq("family_id", family.id),
+  ]);
   if (memErr) throw new Error(memErr.message);
+
+  const lockedSlots = lockedRes.error
+    ? []
+    : parseLockedSlots(
+        (lockedRes.data ?? []).map((r) => ({
+          id: r.id,
+          formerName: r.former_name,
+          formerSteamId64: r.former_steam_id64 ?? undefined,
+          joinDate: r.joined_at,
+          unlocksAt: r.unlocks_at,
+        }))
+      );
 
   return {
     id: String(family.id),
@@ -76,6 +97,7 @@ async function loadOwnedFamily(
       name: String(r.persona_name || r.display_name || r.steam_id64 || "Member"),
       joinDate: typeof r.join_date === "string" && r.join_date.trim() ? r.join_date.trim() : null,
     })),
+    lockedSlots,
   };
 }
 
@@ -172,8 +194,14 @@ export async function GET(req: NextRequest) {
     const pendingSet = new Set(pending);
     const library = libraryOf(family, snaps);
     const sharing = new Set(library.sharingSteamIds);
+    const lockedSeatCount = activeLockedSlots(family.lockedSlots).length;
     return lfgJson({
-      family: { id: family.id, name: family.name, activeMembers: family.members.length },
+      family: {
+        id: family.id,
+        name: family.name,
+        activeMembers: family.members.length + lockedSeatCount,
+        lockedSeats: lockedSeatCount,
+      },
       members: family.members.map((m) => {
         const snap = m.steamId64 ? snaps.get(m.steamId64) : undefined;
         return {
@@ -262,15 +290,19 @@ export async function POST(req: NextRequest) {
       replaceMemberSteamIds = replacement.replaceSteamIds;
       notifyMember = replacement.notify;
     } else {
-      if (family.members.length >= MAX_FAMILY_MEMBERS) {
+      const lockedSeatCount = activeLockedSlots(family.lockedSlots).length;
+      const occupiedSeats = family.members.length + lockedSeatCount;
+      if (occupiedSeats >= MAX_FAMILY_MEMBERS) {
         return lfgError(
           400,
           "family_full",
-          "Your family has 6 members, so it has no open seats. List it to replace a member instead."
+          lockedSeatCount > 0
+            ? `Your family has ${family.members.length} members and ${lockedSeatCount} locked cooldown ${lockedSeatCount === 1 ? "seat" : "seats"} (6/6 occupied). List it to replace a member instead.`
+            : "Your family has 6 members, so it has no open seats. List it to replace a member instead."
         );
       }
       const parsed = parseOpenSeats(body.openSeats, {
-        activeMembers: family.members.length,
+        activeMembers: occupiedSeats,
         today: todayIso(),
       });
       if ("error" in parsed) return lfgError(400, "invalid_seats", parsed.error);
