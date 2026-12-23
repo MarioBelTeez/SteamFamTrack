@@ -46,6 +46,7 @@ import {
 } from "@/lib/cart-budget";
 import { isDiscordActivityEnvironment } from "@/lib/discord-activity";
 import {
+  AlertTriangle,
   ArrowUpDown,
   Check,
   Heart,
@@ -505,6 +506,29 @@ export function GameCheckerCard({
 
   const [sortMode, setSortMode] = useState<SortMode>("popular");
   const [priceCap, setPriceCap] = useState("");
+  const [eventMode, setEventMode] = useState(false);
+
+  useEffect(() => {
+    try {
+      const saved = window.localStorage.getItem("steamft-event-mode-v1");
+      if (saved === "1") queueMicrotask(() => setEventMode(true));
+    } catch {
+      // ignore storage errors
+    }
+  }, []);
+
+  const toggleEventMode = useCallback(() => {
+    setEventMode((prev) => {
+      const next = !prev;
+      try {
+        window.localStorage.setItem("steamft-event-mode-v1", next ? "1" : "0");
+      } catch {
+        // ignore storage errors
+      }
+      return next;
+    });
+  }, []);
+
   const regionCurrency = STEAM_REGIONS[region].currency;
   const {
     items: cartItems,
@@ -512,6 +536,8 @@ export function GameCheckerCard({
     budgets: cartBudgets,
     shared: cartShared,
     error: cartError,
+    budgetRejectTick,
+    clearError: clearCartError,
     toggle: rawToggleCart,
     remove: removeFromCart,
     removeMany: removeManyFromCart,
@@ -524,6 +550,7 @@ export function GameCheckerCard({
     userName: currentUserName,
     userSteamId64: currentUserSteamId64,
     currency: regionCurrency,
+    enforceBudgetCap: eventMode,
   });
 
   const budgetMembers = useMemo(
@@ -571,6 +598,18 @@ export function GameCheckerCard({
     }
     return map;
   }, [budgetSummary]);
+
+  const avatarBySteamIdOrName = useMemo(() => {
+    const bySid = new Map<string, string>();
+    const byName = new Map<string, string>();
+    for (const lib of activeLibraries) {
+      if (!lib.avatarUrl) continue;
+      if (lib.steamId64) bySid.set(lib.steamId64, lib.avatarUrl);
+      const display = (lib.personaName || lib.member.name).trim().toLowerCase();
+      if (display) byName.set(display, lib.avatarUrl);
+    }
+    return { bySid, byName };
+  }, [activeLibraries]);
   // Captured when the spin runs, so the result keeps its pictures after the cart clears.
   const [cartHeaderImages, setCartHeaderImages] = useState<Map<number, string>>(
     () => new Map()
@@ -2283,6 +2322,9 @@ export function GameCheckerCard({
               currency={regionInfo.currency}
               shared={cartShared}
               canEditAll={!cartShared || familyRole === "owner"}
+              eventMode={eventMode}
+              onToggleEventMode={toggleEventMode}
+              budgetRejectTick={budgetRejectTick}
               currentUserSteamId64={currentUserSteamId64}
               avatarById={avatarById}
               localActorKey={effectiveLocalActor?.key}
@@ -2324,41 +2366,82 @@ export function GameCheckerCard({
               </div>
             ) : (
               <>
-                <ul className="space-y-2">
-                  {cartItems.map((item) => (
-                    <li
-                      key={item.game.appid}
-                      className="flex items-center gap-3 border border-bt-border bg-bt-surface/60 p-2.5"
-                    >
-                      {item.game.headerImage && (
-                        // eslint-disable-next-line @next/next/no-img-element
-                        <img
-                          src={item.game.headerImage}
-                          alt=""
-                          className="h-12 w-24 shrink-0 object-cover"
-                        />
-                      )}
-                      <div className="min-w-0 flex-1">
-                        <div className="truncate text-sm font-semibold text-white">
-                          {item.game.name}
-                        </div>
-                        <div className="text-[11px] text-bt-muted">
-                          {item.game.isFree
-                            ? "Free"
-                            : item.game.finalFormatted}{" "}
-                          · added by {item.addedByName}
-                        </div>
-                      </div>
-                      <button
-                        type="button"
-                        onClick={() => removeFromCart(item.game.appid)}
-                        aria-label={`Remove ${item.game.name} from cart`}
-                        className="cursor-pointer border border-bt-border p-1.5 text-bt-muted hover:border-bt-red hover:text-white transition-colors"
+                <ul className="space-y-2.5">
+                  {cartItems.map((item) => {
+                    const adderAvatar =
+                      (item.addedBySteamId64
+                        ? avatarBySteamIdOrName.bySid.get(item.addedBySteamId64)
+                        : undefined) ??
+                      avatarBySteamIdOrName.byName.get(
+                        item.addedByName.trim().toLowerCase()
+                      );
+                    return (
+                      <li
+                        key={item.game.appid}
+                        className="border border-bt-border bg-bt-surface/60 overflow-hidden"
                       >
-                        <X className="h-4 w-4" />
-                      </button>
-                    </li>
-                  ))}
+                        {/* Top bar showing who added this game */}
+                        <div className="h-[2px] w-full bg-bt-red/70" />
+                        <div className="flex items-center justify-between gap-2 border-b border-bt-border/80 bg-bt-elevated/70 px-3 py-1.5">
+                          <div className="flex items-center gap-2 min-w-0">
+                            {adderAvatar ? (
+                              // eslint-disable-next-line @next/next/no-img-element
+                              <img
+                                src={adderAvatar}
+                                alt=""
+                                className="h-4 w-4 shrink-0 border border-bt-border object-cover"
+                              />
+                            ) : (
+                              <span className="inline-flex h-4 w-4 shrink-0 items-center justify-center bg-bt-bg border border-bt-border font-mono text-[9px] text-white">
+                                {item.addedByName.slice(0, 1).toUpperCase()}
+                              </span>
+                            )}
+                            <span className="truncate font-mono text-[10px] uppercase tracking-wider text-bt-muted">
+                              Added by{" "}
+                              <strong className="text-white font-semibold">
+                                {item.addedByName}
+                              </strong>
+                            </span>
+                          </div>
+                          <span className="font-mono text-[10px] font-semibold text-white tabular-nums shrink-0">
+                            {item.game.isFree ? "Free" : item.game.finalFormatted}
+                          </span>
+                        </div>
+
+                        <div className="flex items-center gap-3 p-2.5">
+                          {item.game.headerImage && (
+                            // eslint-disable-next-line @next/next/no-img-element
+                            <img
+                              src={item.game.headerImage}
+                              alt=""
+                              className="h-12 w-24 shrink-0 object-cover"
+                            />
+                          )}
+                          <div className="min-w-0 flex-1">
+                            <div className="truncate text-sm font-semibold text-white">
+                              {item.game.name}
+                            </div>
+                            <div className="text-[11px] text-bt-muted">
+                              {item.game.discountPercent > 0
+                                ? `-${item.game.discountPercent}% · `
+                                : ""}
+                              {item.game.familySharingSupported
+                                ? "Family Sharing supported"
+                                : "Excluded from Family Sharing"}
+                            </div>
+                          </div>
+                          <button
+                            type="button"
+                            onClick={() => removeFromCart(item.game.appid)}
+                            aria-label={`Remove ${item.game.name} from cart`}
+                            className="cursor-pointer border border-bt-border p-1.5 text-bt-muted hover:border-bt-red hover:text-white transition-colors"
+                          >
+                            <X className="h-4 w-4" />
+                          </button>
+                        </div>
+                      </li>
+                    );
+                  })}
                 </ul>
                 <div className="flex flex-wrap items-center gap-2">
                   <button
@@ -2410,11 +2493,43 @@ export function GameCheckerCard({
       {/* Leave room so the fixed cart bar never hides the last row */}
       {cart.length > 0 && <div aria-hidden="true" className="h-24" />}
 
+      {/* Bottom-right toast for budget cap & cart errors so it is always visible */}
+      {cartError && (
+        <div
+          key={budgetRejectTick > 0 ? `toast-${budgetRejectTick}` : "toast-err"}
+          role="alert"
+          aria-live="assertive"
+          className={`fixed right-4 z-50 max-w-sm border border-bt-red bg-bt-surface/95 backdrop-blur px-4 py-3 shadow-[0_14px_45px_rgba(232,0,45,0.35)] ${
+            cart.length > 0 ? "bottom-24 sm:bottom-28" : "bottom-5"
+          } ${budgetRejectTick > 0 ? "sft-shake-red" : ""}`}
+        >
+          <div className="flex items-start gap-2.5">
+            <AlertTriangle className="h-4 w-4 shrink-0 text-bt-red mt-0.5" />
+            <p className="text-xs font-medium text-white leading-snug flex-1">
+              {cartError}
+            </p>
+            <button
+              type="button"
+              onClick={clearCartError}
+              aria-label="Dismiss notification"
+              className="shrink-0 text-bt-muted hover:text-white cursor-pointer"
+            >
+              <X className="h-3.5 w-3.5" />
+            </button>
+          </div>
+        </div>
+      )}
+
       <CartBar
         cart={cart}
         currency={regionInfo.currency}
         canSpin={batchMembers.length > 0 && !liveSpinStarting}
-        potCapCents={budgetSummary.active ? budgetSummary.totalCapCents : undefined}
+        potCapCents={
+          eventMode && budgetSummary.active
+            ? budgetSummary.totalCapCents
+            : undefined
+        }
+        budgetRejectTick={budgetRejectTick}
         spinLabel={liveSpinEnabled ? "Spin live" : "Spin all"}
         onClear={clearCart}
         onRemove={removeFromCart}
@@ -2429,7 +2544,9 @@ export function GameCheckerCard({
           currency={regionInfo.currency}
           modeLabel={liveSpin ? liveSpin.modeLabel : batchModeLabel}
           headerImages={activeModalHeaderImages}
-          budgetsByMemberId={budgetSummary.active ? budgetsByMemberId : undefined}
+          budgetsByMemberId={
+            eventMode && budgetSummary.active ? budgetsByMemberId : undefined
+          }
           liveSpin={
             liveSpin
               ? {

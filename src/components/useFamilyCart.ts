@@ -84,12 +84,15 @@ export function useFamilyCart(opts: {
   userName?: string;
   userSteamId64?: string;
   currency?: string;
+  enforceBudgetCap?: boolean;
 }): {
   items: FamilyCartItem[];
   games: EnrichedStoreGame[];
   budgets: CartBudgetsMap;
   shared: boolean;
   error: string | null;
+  budgetRejectTick: number;
+  clearError: () => void;
   toggle: (game: EnrichedStoreGame, actor?: { key?: string; name?: string }) => void;
   remove: (appid: number) => void;
   /** Takes out only these games (used after claims), leaving anything added meanwhile. */
@@ -98,12 +101,20 @@ export function useFamilyCart(opts: {
   setBudget: (memberKey: string, budgetCents: number) => void;
   clearBudgets: () => void;
 } {
-  const { familySlug, role, userName, userSteamId64, currency } = opts;
+  const {
+    familySlug,
+    role,
+    userName,
+    userSteamId64,
+    currency,
+    enforceBudgetCap = true,
+  } = opts;
   const [fellBack, setFellBack] = useState(false);
   const shared = Boolean(familySlug) && canEditFamilyCart(role) && !fellBack;
   const [items, setItems] = useState<FamilyCartItem[]>([]);
   const [budgets, setBudgets] = useState<CartBudgetsMap>({});
   const [error, setError] = useState<string | null>(null);
+  const [budgetRejectTick, setBudgetRejectTick] = useState(0);
 
   const itemsRef = useRef<FamilyCartItem[]>([]);
   const budgetsRef = useRef<CartBudgetsMap>({});
@@ -197,6 +208,7 @@ export function useFamilyCart(opts: {
           items?: unknown;
           budgets?: unknown;
           error?: string;
+          rejected?: string;
         };
         if (res.ok) {
           commit(parseCartItems(data.items));
@@ -204,6 +216,12 @@ export function useFamilyCart(opts: {
             commitBudgets(parseCartBudgets(data.budgets));
           }
         } else {
+          if (
+            data.rejected === "over-budget-cap" ||
+            data.rejected === "no-budget"
+          ) {
+            setBudgetRejectTick((t) => t + 1);
+          }
           setError(data.error ?? "Could not update the cart.");
           // Put the server's view back so the screen matches what is saved.
           const again = await fetch(url, { cache: "no-store" }).catch(() => null);
@@ -233,7 +251,7 @@ export function useFamilyCart(opts: {
       const effectiveKey = actor?.key ?? userSteamId64 ?? "";
       const effectiveName = actor?.name ?? userName ?? "Someone";
 
-      if (!alreadyInCart && effectiveKey) {
+      if (enforceBudgetCap && !alreadyInCart && effectiveKey) {
         const check = canAddGameUnderBudget(
           itemsRef.current,
           budgetsRef.current,
@@ -242,6 +260,7 @@ export function useFamilyCart(opts: {
           effectiveName
         );
         if (!check.allowed) {
+          setBudgetRejectTick((t) => t + 1);
           if (check.reason === "no-budget") {
             setError(
               `Set ${effectiveName}'s wheel budget first before adding paid games.`
@@ -277,7 +296,7 @@ export function useFamilyCart(opts: {
         });
       } else saveLocal(next.items);
     },
-    [shared, userName, userSteamId64, currency, commit, send]
+    [shared, userName, userSteamId64, currency, enforceBudgetCap, commit, send]
   );
 
   const setBudget = useCallback(
@@ -355,12 +374,16 @@ export function useFamilyCart(opts: {
     return () => window.clearTimeout(timer);
   }, [error]);
 
+  const clearError = useCallback(() => setError(null), []);
+
   return {
     items,
     games,
     budgets,
     shared,
     error,
+    budgetRejectTick,
+    clearError,
     toggle,
     remove,
     removeMany,

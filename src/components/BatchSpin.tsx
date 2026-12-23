@@ -77,6 +77,7 @@ export function CartBar({
   currency,
   canSpin,
   potCapCents,
+  budgetRejectTick = 0,
   spinLabel = "Spin all",
   onClear,
   onRemove,
@@ -86,6 +87,7 @@ export function CartBar({
   currency: string;
   canSpin: boolean;
   potCapCents?: number;
+  budgetRejectTick?: number;
   spinLabel?: string;
   onClear: () => void;
   onRemove: (appid: number) => void;
@@ -107,7 +109,12 @@ export function CartBar({
               <div className="font-display text-lg text-white tracking-wide">
                 {cart.length} {cart.length === 1 ? "GAME" : "GAMES"}
               </div>
-              <div className="font-sans text-[11px] text-bt-muted">
+              <div
+                key={budgetRejectTick > 0 ? `bar-${budgetRejectTick}` : "bar-0"}
+                className={`font-sans text-[11px] text-bt-muted px-1 -mx-1 border border-transparent ${
+                  budgetRejectTick > 0 ? "sft-shake-red" : ""
+                }`}
+              >
                 {formatMoney(totalCents, currency)}
                 {potCapCents && potCapCents > 0
                   ? ` / ${formatMoney(potCapCents, currency)} cap`
