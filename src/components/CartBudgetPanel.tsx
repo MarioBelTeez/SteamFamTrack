@@ -7,16 +7,21 @@ import {
   RotateCcw,
   ShieldCheck,
   Sparkles,
+  UserRound,
   Wallet,
 } from "lucide-react";
 import {
+  BUDGET_STEP_CENTS,
   MAX_MEMBER_BUDGET_CENTS,
+  roundBudgetToStep,
+  stepBudgetCents,
   type CartBudgetSummary,
   type MemberBudgetStatus,
 } from "@/lib/cart-budget";
 import { formatMoney } from "@/components/BatchSpin";
 
-const BUDGET_STEP_CENTS = 500; // $5 steps on the left/right arrows
+/** The arrows, the native spinner and typed values all move in steps of 5. */
+const BUDGET_STEP_UNITS = BUDGET_STEP_CENTS / 100;
 
 interface CartBudgetPanelProps {
   summary: CartBudgetSummary;
@@ -28,9 +33,11 @@ interface CartBudgetPanelProps {
   budgetRejectTick: number;
   currentUserSteamId64?: string;
   avatarById: Map<string, string | undefined>;
-  /** In local (non-shared) mode, lets the user pick which member is adding games. */
-  localActorKey?: string;
-  onSelectLocalActor?: (key: string) => void;
+  /** Member whose 50% cap new picks are charged to ("Picking for"). */
+  actorKey?: string;
+  /** Budget keys of members that can be picked for (shared carts need a Steam account). */
+  pickableKeys: string[];
+  onSelectActor: (key: string) => void;
   onSetBudget: (memberKey: string, budgetCents: number) => void;
   onClearBudgets: () => void;
 }
@@ -77,18 +84,16 @@ function MemberBudgetRow({
       return;
     }
     const parsed = Number(trimmed);
-    if (!Number.isFinite(parsed) || parsed < 0) return;
-    const cents = Math.min(MAX_MEMBER_BUDGET_CENTS, Math.round(parsed * 100));
+    if (!Number.isFinite(parsed)) return;
+    // Nearest multiple of 5, never below 0 (23 -> 25, 22 -> 20).
+    const cents = roundBudgetToStep(Math.round(parsed * 100));
     if (cents !== member.budgetCents) onCommitBudget(cents);
   };
 
-  const stepBy = (deltaCents: number) => {
+  const stepBy = (direction: 1 | -1) => {
     if (!canEdit) return;
     setDraft(null);
-    const next = Math.max(
-      0,
-      Math.min(MAX_MEMBER_BUDGET_CENTS, member.budgetCents + deltaCents)
-    );
+    const next = stepBudgetCents(member.budgetCents, direction);
     if (next !== member.budgetCents) onCommitBudget(next);
   };
 
@@ -138,7 +143,7 @@ function MemberBudgetRow({
                       : "bg-bt-surface border-bt-border text-bt-muted hover:text-white"
                   }`}
                 >
-                  {isCurrentActor ? "Adding" : "Pick as"}
+                  {isCurrentActor ? "Picking" : "Pick for"}
                 </button>
               )}
             </div>
@@ -157,8 +162,8 @@ function MemberBudgetRow({
           <button
             type="button"
             disabled={!canEdit || member.budgetCents <= 0}
-            onClick={() => stepBy(-BUDGET_STEP_CENTS)}
-            aria-label={`Decrease ${member.name} budget by 5`}
+            onClick={() => stepBy(-1)}
+            aria-label={`Decrease ${member.name} budget by ${BUDGET_STEP_UNITS}`}
             title="-5"
             className="h-7 w-6 inline-flex items-center justify-center border border-r-0 border-bt-border bg-bt-elevated text-bt-muted hover:text-white hover:border-bt-red/70 disabled:opacity-35 disabled:cursor-not-allowed cursor-pointer transition-colors"
           >
@@ -168,7 +173,7 @@ function MemberBudgetRow({
             type="number"
             min={0}
             max={MAX_MEMBER_BUDGET_CENTS / 100}
-            step="1"
+            step={BUDGET_STEP_UNITS}
             inputMode="decimal"
             disabled={!canEdit}
             value={displayValue}
@@ -186,8 +191,8 @@ function MemberBudgetRow({
           <button
             type="button"
             disabled={!canEdit || member.budgetCents >= MAX_MEMBER_BUDGET_CENTS}
-            onClick={() => stepBy(BUDGET_STEP_CENTS)}
-            aria-label={`Increase ${member.name} budget by 5`}
+            onClick={() => stepBy(1)}
+            aria-label={`Increase ${member.name} budget by ${BUDGET_STEP_UNITS}`}
             title="+5"
             className="h-7 w-6 inline-flex items-center justify-center border border-l-0 border-bt-border bg-bt-elevated text-bt-muted hover:text-white hover:border-bt-red/70 disabled:opacity-35 disabled:cursor-not-allowed cursor-pointer transition-colors"
           >
@@ -244,12 +249,16 @@ export function CartBudgetPanel({
   budgetRejectTick,
   currentUserSteamId64,
   avatarById,
-  localActorKey,
-  onSelectLocalActor,
+  actorKey,
+  pickableKeys,
+  onSelectActor,
   onSetBudget,
   onClearBudgets,
 }: CartBudgetPanelProps) {
   if (summary.members.length === 0) return null;
+  const pickable = new Set(pickableKeys);
+  const pickableMembers = summary.members.filter((m) => pickable.has(m.key));
+  const actor = summary.members.find((m) => m.key === actorKey);
 
   return (
     <section className="border border-bt-border bg-bt-surface/70 p-4 space-y-3.5">
@@ -276,8 +285,8 @@ export function CartBudgetPanel({
           </div>
           <p className="text-xs text-bt-muted">
             {eventMode
-              ? "Each member's wheel additions are capped at 50% of their budget (e.g. $20 → $10, $50 → $25) so half the pot stays protected."
-              : "Turn on Event Mode for sale nights to pool member budgets and cap each person's wheel picks at 50%."}
+              ? "Each member can add games worth up to 50% of their own budget ($100 → $50, $25 → $12.50). Someone else's budget never changes yours. Budgets go in steps of 5."
+              : "Turn on Event Mode for sale nights: each member's wheel picks are capped at 50% of their own budget."}
           </p>
         </div>
 
@@ -331,13 +340,10 @@ export function CartBudgetPanel({
                 }`}
               >
                 <div className="font-mono text-[10px] uppercase tracking-wider text-bt-dim">
-                  Wheel picks (50% cap)
+                  Picked so far
                 </div>
                 <div className="font-display text-xl text-white tabular-nums">
-                  {formatMoney(summary.totalAddedCents, currency)}{" "}
-                  <span className="font-mono text-xs text-bt-muted">
-                    / {formatMoney(summary.totalCapCents, currency)}
-                  </span>
+                  {formatMoney(summary.totalAddedCents, currency)}
                 </div>
               </div>
               <div className="border border-emerald-500/30 bg-emerald-500/[0.06] px-3 py-2">
@@ -351,15 +357,53 @@ export function CartBudgetPanel({
             </div>
           )}
 
+          {actor && pickableMembers.length > 0 && (
+            <div className="flex flex-wrap items-center gap-2 border border-bt-red/40 bg-bt-red/[0.05] px-3 py-2">
+              <label
+                htmlFor="sft-picking-for"
+                className="inline-flex items-center gap-1.5 font-condensed text-xs font-bold uppercase tracking-[0.14em] text-white"
+              >
+                <UserRound className="h-3.5 w-3.5 text-bt-red" /> Picking for
+              </label>
+              <select
+                id="sft-picking-for"
+                value={actor.key}
+                disabled={pickableMembers.length < 2}
+                onChange={(e) => onSelectActor(e.target.value)}
+                className="h-7 min-w-0 max-w-[14rem] border border-bt-border bg-bt-surface px-2 font-sans text-xs text-white outline-none focus:border-bt-red cursor-pointer disabled:cursor-default"
+              >
+                {pickableMembers.map((m) => (
+                  <option key={m.key} value={m.key}>
+                    {m.name}
+                    {Boolean(currentUserSteamId64) && m.steamId64 === currentUserSteamId64
+                      ? " (you)"
+                      : ""}
+                  </option>
+                ))}
+              </select>
+              {actor && (
+                <span className="font-mono text-[11px] tabular-nums text-bt-muted">
+                  {actor.budgetCents <= 0
+                    ? "no budget set yet"
+                    : `${formatMoney(actor.remainingCents, currency)} of ${formatMoney(actor.capCents, currency)} left`}
+                </span>
+              )}
+              <span className="basis-full text-[11px] text-bt-dim">
+                New games you add count against this member&apos;s 50%. Removing a game frees
+                the allowance of whoever it was added for.
+              </span>
+            </div>
+          )}
+
           <ul className="grid grid-cols-1 md:grid-cols-2 gap-2">
             {summary.members.map((member) => {
               const isSelf =
                 Boolean(currentUserSteamId64) &&
                 member.steamId64 === currentUserSteamId64;
-              const canEdit = canEditAll || isSelf;
-              const isCurrentActor = shared
-                ? isSelf
-                : member.key === localActorKey;
+              // The shared cart saves budgets per Steam account.
+              const canEdit =
+                (canEditAll || isSelf) && (!shared || Boolean(member.steamId64));
+              const isCurrentActor = member.key === actorKey;
               return (
                 <MemberBudgetRow
                   key={member.key}
@@ -369,12 +413,12 @@ export function CartBudgetPanel({
                   canEdit={canEdit}
                   isCurrentActor={isCurrentActor}
                   budgetRejectTick={budgetRejectTick}
-                  showActorSelect={!shared && summary.members.length > 1}
-                  onSelectActor={
-                    !shared && onSelectLocalActor
-                      ? () => onSelectLocalActor(member.key)
-                      : undefined
+                  showActorSelect={
+                    Boolean(actorKey) &&
+                    pickableMembers.length > 1 &&
+                    pickable.has(member.key)
                   }
+                  onSelectActor={() => onSelectActor(member.key)}
                   onCommitBudget={(cents) => onSetBudget(member.key, cents)}
                 />
               );

@@ -4,6 +4,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
   canAddGameUnderBudget,
   parseCartBudgets,
+  roundBudgetToStep,
   type CartBudgetsMap,
 } from "@/lib/cart-budget";
 import {
@@ -290,9 +291,16 @@ export function useFamilyCart(opts: {
       commit(next.items);
       if (shared) {
         // Say what we want (in or out), not "flip it": the server's copy may differ from ours.
+        // When picking for another member, say who, so the server charges their 50% cap.
+        const pickedForSteamId64 =
+          next.added &&
+          /^\d{17}$/.test(effectiveKey) &&
+          effectiveKey !== userSteamId64
+            ? effectiveKey
+            : undefined;
         void send({
           method: "PUT",
-          body: JSON.stringify({ game, inCart: next.added }),
+          body: JSON.stringify({ game, inCart: next.added, pickedForSteamId64 }),
         });
       } else saveLocal(next.items);
     },
@@ -301,7 +309,15 @@ export function useFamilyCart(opts: {
 
   const setBudget = useCallback(
     (memberKey: string, budgetCents: number) => {
-      const clean = Math.max(0, Math.trunc(budgetCents));
+      // Budgets move in steps of 5; the server rounds the same way.
+      const clean = roundBudgetToStep(budgetCents);
+      const isSteamKey = /^\d{17}$/.test(memberKey);
+      if (shared && !isSteamKey) {
+        // The shared cart stores budgets by Steam account; without one the server would
+        // save this amount as the signed-in user's own budget instead.
+        setError("This member has no linked Steam account, so their budget cannot be saved to the shared cart.");
+        return;
+      }
       const next: CartBudgetsMap = { ...budgetsRef.current };
       if (clean > 0) next[memberKey] = clean;
       else delete next[memberKey];
@@ -311,10 +327,7 @@ export function useFamilyCart(opts: {
       if (shared) {
         void send({
           method: "PATCH",
-          body: JSON.stringify({
-            steamId64: /^\d{17}$/.test(memberKey) ? memberKey : undefined,
-            budgetCents: clean,
-          }),
+          body: JSON.stringify({ steamId64: memberKey, budgetCents: clean }),
         });
       } else {
         saveLocalBudgets(next);

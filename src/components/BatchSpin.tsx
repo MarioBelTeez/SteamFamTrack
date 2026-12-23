@@ -72,11 +72,29 @@ export function formatMoney(cents: number, currency: string): string {
 /* Cart bar                                                            */
 /* ------------------------------------------------------------------ */
 
+/** One member's remaining wheel-pick allowance, shown in the cart bar in Event Mode. */
+export interface CartBarAllowance {
+  key: string;
+  name: string;
+  budgetCents: number;
+  remainingCents: number;
+  overCapCents: number;
+}
+
+function allowanceText(a: CartBarAllowance, currency: string): string {
+  if (a.budgetCents <= 0) return `${a.name} no budget`;
+  if (a.overCapCents > 0) return `${a.name} over by ${formatMoney(a.overCapCents, currency)}`;
+  return `${a.name} ${formatMoney(a.remainingCents, currency)} left`;
+}
+
 export function CartBar({
   cart,
   currency,
   canSpin,
-  potCapCents,
+  allowances,
+  actorKey,
+  actorOptions,
+  onSelectActor,
   budgetRejectTick = 0,
   spinLabel = "Spin all",
   onClear,
@@ -86,7 +104,13 @@ export function CartBar({
   cart: EnrichedStoreGame[];
   currency: string;
   canSpin: boolean;
-  potCapCents?: number;
+  /** Each member's own remaining 50% allowance (no pooled cap: caps are per member). */
+  allowances?: CartBarAllowance[];
+  /** Member new picks are charged to. */
+  actorKey?: string;
+  /** Members that can be picked for; a selector shows when there are 2 or more. */
+  actorOptions?: { key: string; name: string }[];
+  onSelectActor?: (key: string) => void;
   budgetRejectTick?: number;
   spinLabel?: string;
   onClear: () => void;
@@ -98,6 +122,17 @@ export function CartBar({
     0
   );
   if (cart.length === 0) return null;
+
+  // The member being picked for first, then everyone else.
+  const orderedAllowances = allowances
+    ? [...allowances].sort(
+        (a, b) => Number(b.key === actorKey) - Number(a.key === actorKey)
+      )
+    : [];
+  const allowanceSummary = orderedAllowances
+    .map((a) => allowanceText(a, currency))
+    .join(" · ");
+  const actorName = actorOptions?.find((o) => o.key === actorKey)?.name;
 
   return (
     <div className="fixed inset-x-0 bottom-0 z-40 px-3 pb-3 sm:px-6 sm:pb-5 pointer-events-none">
@@ -115,10 +150,7 @@ export function CartBar({
                   budgetRejectTick > 0 ? "sft-shake-red" : ""
                 }`}
               >
-                {formatMoney(totalCents, currency)}
-                {potCapCents && potCapCents > 0
-                  ? ` / ${formatMoney(potCapCents, currency)} cap`
-                  : " total"}
+                {formatMoney(totalCents, currency)} total
               </div>
             </div>
           </div>
@@ -165,6 +197,58 @@ export function CartBar({
               <Dices className="h-4 w-4" /> {spinLabel}
             </button>
           </div>
+
+          {(orderedAllowances.length > 0 || (actorOptions && actorOptions.length > 1)) && (
+            <div
+              key={budgetRejectTick > 0 ? `allow-${budgetRejectTick}` : "allow-0"}
+              className={`basis-full flex min-w-0 items-center gap-2 border-t border-bt-border/70 pt-2 font-mono text-[11px] tabular-nums ${
+                budgetRejectTick > 0 ? "sft-shake-red" : ""
+              }`}
+            >
+              {actorOptions && actorOptions.length > 1 && onSelectActor && (
+                <label className="inline-flex shrink-0 items-center gap-1.5 text-bt-muted">
+                  <span className="font-sans uppercase tracking-wider text-[10px]">
+                    Picking for
+                  </span>
+                  <select
+                    value={actorKey ?? ""}
+                    onChange={(e) => onSelectActor(e.target.value)}
+                    aria-label="Picking for"
+                    title={actorName ? `New picks count against ${actorName}'s 50%` : undefined}
+                    className="h-6 max-w-[9rem] border border-bt-border bg-bt-bg px-1.5 font-sans text-[11px] text-white outline-none focus:border-bt-red cursor-pointer"
+                  >
+                    {actorOptions.map((o) => (
+                      <option key={o.key} value={o.key}>
+                        {o.name}
+                      </option>
+                    ))}
+                  </select>
+                </label>
+              )}
+              {orderedAllowances.length > 0 && (
+                <p className="min-w-0 truncate text-bt-muted" title={allowanceSummary}>
+                  {orderedAllowances.map((a, i) => (
+                    <span key={a.key}>
+                      {i > 0 && <span className="text-bt-dim"> · </span>}
+                      <span
+                        className={
+                          a.key === actorKey
+                            ? a.overCapCents > 0
+                              ? "text-amber-300 font-semibold"
+                              : "text-white font-semibold"
+                            : a.overCapCents > 0
+                              ? "text-amber-300"
+                              : undefined
+                        }
+                      >
+                        {allowanceText(a, currency)}
+                      </span>
+                    </span>
+                  ))}
+                </p>
+              )}
+            </div>
+          )}
         </div>
       </div>
     </div>

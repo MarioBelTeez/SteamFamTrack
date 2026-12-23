@@ -563,27 +563,40 @@ export function GameCheckerCard({
     [activeLibraries]
   );
 
-  const [selectedLocalActorKey, setSelectedLocalActorKey] = useState<string>("");
-  const effectiveLocalActor = useMemo(() => {
-    if (budgetMembers.length === 0) return null;
-    const matched = budgetMembers.find(
-      (m) => budgetKeyForMember(m) === selectedLocalActorKey
-    );
-    const chosen = matched ?? budgetMembers[0];
+  // "Picking for": whose 50% wheel cap a new pick is charged to. On a sale night one person
+  // often adds everyone's picks from their own screen, so in Event Mode (and always in a
+  // local cart) they choose the member. The shared cart needs a Steam account per member.
+  const pickableMembers = useMemo(
+    () =>
+      cartShared
+        ? budgetMembers.filter((m) => /^\d{17}$/.test(m.steamId64 ?? ""))
+        : budgetMembers,
+    [cartShared, budgetMembers]
+  );
+  const [selectedActorKey, setSelectedActorKey] = useState<string>("");
+  const effectiveActor = useMemo(() => {
+    if (pickableMembers.length === 0) return null;
+    const chosen =
+      pickableMembers.find((m) => budgetKeyForMember(m) === selectedActorKey) ??
+      pickableMembers.find(
+        (m) => Boolean(currentUserSteamId64) && m.steamId64 === currentUserSteamId64
+      ) ??
+      pickableMembers[0];
     return { key: budgetKeyForMember(chosen), name: chosen.name };
-  }, [budgetMembers, selectedLocalActorKey]);
+  }, [pickableMembers, selectedActorKey, currentUserSteamId64]);
+  // Shared carts outside Event Mode keep charging the signed-in user, as before.
+  const pickingForActive = cartShared ? eventMode : true;
+  const actorKeyForUi = pickingForActive ? effectiveActor?.key : undefined;
 
   const toggleCart = useCallback(
     (game: EnrichedStoreGame) => {
-      if (cartShared) {
-        rawToggleCart(game);
-      } else if (effectiveLocalActor) {
-        rawToggleCart(game, effectiveLocalActor);
+      if (pickingForActive && effectiveActor) {
+        rawToggleCart(game, effectiveActor);
       } else {
         rawToggleCart(game);
       }
     },
-    [cartShared, effectiveLocalActor, rawToggleCart]
+    [pickingForActive, effectiveActor, rawToggleCart]
   );
 
   const budgetSummary = useMemo(
@@ -2327,8 +2340,9 @@ export function GameCheckerCard({
               budgetRejectTick={budgetRejectTick}
               currentUserSteamId64={currentUserSteamId64}
               avatarById={avatarById}
-              localActorKey={effectiveLocalActor?.key}
-              onSelectLocalActor={setSelectedLocalActorKey}
+              actorKey={actorKeyForUi}
+              pickableKeys={pickableMembers.map((m) => budgetKeyForMember(m))}
+              onSelectActor={setSelectedActorKey}
               onSetBudget={setCartBudget}
               onClearBudgets={clearCartBudgets}
             />
@@ -2524,11 +2538,27 @@ export function GameCheckerCard({
         cart={cart}
         currency={regionInfo.currency}
         canSpin={batchMembers.length > 0 && !liveSpinStarting}
-        potCapCents={
+        allowances={
           eventMode && budgetSummary.active
-            ? budgetSummary.totalCapCents
+            ? budgetSummary.members.map((m) => ({
+                key: m.key,
+                name: m.name,
+                budgetCents: m.budgetCents,
+                remainingCents: m.remainingCents,
+                overCapCents: m.overCapCents,
+              }))
             : undefined
         }
+        actorKey={eventMode ? actorKeyForUi : undefined}
+        actorOptions={
+          eventMode && pickableMembers.length > 1
+            ? pickableMembers.map((m) => ({
+                key: budgetKeyForMember(m),
+                name: m.name,
+              }))
+            : undefined
+        }
+        onSelectActor={setSelectedActorKey}
         budgetRejectTick={budgetRejectTick}
         spinLabel={liveSpinEnabled ? "Spin live" : "Spin all"}
         onClear={clearCart}
