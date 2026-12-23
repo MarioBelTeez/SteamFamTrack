@@ -11,6 +11,9 @@ export const WHEEL_PICK_CAP_RATIO = 0.5;
 /** Upper bound for a single member's budget entry ($10,000 in cents). */
 export const MAX_MEMBER_BUDGET_CENTS = 1_000_000;
 
+/** Budgets go up and down in steps of 5 of the region's currency (500 minor units). */
+export const BUDGET_STEP_CENTS = 500;
+
 export type CartBudgetsMap = Record<string, number>;
 
 export interface BudgetMemberRef {
@@ -78,7 +81,33 @@ export function itemPriceCents(game: Pick<EnrichedStoreGame, "isFree" | "finalPr
     : 0;
 }
 
-/** Keeps only valid non-negative integer budgets within bounds. */
+/**
+ * Rounds a budget to the nearest multiple of 5 (half rounds up: 22.50 -> 25), clamped to
+ * 0..MAX_MEMBER_BUDGET_CENTS. Non-numbers become 0.
+ */
+export function roundBudgetToStep(cents: number): number {
+  if (!Number.isFinite(cents) || cents <= 0) return 0;
+  const rounded = Math.round(cents / BUDGET_STEP_CENTS) * BUDGET_STEP_CENTS;
+  return Math.min(MAX_MEMBER_BUDGET_CENTS, Math.max(0, rounded));
+}
+
+/**
+ * One arrow press: up goes to the next multiple of 5 above, down to the next one below,
+ * so an older off-step value (e.g. 23) snaps onto the grid (28 is never produced).
+ */
+export function stepBudgetCents(currentCents: number, direction: 1 | -1): number {
+  const current = Number.isFinite(currentCents) ? Math.max(0, Math.trunc(currentCents)) : 0;
+  const next =
+    direction > 0
+      ? (Math.floor(current / BUDGET_STEP_CENTS) + 1) * BUDGET_STEP_CENTS
+      : (Math.ceil(current / BUDGET_STEP_CENTS) - 1) * BUDGET_STEP_CENTS;
+  return Math.min(MAX_MEMBER_BUDGET_CENTS, Math.max(0, next));
+}
+
+/**
+ * Keeps only valid non-negative integer budgets within bounds. Older values that are not
+ * multiples of 5 are still read as-is; only new writes are rounded.
+ */
 export function parseCartBudgets(raw: unknown): CartBudgetsMap {
   if (!raw || typeof raw !== "object" || Array.isArray(raw)) return {};
   const result: CartBudgetsMap = {};
@@ -121,10 +150,74 @@ export function parseBudgetPatch(
     }
     return {
       steamId64: body.steamId64.trim(),
-      budgetCents: body.budgetCents,
+      budgetCents: roundBudgetToStep(body.budgetCents),
     };
   }
-  return { budgetCents: body.budgetCents };
+  return { budgetCents: roundBudgetToStep(body.budgetCents) };
+}
+
+/**
+ * Reads the optional `pickedForSteamId64` from a cart PUT body. Missing / null / empty means
+ * "the signed-in user". Anything else must be a 17-digit SteamID64.
+ */
+export function parsePickedForSteamId64(
+  raw: unknown
+): { ok: true; steamId64?: string } | { ok: false } {
+  if (!raw || typeof raw !== "object" || Array.isArray(raw)) return { ok: true };
+  const value = (raw as { pickedForSteamId64?: unknown }).pickedForSteamId64;
+  if (value === undefined || value === null) return { ok: true };
+  if (typeof value !== "string") return { ok: false };
+  const trimmed = value.trim();
+  if (!trimmed) return { ok: true };
+  return /^\d{17}$/.test(trimmed) ? { ok: true, steamId64: trimmed } : { ok: false };
+}
+
+export interface CartPickMember {
+  steamId64: string;
+  name: string;
+}
+
+export type CartPickActor =
+  | { ok: true; steamId64: string; name: string; pickedForOther: boolean }
+  | { ok: false; status: 403; error: string };
+
+/**
+ * Decides whose wheel cap a new cart pick is charged to. Without `pickedForSteamId64` (or
+ * when it is the requester) it is the signed-in user, as before. Otherwise the target must
+ * be an active member of this family; the pick is then recorded as theirs, so their own 50%
+ * cap applies and removing it later frees their allowance, not the requester's.
+ * The caller must already have checked that the requester may edit this family's cart.
+ */
+export function resolveCartPickActor(opts: {
+  requesterSteamId64: string;
+  requesterName: string;
+  pickedForSteamId64?: string;
+  members: readonly CartPickMember[];
+}): CartPickActor {
+  const { requesterSteamId64, requesterName, pickedForSteamId64, members } = opts;
+  if (!pickedForSteamId64 || pickedForSteamId64 === requesterSteamId64) {
+    return {
+      ok: true,
+      steamId64: requesterSteamId64,
+      name: requesterName,
+      pickedForOther: false,
+    };
+  }
+  const member = members.find((m) => m.steamId64 === pickedForSteamId64);
+  if (!member) {
+    return {
+      ok: false,
+      status: 403,
+      error:
+        "That player is not a member of this family, so you cannot pick games for them.",
+    };
+  }
+  return {
+    ok: true,
+    steamId64: member.steamId64,
+    name: member.name.trim() || "Member",
+    pickedForOther: true,
+  };
 }
 
 /** True when at least one member has contributed a positive budget. */
