@@ -5,7 +5,9 @@ import type { EnrichedStoreGame } from "./steam-check";
 
 const {
   canAddGameUnderBudget,
+  decideCartAdd,
   MAX_MEMBER_BUDGET_CENTS,
+  NOT_ON_ROSTER_MESSAGE,
   memberPickCapCents,
   parseBudgetPatch,
   parseCartBudgets,
@@ -15,6 +17,9 @@ const {
   stepBudgetCents,
   summarizeCartBudgets,
 } = (await import(`./cart-budget${".ts"}`)) as typeof import("./cart-budget");
+const { steamIdFromDiscordLinkRow } = (await import(
+  `./discord-links${".ts"}`
+)) as typeof import("./discord-links");
 
 function makeGame(
   appid: number,
@@ -240,11 +245,13 @@ describe("per-member wheel caps (Mario $100, Adam $25)", () => {
     }
   });
 
-  it("a pick made for Adam counts against Adam only", () => {
-    // Mario is at the screen and adds a $10 game for Adam.
+  it("a pick the owner adds for Adam counts against Adam only", () => {
+    // Mario (the family owner) is at the screen and adds a $10 game for Adam, who isn't
+    // signed in.
     const actor = resolveCartPickActor({
       requesterSteamId64: MARIO,
       requesterName: "Mario",
+      requesterIsOwner: true,
       pickedForSteamId64: ADAM,
       members: PICK_MEMBERS,
     });
@@ -285,6 +292,7 @@ describe("resolveCartPickActor & parsePickedForSteamId64", () => {
       resolveCartPickActor({
         requesterSteamId64: MARIO,
         requesterName: "Mario",
+        requesterIsOwner: false,
         members: PICK_MEMBERS,
       }),
       { ok: true, steamId64: MARIO, name: "Mario", pickedForOther: false }
@@ -293,6 +301,7 @@ describe("resolveCartPickActor & parsePickedForSteamId64", () => {
       resolveCartPickActor({
         requesterSteamId64: MARIO,
         requesterName: "Mario",
+        requesterIsOwner: false,
         pickedForSteamId64: MARIO,
         members: [],
       }),
@@ -300,17 +309,35 @@ describe("resolveCartPickActor & parsePickedForSteamId64", () => {
     );
   });
 
-  it("rejects picking for someone who is not a member of the family", () => {
+  it("rejects the owner adding for someone who is not a member of the family", () => {
     const res = resolveCartPickActor({
       requesterSteamId64: MARIO,
       requesterName: "Mario",
+      requesterIsOwner: true,
       pickedForSteamId64: OUTSIDER,
       members: PICK_MEMBERS,
     });
     assert.equal(res.ok, false);
     if (!res.ok) {
       assert.equal(res.status, 400);
+      assert.equal(res.rejected, "not-a-member");
       assert.match(res.error, /not a member/);
+    }
+  });
+
+  it("refuses a non-owner naming another member, with 400 (never a local-fallback status)", () => {
+    const res = resolveCartPickActor({
+      requesterSteamId64: ADAM,
+      requesterName: "Adam",
+      requesterIsOwner: false,
+      pickedForSteamId64: MARIO,
+      members: PICK_MEMBERS,
+    });
+    assert.equal(res.ok, false);
+    if (!res.ok) {
+      assert.equal(res.status, 400);
+      assert.equal(res.rejected, "owner-only");
+      assert.match(res.error, /Only the family owner/);
     }
   });
 
@@ -348,5 +375,177 @@ describe("budget steps of 5", () => {
     assert.equal(stepBudgetCents(500, -1), 0);
     assert.equal(stepBudgetCents(0, -1), 0);
     assert.equal(stepBudgetCents(MAX_MEMBER_BUDGET_CENTS, 1), MAX_MEMBER_BUDGET_CENTS);
+  });
+});
+
+// Picks follow the login: the requester is whoever the session cookie says (web Steam or
+// Discord login, or the Discord Activity participant), never a member chosen on screen.
+describe("decideCartAdd: picks follow the login", () => {
+  const budgets = { [MARIO]: 10000, [ADAM]: 2500 };
+  const mario_ = { steamId64: MARIO, name: "Mario", isOwner: true };
+  const adam_ = { steamId64: ADAM, name: "Adam", isOwner: false };
+
+  it("a signed-in member's add is charged to them", () => {
+    const decision = decideCartAdd({
+      requester: adam_,
+      members: PICK_MEMBERS,
+      items: [],
+      budgets,
+      game: makeGame(1, 1000),
+    });
+    assert.deepEqual(decision, {
+      ok: true,
+      steamId64: ADAM,
+      name: "Adam",
+      pickedForOther: false,
+    });
+  });
+
+  it("checks the signed-in member's own cap: Adam is held to $12.50, Mario to $50", () => {
+    const adamOver = decideCartAdd({
+      requester: adam_,
+      members: PICK_MEMBERS,
+      items: [],
+      budgets,
+      game: makeGame(1, 1251),
+    });
+    assert.equal(adamOver.ok, false);
+    if (!adamOver.ok) {
+      assert.equal(adamOver.status, 409);
+      assert.equal(adamOver.rejected, "over-budget-cap");
+      assert.match(adamOver.error, /your 50% wheel cap \(12\.50 max on 25\.00/);
+    }
+    // The same game is fine for Mario, and his $50 is untouched by Adam's $25.
+    const marioOk = decideCartAdd({
+      requester: mario_,
+      members: PICK_MEMBERS,
+      items: [],
+      budgets,
+      game: makeGame(1, 5000),
+    });
+    assert.equal(marioOk.ok, true);
+  });
+
+  it("a non-owner sending pickedForSteamId64 is rejected and nothing is charged", () => {
+    const decision = decideCartAdd({
+      requester: adam_,
+      pickedForSteamId64: MARIO,
+      members: PICK_MEMBERS,
+      items: [],
+      budgets,
+      game: makeGame(1, 100),
+    });
+    assert.equal(decision.ok, false);
+    if (!decision.ok) {
+      assert.equal(decision.status, 400);
+      assert.equal(decision.rejected, "owner-only");
+    }
+  });
+
+  it("the owner can add for a member, charged to that member's cap", () => {
+    const decision = decideCartAdd({
+      requester: mario_,
+      pickedForSteamId64: ADAM,
+      members: PICK_MEMBERS,
+      items: [],
+      budgets,
+      game: makeGame(1, 1000),
+    });
+    assert.deepEqual(decision, {
+      ok: true,
+      steamId64: ADAM,
+      name: "Adam",
+      pickedForOther: true,
+    });
+    // ...and Adam's cap, not Mario's, limits it.
+    const tooMuch = decideCartAdd({
+      requester: mario_,
+      pickedForSteamId64: ADAM,
+      members: PICK_MEMBERS,
+      items: [makeItem(1, 1000, ADAM, "Adam")],
+      budgets,
+      game: makeGame(2, 500),
+    });
+    assert.equal(tooMuch.ok, false);
+    if (!tooMuch.ok) assert.match(tooMuch.error, /Adam's 50% wheel cap/);
+  });
+
+  it("a signed-in account that is not on the roster is told how to link, not silently refused", () => {
+    const decision = decideCartAdd({
+      requester: { steamId64: OUTSIDER, name: "Stranger", isOwner: false },
+      members: PICK_MEMBERS,
+      items: [],
+      budgets,
+      game: makeGame(1, 100),
+    });
+    assert.equal(decision.ok, false);
+    if (!decision.ok) {
+      assert.equal(decision.rejected, "no-budget");
+      assert.equal(decision.error, NOT_ON_ROSTER_MESSAGE);
+      assert.match(decision.error, /link that Steam account/);
+    }
+  });
+
+  it("free games and carts without budgets never need a budget", () => {
+    assert.equal(
+      decideCartAdd({
+        requester: { steamId64: OUTSIDER, name: "Stranger", isOwner: false },
+        members: PICK_MEMBERS,
+        items: [],
+        budgets: {},
+        game: makeGame(1, 999),
+      }).ok,
+      true
+    );
+  });
+});
+
+describe("Discord Activity: a participant's add is charged to the participant", () => {
+  // Stand-in for steamfam.discord_links: Discord user -> linked SteamID64.
+  const LAUNCHER_DISCORD = "100000000000000001"; // Mario launched the Activity
+  const PARTICIPANT_DISCORD = "100000000000000002"; // Adam joined it
+  const discordLinks: Record<string, { steam_id64: string }> = {
+    [LAUNCHER_DISCORD]: { steam_id64: MARIO },
+    [PARTICIPANT_DISCORD]: { steam_id64: ` ${ADAM} ` },
+  };
+  // The Activity auth route signs each participant's own session from their own link row;
+  // the cart route then uses only that session as the requester.
+  function sessionForDiscordUser(discordUserId: string) {
+    const steamId64 = steamIdFromDiscordLinkRow(discordLinks[discordUserId] ?? null);
+    return steamId64 ? { steamId64, personaName: steamId64 === ADAM ? "Adam" : "Mario" } : null;
+  }
+
+  it("resolves the participant's own SteamID64 from their Discord link", () => {
+    assert.equal(steamIdFromDiscordLinkRow(discordLinks[PARTICIPANT_DISCORD]), ADAM);
+    assert.equal(steamIdFromDiscordLinkRow(null), null);
+    assert.equal(steamIdFromDiscordLinkRow({ steam_id64: "" }), null);
+    assert.equal(steamIdFromDiscordLinkRow({ steam_id64: "not-a-sid" }), null);
+  });
+
+  it("charges Adam's cap when Adam adds from inside Mario's Activity", () => {
+    const session = sessionForDiscordUser(PARTICIPANT_DISCORD);
+    assert.ok(session);
+    const decision = decideCartAdd({
+      requester: { steamId64: session.steamId64, name: session.personaName, isOwner: false },
+      members: PICK_MEMBERS,
+      items: [],
+      budgets: { [MARIO]: 10000, [ADAM]: 2500 },
+      game: makeGame(3, 1000),
+    });
+    assert.ok(decision.ok);
+    assert.equal(decision.steamId64, ADAM);
+    assert.notEqual(decision.steamId64, MARIO);
+
+    const summary = summarizeCartBudgets(
+      [makeItem(3, 1000, decision.steamId64, decision.name)],
+      FAMILY,
+      { [MARIO]: 10000, [ADAM]: 2500 }
+    );
+    assert.equal(adam(summary).remainingCents, 250);
+    assert.equal(mario(summary).remainingCents, 5000);
+  });
+
+  it("an unlinked participant gets no session, so nothing can be charged to anyone", () => {
+    assert.equal(sessionForDiscordUser("100000000000000003"), null);
   });
 });

@@ -177,24 +177,29 @@ export interface CartPickMember {
   name: string;
 }
 
+export type CartPickRejection = "owner-only" | "not-a-member";
+
 export type CartPickActor =
   | { ok: true; steamId64: string; name: string; pickedForOther: boolean }
-  | { ok: false; status: 400; error: string };
+  | { ok: false; status: 400; error: string; rejected: CartPickRejection };
 
 /**
- * Decides whose wheel cap a new cart pick is charged to. Without `pickedForSteamId64` (or
- * when it is the requester) it is the signed-in user, as before. Otherwise the target must
- * be an active member of this family; the pick is then recorded as theirs, so their own 50%
- * cap applies and removing it later frees their allowance, not the requester's.
+ * Decides whose wheel cap a new cart pick is charged to. Picks follow the login: without
+ * `pickedForSteamId64` (or when it is the requester) it is the signed-in user. Only the
+ * family owner may add a game for someone else (a member who isn't signed in), and the
+ * target must be an active member of this family; the pick is then recorded as theirs, so
+ * their own 50% cap applies and removing it later frees their allowance, not the owner's.
  * The caller must already have checked that the requester may edit this family's cart.
  */
 export function resolveCartPickActor(opts: {
   requesterSteamId64: string;
   requesterName: string;
+  requesterIsOwner: boolean;
   pickedForSteamId64?: string;
   members: readonly CartPickMember[];
 }): CartPickActor {
-  const { requesterSteamId64, requesterName, pickedForSteamId64, members } = opts;
+  const { requesterSteamId64, requesterName, requesterIsOwner, pickedForSteamId64, members } =
+    opts;
   if (!pickedForSteamId64 || pickedForSteamId64 === requesterSteamId64) {
     return {
       ok: true,
@@ -203,15 +208,25 @@ export function resolveCartPickActor(opts: {
       pickedForOther: false,
     };
   }
+  // 400, not 403: the client treats 401/403 as "this device cannot use the shared cart"
+  // and falls back to a local cart, which must not happen for a refused pick.
+  if (!requesterIsOwner) {
+    return {
+      ok: false,
+      status: 400,
+      rejected: "owner-only",
+      error:
+        "Picks count against whoever is signed in. Only the family owner can add a game for another member.",
+    };
+  }
   const member = members.find((m) => m.steamId64 === pickedForSteamId64);
   if (!member) {
     return {
       ok: false,
-      // 400, not 403: the client treats 401/403 as "this device cannot use the shared
-      // cart" and falls back to a local cart, which must not happen for a bad pick.
       status: 400,
+      rejected: "not-a-member",
       error:
-        "That player is not a member of this family, so you cannot pick games for them.",
+        "That player is not a member of this family, so you cannot add games for them.",
     };
   }
   return {
@@ -220,6 +235,68 @@ export function resolveCartPickActor(opts: {
     name: member.name.trim() || "Member",
     pickedForOther: true,
   };
+}
+
+export type CartAddDecision =
+  | { ok: true; steamId64: string; name: string; pickedForOther: boolean }
+  | {
+      ok: false;
+      status: 400 | 409;
+      error: string;
+      rejected: CartPickRejection | "no-budget" | "over-budget-cap";
+    };
+
+/** Shown when a signed-in account has no place on the family roster (so no budget). */
+export const NOT_ON_ROSTER_MESSAGE =
+  "Your signed-in Steam account isn't on this family's roster, so it has no wheel budget. Ask the family owner to add your Steam profile, or sign in with the Steam account that is listed (in Discord, link that Steam account to your Discord first).";
+
+function formatPlainCents(cents: number): string {
+  return (cents / 100).toFixed(2);
+}
+
+/**
+ * Everything the cart PUT route decides before saving an add: who it is charged to (the
+ * signed-in requester, or a member the owner adds for) and whether that member's 50% cap
+ * allows it. `requester` is the identity from the session cookie only (web Steam/Discord
+ * login or the Discord Activity participant), never from the request body.
+ */
+export function decideCartAdd(opts: {
+  requester: { steamId64: string; name: string; isOwner: boolean };
+  pickedForSteamId64?: string;
+  members: readonly CartPickMember[];
+  items: readonly FamilyCartItem[];
+  budgets: CartBudgetsMap;
+  game: Pick<EnrichedStoreGame, "appid" | "isFree" | "finalPriceCents">;
+}): CartAddDecision {
+  const { requester, pickedForSteamId64, members, items, budgets, game } = opts;
+  const actor = resolveCartPickActor({
+    requesterSteamId64: requester.steamId64,
+    requesterName: requester.name,
+    requesterIsOwner: requester.isOwner,
+    pickedForSteamId64,
+    members,
+  });
+  if (!actor.ok) {
+    return { ok: false, status: actor.status, error: actor.error, rejected: actor.rejected };
+  }
+
+  const check = canAddGameUnderBudget(items, budgets, actor.steamId64, game, actor.name);
+  if (check.allowed) return actor;
+
+  let error: string;
+  if (check.reason === "no-budget") {
+    if (actor.pickedForOther) {
+      error = `${actor.name} has no wheel budget yet. Set it before adding paid games for them.`;
+    } else if (!members.some((m) => m.steamId64 === actor.steamId64)) {
+      error = NOT_ON_ROSTER_MESSAGE;
+    } else {
+      error = "Set your wheel budget first before adding paid games.";
+    }
+  } else {
+    const whose = actor.pickedForOther ? `${actor.name}'s` : "your";
+    error = `Exceeds ${whose} 50% wheel cap (${formatPlainCents(check.capCents)} max on ${formatPlainCents(check.budgetCents)} budget — ${formatPlainCents(check.remainingCents)} left).`;
+  }
+  return { ok: false, status: 409, error, rejected: check.reason };
 }
 
 /** True when at least one member has contributed a positive budget. */

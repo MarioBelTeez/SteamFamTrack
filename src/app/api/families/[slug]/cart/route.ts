@@ -1,9 +1,8 @@
 import { NextRequest, NextResponse } from "next/server";
 import {
-  canAddGameUnderBudget,
+  decideCartAdd,
   parseBudgetPatch,
   parsePickedForSteamId64,
-  resolveCartPickActor,
 } from "@/lib/cart-budget";
 import {
   getSteamUserFromRequest,
@@ -142,7 +141,9 @@ export async function PUT(req: NextRequest, context: RouteContext) {
     );
   }
 
-  // Optional: a member adding picks for someone else on a sale night ("Picking for").
+  // Picks are charged to whoever is signed in (the session cookie: web Steam or Discord login,
+  // or the Discord Activity participant). Only the owner may name another member, for
+  // someone who isn't signed in; resolveCartPickActor refuses it for everyone else.
   const pickedFor = parsePickedForSteamId64(body);
   if (!pickedFor.ok) {
     return NextResponse.json(
@@ -152,49 +153,33 @@ export async function PUT(req: NextRequest, context: RouteContext) {
   }
 
   try {
-    // Whose 50% cap the pick is charged to, and who it is recorded as added by.
-    let actor = { steamId64: access.steamId64, name: access.personaName, pickedForOther: false };
-    if (mutation.inCart && pickedFor.steamId64) {
-      const resolved = resolveCartPickActor({
-        requesterSteamId64: access.steamId64,
-        requesterName: access.personaName,
-        pickedForSteamId64: pickedFor.steamId64,
-        members: await listCartPickMembers(access.db, access.familyId),
-      });
-      if (!resolved.ok) {
-        return NextResponse.json(
-          { error: resolved.error, rejected: "not-a-member" },
-          { status: resolved.status }
-        );
-      }
-      actor = resolved;
-    }
-
+    // Who the pick is recorded as added by (and whose 50% cap it counts against).
+    let actor = { steamId64: access.steamId64, name: access.personaName };
     if (mutation.inCart) {
-      const [currentItems, budgets] = await Promise.all([
+      const [currentItems, budgets, members] = await Promise.all([
         listCartItems(access.db, access.familyId),
         listCartBudgets(access.db, access.familyId),
+        listCartPickMembers(access.db, access.familyId),
       ]);
-      const check = canAddGameUnderBudget(
-        currentItems,
+      const decision = decideCartAdd({
+        requester: {
+          steamId64: access.steamId64,
+          name: access.personaName,
+          isOwner: access.userRole === "owner",
+        },
+        pickedForSteamId64: pickedFor.steamId64,
+        members,
+        items: currentItems,
         budgets,
-        actor.steamId64,
-        mutation.game,
-        actor.name
-      );
-      if (!check.allowed) {
-        const whose = actor.pickedForOther ? `${actor.name}'s` : "your";
-        const message =
-          check.reason === "no-budget"
-            ? actor.pickedForOther
-              ? `${actor.name} has no wheel budget yet. Set it before adding paid games for them.`
-              : "Set your wheel budget contribution first before adding paid games."
-            : `Exceeds ${whose} 50% wheel cap (${(check.capCents / 100).toFixed(2)} max on ${(check.budgetCents / 100).toFixed(2)} budget — ${(check.remainingCents / 100).toFixed(2)} left).`;
+        game: mutation.game,
+      });
+      if (!decision.ok) {
         return NextResponse.json(
-          { error: message, rejected: check.reason },
-          { status: 409 }
+          { error: decision.error, rejected: decision.rejected },
+          { status: decision.status }
         );
       }
+      actor = { steamId64: decision.steamId64, name: decision.name };
     }
 
     const result = await setCartRow(
