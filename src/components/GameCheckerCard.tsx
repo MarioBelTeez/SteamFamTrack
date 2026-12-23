@@ -529,6 +529,25 @@ export function GameCheckerCard({
     });
   }, []);
 
+  const budgetMembers = useMemo(
+    () =>
+      activeLibraries.map((lib) => ({
+        memberId: lib.member.id,
+        steamId64: lib.steamId64,
+        name: lib.personaName || lib.member.name,
+      })),
+    [activeLibraries]
+  );
+
+  // Shared carts charge whoever is signed in, so find that account on the roster.
+  const viewerMember = useMemo(
+    () =>
+      currentUserSteamId64
+        ? budgetMembers.find((m) => m.steamId64 === currentUserSteamId64)
+        : undefined,
+    [budgetMembers, currentUserSteamId64]
+  );
+
   const regionCurrency = STEAM_REGIONS[region].currency;
   const {
     items: cartItems,
@@ -551,52 +570,64 @@ export function GameCheckerCard({
     userSteamId64: currentUserSteamId64,
     currency: regionCurrency,
     enforceBudgetCap: eventMode,
+    userOnRoster: budgetMembers.length > 0 ? Boolean(viewerMember) : undefined,
+    isOwner: familyRole === "owner",
   });
 
-  const budgetMembers = useMemo(
-    () =>
-      activeLibraries.map((lib) => ({
-        memberId: lib.member.id,
-        steamId64: lib.steamId64,
-        name: lib.personaName || lib.member.name,
-      })),
-    [activeLibraries]
-  );
+  // Whose 50% wheel cap a new pick is charged to.
+  //  - Shared (saved-family) cart: whoever is signed in (web Steam/Discord login, or the
+  //    Discord Activity participant). The server decides from the session, not from us.
+  //  - The family owner may switch to adding for a member who isn't signed in (secondary).
+  //  - Local cart (no login): the "adding as" member chosen on this device.
+  const isFamilyOwner = cartShared && familyRole === "owner";
+  const viewerKey = cartShared && viewerMember ? budgetKeyForMember(viewerMember) : undefined;
 
-  // "Picking for": whose 50% wheel cap a new pick is charged to. On a sale night one person
-  // often adds everyone's picks from their own screen, so in Event Mode (and always in a
-  // local cart) they choose the member. The shared cart needs a Steam account per member.
-  const pickableMembers = useMemo(
-    () =>
-      cartShared
-        ? budgetMembers.filter((m) => /^\d{17}$/.test(m.steamId64 ?? ""))
-        : budgetMembers,
-    [cartShared, budgetMembers]
-  );
-  const [selectedActorKey, setSelectedActorKey] = useState<string>("");
-  const effectiveActor = useMemo(() => {
-    if (pickableMembers.length === 0) return null;
+  const [localActorKey, setLocalActorKey] = useState<string>("");
+  const localActor = useMemo(() => {
+    if (cartShared || budgetMembers.length === 0) return null;
     const chosen =
-      pickableMembers.find((m) => budgetKeyForMember(m) === selectedActorKey) ??
-      pickableMembers.find(
+      budgetMembers.find((m) => budgetKeyForMember(m) === localActorKey) ??
+      budgetMembers.find(
         (m) => Boolean(currentUserSteamId64) && m.steamId64 === currentUserSteamId64
       ) ??
-      pickableMembers[0];
+      budgetMembers[0];
     return { key: budgetKeyForMember(chosen), name: chosen.name };
-  }, [pickableMembers, selectedActorKey, currentUserSteamId64]);
-  // Shared carts outside Event Mode keep charging the signed-in user, as before.
-  const pickingForActive = cartShared ? eventMode : true;
-  const actorKeyForUi = pickingForActive ? effectiveActor?.key : undefined;
+  }, [cartShared, budgetMembers, localActorKey, currentUserSteamId64]);
+
+  // Owner only: members (other than the owner) with a Steam account the pick can be saved to.
+  // Who has never signed in is not recorded anywhere, so every other member is offered.
+  const ownerProxyOptions = useMemo(
+    () =>
+      isFamilyOwner
+        ? budgetMembers
+            .filter(
+              (m) =>
+                /^\d{17}$/.test(m.steamId64 ?? "") && m.steamId64 !== currentUserSteamId64
+            )
+            .map((m) => ({ key: m.steamId64 as string, name: m.name }))
+        : [],
+    [isFamilyOwner, budgetMembers, currentUserSteamId64]
+  );
+  const [ownerProxyKey, setOwnerProxyKey] = useState<string | null>(null);
+  const ownerProxy =
+    eventMode && ownerProxyKey
+      ? (ownerProxyOptions.find((o) => o.key === ownerProxyKey) ?? null)
+      : null;
+
+  const chargedKey = cartShared ? (ownerProxy?.key ?? viewerKey) : localActor?.key;
 
   const toggleCart = useCallback(
     (game: EnrichedStoreGame) => {
-      if (pickingForActive && effectiveActor) {
-        rawToggleCart(game, effectiveActor);
+      if (cartShared) {
+        if (ownerProxy) rawToggleCart(game, ownerProxy);
+        else rawToggleCart(game);
+      } else if (localActor) {
+        rawToggleCart(game, localActor);
       } else {
         rawToggleCart(game);
       }
     },
-    [pickingForActive, effectiveActor, rawToggleCart]
+    [cartShared, ownerProxy, localActor, rawToggleCart]
   );
 
   const budgetSummary = useMemo(
@@ -2340,9 +2371,22 @@ export function GameCheckerCard({
               budgetRejectTick={budgetRejectTick}
               currentUserSteamId64={currentUserSteamId64}
               avatarById={avatarById}
-              actorKey={actorKeyForUi}
-              pickableKeys={pickableMembers.map((m) => budgetKeyForMember(m))}
-              onSelectActor={setSelectedActorKey}
+              viewerKey={viewerKey}
+              chargedKey={chargedKey}
+              localActor={
+                localActor && budgetMembers.length > 1
+                  ? { key: localActor.key, onSelect: setLocalActorKey }
+                  : undefined
+              }
+              ownerProxy={
+                ownerProxyOptions.length > 0
+                  ? {
+                      options: ownerProxyOptions,
+                      selectedKey: ownerProxy?.key ?? null,
+                      onSelect: setOwnerProxyKey,
+                    }
+                  : undefined
+              }
               onSetBudget={setCartBudget}
               onClearBudgets={clearCartBudgets}
             />
@@ -2544,21 +2588,28 @@ export function GameCheckerCard({
                 key: m.key,
                 name: m.name,
                 budgetCents: m.budgetCents,
+                capCents: m.capCents,
                 remainingCents: m.remainingCents,
                 overCapCents: m.overCapCents,
               }))
             : undefined
         }
-        actorKey={eventMode ? actorKeyForUi : undefined}
-        actorOptions={
-          eventMode && pickableMembers.length > 1
-            ? pickableMembers.map((m) => ({
+        selfKey={cartShared ? viewerKey : localActor?.key}
+        selfIsViewer={cartShared}
+        localActorOptions={
+          eventMode && !cartShared && budgetMembers.length > 1
+            ? budgetMembers.map((m) => ({
                 key: budgetKeyForMember(m),
                 name: m.name,
               }))
             : undefined
         }
-        onSelectActor={setSelectedActorKey}
+        onSelectLocalActor={setLocalActorKey}
+        proxyFor={
+          eventMode && ownerProxy
+            ? { ...ownerProxy, onStop: () => setOwnerProxyKey(null) }
+            : undefined
+        }
         budgetRejectTick={budgetRejectTick}
         spinLabel={liveSpinEnabled ? "Spin live" : "Spin all"}
         onClear={clearCart}

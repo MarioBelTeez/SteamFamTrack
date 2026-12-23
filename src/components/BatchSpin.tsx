@@ -77,14 +77,21 @@ export interface CartBarAllowance {
   key: string;
   name: string;
   budgetCents: number;
+  capCents: number;
   remainingCents: number;
   overCapCents: number;
 }
 
-function allowanceText(a: CartBarAllowance, currency: string): string {
-  if (a.budgetCents <= 0) return `${a.name} no budget`;
-  if (a.overCapCents > 0) return `${a.name} over by ${formatMoney(a.overCapCents, currency)}`;
-  return `${a.name} ${formatMoney(a.remainingCents, currency)} left`;
+function allowanceLeft(a: CartBarAllowance, currency: string): string {
+  if (a.budgetCents <= 0) return "no budget";
+  if (a.overCapCents > 0) return `over by ${formatMoney(a.overCapCents, currency)}`;
+  return `${formatMoney(a.remainingCents, currency)} left`;
+}
+
+function allowanceOf(a: CartBarAllowance, currency: string): string {
+  if (a.budgetCents <= 0) return "no budget set";
+  if (a.overCapCents > 0) return `over by ${formatMoney(a.overCapCents, currency)}`;
+  return `${formatMoney(a.remainingCents, currency)} of ${formatMoney(a.capCents, currency)} left`;
 }
 
 export function CartBar({
@@ -92,9 +99,11 @@ export function CartBar({
   currency,
   canSpin,
   allowances,
-  actorKey,
-  actorOptions,
-  onSelectActor,
+  selfKey,
+  selfIsViewer = false,
+  localActorOptions,
+  onSelectLocalActor,
+  proxyFor,
   budgetRejectTick = 0,
   spinLabel = "Spin all",
   onClear,
@@ -106,11 +115,15 @@ export function CartBar({
   canSpin: boolean;
   /** Each member's own remaining 50% allowance (no pooled cap: caps are per member). */
   allowances?: CartBarAllowance[];
-  /** Member new picks are charged to. */
-  actorKey?: string;
-  /** Members that can be picked for; a selector shows when there are 2 or more. */
-  actorOptions?: { key: string; name: string }[];
-  onSelectActor?: (key: string) => void;
+  /** Whose allowance leads: the signed-in member (shared) or "adding as" member (local). */
+  selfKey?: string;
+  /** Shared cart: label the leading allowance "You" (picks follow the login). */
+  selfIsViewer?: boolean;
+  /** Local (unsaved) carts only: who this device adds picks as. */
+  localActorOptions?: { key: string; name: string }[];
+  onSelectLocalActor?: (key: string) => void;
+  /** The family owner is adding for a member who isn't signed in. */
+  proxyFor?: { key: string; name: string; onStop: () => void };
   budgetRejectTick?: number;
   spinLabel?: string;
   onClear: () => void;
@@ -123,16 +136,20 @@ export function CartBar({
   );
   if (cart.length === 0) return null;
 
-  // The member being picked for first, then everyone else.
-  const orderedAllowances = allowances
-    ? [...allowances].sort(
-        (a, b) => Number(b.key === actorKey) - Number(a.key === actorKey)
-      )
-    : [];
-  const allowanceSummary = orderedAllowances
-    .map((a) => allowanceText(a, currency))
+  const self = allowances?.find((a) => a.key === selfKey);
+  const others = allowances?.filter((a) => a.key !== selfKey) ?? [];
+  const selfLabel = selfIsViewer ? "You" : self?.name;
+  const proxyAllowance = proxyFor ? allowances?.find((a) => a.key === proxyFor.key) : undefined;
+  const showLocalSelect = Boolean(
+    localActorOptions && localActorOptions.length > 1 && onSelectLocalActor
+  );
+  const showAllowanceRow = Boolean(allowances && allowances.length > 0) || showLocalSelect;
+  const allowanceSummary = [
+    self && selfLabel ? `${selfLabel}: ${allowanceOf(self, currency)}` : "",
+    ...others.map((a) => `${a.name} ${allowanceLeft(a, currency)}`),
+  ]
+    .filter(Boolean)
     .join(" · ");
-  const actorName = actorOptions?.find((o) => o.key === actorKey)?.name;
 
   return (
     <div className="fixed inset-x-0 bottom-0 z-40 px-3 pb-3 sm:px-6 sm:pb-5 pointer-events-none">
@@ -198,26 +215,25 @@ export function CartBar({
             </button>
           </div>
 
-          {(orderedAllowances.length > 0 || (actorOptions && actorOptions.length > 1)) && (
+          {showAllowanceRow && (
             <div
               key={budgetRejectTick > 0 ? `allow-${budgetRejectTick}` : "allow-0"}
-              className={`basis-full flex min-w-0 items-center gap-2 border-t border-bt-border/70 pt-2 font-mono text-[11px] tabular-nums ${
+              className={`basis-full flex min-w-0 flex-wrap items-center gap-x-3 gap-y-1 border-t border-bt-border/70 pt-2 font-mono text-[11px] tabular-nums ${
                 budgetRejectTick > 0 ? "sft-shake-red" : ""
               }`}
             >
-              {actorOptions && actorOptions.length > 1 && onSelectActor && (
+              {showLocalSelect && localActorOptions && onSelectLocalActor && (
                 <label className="inline-flex shrink-0 items-center gap-1.5 text-bt-muted">
                   <span className="font-sans uppercase tracking-wider text-[10px]">
-                    Picking for
+                    Adding as
                   </span>
                   <select
-                    value={actorKey ?? ""}
-                    onChange={(e) => onSelectActor(e.target.value)}
-                    aria-label="Picking for"
-                    title={actorName ? `New picks count against ${actorName}'s 50%` : undefined}
+                    value={selfKey ?? ""}
+                    onChange={(e) => onSelectLocalActor(e.target.value)}
+                    aria-label="Adding as"
                     className="h-6 max-w-[9rem] border border-bt-border bg-bt-bg px-1.5 font-sans text-[11px] text-white outline-none focus:border-bt-red cursor-pointer"
                   >
-                    {actorOptions.map((o) => (
+                    {localActorOptions.map((o) => (
                       <option key={o.key} value={o.key}>
                         {o.name}
                       </option>
@@ -225,23 +241,37 @@ export function CartBar({
                   </select>
                 </label>
               )}
-              {orderedAllowances.length > 0 && (
+              {proxyFor && (
+                <span className="inline-flex shrink-0 items-center gap-1.5 border border-amber-400/60 bg-amber-400/10 px-1.5 py-0.5 font-sans text-amber-200">
+                  Adding for {proxyFor.name}
+                  {proxyAllowance ? `: ${allowanceOf(proxyAllowance, currency)}` : ""}
+                  <button
+                    type="button"
+                    onClick={proxyFor.onStop}
+                    aria-label="Back to adding as me"
+                    title="Back to adding as me"
+                    className="inline-flex items-center text-amber-200 hover:text-white cursor-pointer"
+                  >
+                    <X className="h-3 w-3" />
+                  </button>
+                </span>
+              )}
+              {self && selfLabel && (
+                <span
+                  className={`shrink-0 text-[13px] font-semibold ${
+                    self.overCapCents > 0 ? "text-amber-300" : "text-white"
+                  }`}
+                >
+                  {selfLabel}: {allowanceOf(self, currency)}
+                </span>
+              )}
+              {others.length > 0 && (
                 <p className="min-w-0 truncate text-bt-muted" title={allowanceSummary}>
-                  {orderedAllowances.map((a, i) => (
+                  {others.map((a, i) => (
                     <span key={a.key}>
                       {i > 0 && <span className="text-bt-dim"> · </span>}
-                      <span
-                        className={
-                          a.key === actorKey
-                            ? a.overCapCents > 0
-                              ? "text-amber-300 font-semibold"
-                              : "text-white font-semibold"
-                            : a.overCapCents > 0
-                              ? "text-amber-300"
-                              : undefined
-                        }
-                      >
-                        {allowanceText(a, currency)}
+                      <span className={a.overCapCents > 0 ? "text-amber-300" : undefined}>
+                        {a.name} {allowanceLeft(a, currency)}
                       </span>
                     </span>
                   ))}

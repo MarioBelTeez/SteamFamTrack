@@ -3,6 +3,9 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
   canAddGameUnderBudget,
+  hasActiveBudgets,
+  itemPriceCents,
+  NOT_ON_ROSTER_MESSAGE,
   parseCartBudgets,
   roundBudgetToStep,
   type CartBudgetsMap,
@@ -86,6 +89,13 @@ export function useFamilyCart(opts: {
   userSteamId64?: string;
   currency?: string;
   enforceBudgetCap?: boolean;
+  /**
+   * Shared carts: whether the signed-in Steam account is on the family roster (undefined
+   * while unknown). Off the roster there is no budget to charge, so paid adds explain why.
+   */
+  userOnRoster?: boolean;
+  /** The signed-in user owns the family (can add for a member who isn't signed in). */
+  isOwner?: boolean;
 }): {
   items: FamilyCartItem[];
   games: EnrichedStoreGame[];
@@ -94,6 +104,10 @@ export function useFamilyCart(opts: {
   error: string | null;
   budgetRejectTick: number;
   clearError: () => void;
+  /**
+   * Adds or removes a game. Shared carts charge the signed-in user; `actor` is only for a
+   * local cart ("adding as") or the owner adding for a member who isn't signed in.
+   */
   toggle: (game: EnrichedStoreGame, actor?: { key?: string; name?: string }) => void;
   remove: (appid: number) => void;
   /** Takes out only these games (used after claims), leaving anything added meanwhile. */
@@ -109,6 +123,8 @@ export function useFamilyCart(opts: {
     userSteamId64,
     currency,
     enforceBudgetCap = true,
+    userOnRoster,
+    isOwner = false,
   } = opts;
   const [fellBack, setFellBack] = useState(false);
   const shared = Boolean(familySlug) && canEditFamilyCart(role) && !fellBack;
@@ -219,7 +235,8 @@ export function useFamilyCart(opts: {
         } else {
           if (
             data.rejected === "over-budget-cap" ||
-            data.rejected === "no-budget"
+            data.rejected === "no-budget" ||
+            data.rejected === "owner-only"
           ) {
             setBudgetRejectTick((t) => t + 1);
           }
@@ -251,6 +268,30 @@ export function useFamilyCart(opts: {
       );
       const effectiveKey = actor?.key ?? userSteamId64 ?? "";
       const effectiveName = actor?.name ?? userName ?? "Someone";
+      const whose = actor ? `${effectiveName}'s` : "your";
+
+      // Shared cart, picking as yourself: the pick follows the login, so there must be one
+      // that is on this family's roster before a paid game can count against a budget.
+      if (
+        shared &&
+        enforceBudgetCap &&
+        !actor &&
+        !alreadyInCart &&
+        hasActiveBudgets(budgetsRef.current) &&
+        itemPriceCents(game) > 0
+      ) {
+        const problem = !userSteamId64
+          ? "Sign in with Steam or Discord so your picks count against your own budget."
+          : userOnRoster === false
+            ? NOT_ON_ROSTER_MESSAGE +
+              (isOwner ? " As the owner you can also use 'Add for a member who isn't signed in' in the Cart tab." : "")
+            : null;
+        if (problem) {
+          setBudgetRejectTick((t) => t + 1);
+          setError(problem);
+          return;
+        }
+      }
 
       if (enforceBudgetCap && !alreadyInCart && effectiveKey) {
         const check = canAddGameUnderBudget(
@@ -264,11 +305,13 @@ export function useFamilyCart(opts: {
           setBudgetRejectTick((t) => t + 1);
           if (check.reason === "no-budget") {
             setError(
-              `Set ${effectiveName}'s wheel budget first before adding paid games.`
+              actor
+                ? `Set ${effectiveName}'s wheel budget first before adding paid games.`
+                : "Set your wheel budget first before adding paid games."
             );
           } else {
             setError(
-              `Over ${effectiveName}'s 50% wheel cap (${formatCentsFallback(check.capCents, currency)} max on ${formatCentsFallback(check.budgetCents, currency)} budget — ${formatCentsFallback(check.remainingCents, currency)} left).`
+              `Over ${whose} 50% wheel cap (${formatCentsFallback(check.capCents, currency)} max on ${formatCentsFallback(check.budgetCents, currency)} budget — ${formatCentsFallback(check.remainingCents, currency)} left).`
             );
           }
           return;
@@ -291,12 +334,14 @@ export function useFamilyCart(opts: {
       commit(next.items);
       if (shared) {
         // Say what we want (in or out), not "flip it": the server's copy may differ from ours.
-        // When picking for another member, say who, so the server charges their 50% cap.
+        // The server charges the signed-in user; only the owner names someone else (a member
+        // who isn't signed in), and the server refuses that from anyone else.
         const pickedForSteamId64 =
           next.added &&
-          /^\d{17}$/.test(effectiveKey) &&
-          effectiveKey !== userSteamId64
-            ? effectiveKey
+          actor?.key &&
+          /^\d{17}$/.test(actor.key) &&
+          actor.key !== userSteamId64
+            ? actor.key
             : undefined;
         void send({
           method: "PUT",
@@ -304,7 +349,17 @@ export function useFamilyCart(opts: {
         });
       } else saveLocal(next.items);
     },
-    [shared, userName, userSteamId64, currency, enforceBudgetCap, commit, send]
+    [
+      shared,
+      userName,
+      userSteamId64,
+      currency,
+      enforceBudgetCap,
+      userOnRoster,
+      isOwner,
+      commit,
+      send,
+    ]
   );
 
   const setBudget = useCallback(
