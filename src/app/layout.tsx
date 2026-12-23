@@ -40,8 +40,9 @@ const siteUrl =
 
 const siteTitle =
   "SteamFamTrack — Steam Family Tracker, Share Checker & Library Analyzer";
+// Kept under ~155 characters so search results show it whole.
 const siteDescription =
-  "Free Steam Family tracker & share checker. Compare Steam Family game contributions, library overlap, regional value shares, Category 62 eligibility, 1-year slot cooldowns, and Discord bot stats.";
+  "Free Steam Family tracker and share checker. See who carries your shared library, which games you can share, when seats unlock, and spin for who buys next.";
 
 export const metadata: Metadata = {
   metadataBase: new URL(siteUrl),
