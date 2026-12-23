@@ -2,6 +2,8 @@ import { NextRequest, NextResponse } from "next/server";
 import {
   canAddGameUnderBudget,
   parseBudgetPatch,
+  parsePickedForSteamId64,
+  resolveCartPickActor,
 } from "@/lib/cart-budget";
 import {
   getSteamUserFromRequest,
@@ -16,6 +18,7 @@ import {
   clearCartBudgets,
   listCartBudgets,
   listCartItems,
+  listCartPickMembers,
   removeCartRows,
   setCartBudget,
   setCartRow,
@@ -139,7 +142,34 @@ export async function PUT(req: NextRequest, context: RouteContext) {
     );
   }
 
+  // Optional: a member adding picks for someone else on a sale night ("Picking for").
+  const pickedFor = parsePickedForSteamId64(body);
+  if (!pickedFor.ok) {
+    return NextResponse.json(
+      { error: "pickedForSteamId64 must be a 17-digit SteamID64." },
+      { status: 400 }
+    );
+  }
+
   try {
+    // Whose 50% cap the pick is charged to, and who it is recorded as added by.
+    let actor = { steamId64: access.steamId64, name: access.personaName, pickedForOther: false };
+    if (mutation.inCart && pickedFor.steamId64) {
+      const resolved = resolveCartPickActor({
+        requesterSteamId64: access.steamId64,
+        requesterName: access.personaName,
+        pickedForSteamId64: pickedFor.steamId64,
+        members: await listCartPickMembers(access.db, access.familyId),
+      });
+      if (!resolved.ok) {
+        return NextResponse.json(
+          { error: resolved.error, rejected: "not-a-member" },
+          { status: resolved.status }
+        );
+      }
+      actor = resolved;
+    }
+
     if (mutation.inCart) {
       const [currentItems, budgets] = await Promise.all([
         listCartItems(access.db, access.familyId),
@@ -148,15 +178,18 @@ export async function PUT(req: NextRequest, context: RouteContext) {
       const check = canAddGameUnderBudget(
         currentItems,
         budgets,
-        access.steamId64,
+        actor.steamId64,
         mutation.game,
-        access.personaName
+        actor.name
       );
       if (!check.allowed) {
+        const whose = actor.pickedForOther ? `${actor.name}'s` : "your";
         const message =
           check.reason === "no-budget"
-            ? "Set your wheel budget contribution first before adding paid games."
-            : `Exceeds your 50% wheel cap (${(check.capCents / 100).toFixed(2)} max on ${(check.budgetCents / 100).toFixed(2)} budget — ${(check.remainingCents / 100).toFixed(2)} left).`;
+            ? actor.pickedForOther
+              ? `${actor.name} has no wheel budget yet. Set it before adding paid games for them.`
+              : "Set your wheel budget contribution first before adding paid games."
+            : `Exceeds ${whose} 50% wheel cap (${(check.capCents / 100).toFixed(2)} max on ${(check.budgetCents / 100).toFixed(2)} budget — ${(check.remainingCents / 100).toFixed(2)} left).`;
         return NextResponse.json(
           { error: message, rejected: check.reason },
           { status: 409 }
@@ -169,8 +202,8 @@ export async function PUT(req: NextRequest, context: RouteContext) {
       access.familyId,
       mutation.game,
       mutation.inCart,
-      access.steamId64,
-      access.personaName
+      actor.steamId64,
+      actor.name
     );
     if (result.rejected === "full") {
       return NextResponse.json(

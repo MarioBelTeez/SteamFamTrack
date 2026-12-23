@@ -179,7 +179,7 @@ export interface CartPickMember {
 
 export type CartPickActor =
   | { ok: true; steamId64: string; name: string; pickedForOther: boolean }
-  | { ok: false; status: 403; error: string };
+  | { ok: false; status: 400; error: string };
 
 /**
  * Decides whose wheel cap a new cart pick is charged to. Without `pickedForSteamId64` (or
@@ -207,7 +207,9 @@ export function resolveCartPickActor(opts: {
   if (!member) {
     return {
       ok: false,
-      status: 403,
+      // 400, not 403: the client treats 401/403 as "this device cannot use the shared
+      // cart" and falls back to a local cart, which must not happen for a bad pick.
+      status: 400,
       error:
         "That player is not a member of this family, so you cannot pick games for them.",
     };

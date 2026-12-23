@@ -309,7 +309,7 @@ describe("resolveCartPickActor & parsePickedForSteamId64", () => {
     });
     assert.equal(res.ok, false);
     if (!res.ok) {
-      assert.equal(res.status, 403);
+      assert.equal(res.status, 400);
       assert.match(res.error, /not a member/);
     }
   });

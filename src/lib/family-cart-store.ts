@@ -2,12 +2,14 @@ import type { SteamFamDb } from "./family-access";
 import {
   parseCartBudgets,
   type CartBudgetsMap,
+  type CartPickMember,
 } from "./cart-budget";
 import {
   CART_MAX_ITEMS,
   parseCartItems,
   type FamilyCartItem,
 } from "./family-cart";
+import { parseSteamIdentifier } from "./steam";
 import type { EnrichedStoreGame } from "./steam-check";
 
 // Database access for the shared family cart. Callers check that the signed-in user may
@@ -36,6 +38,40 @@ export async function listCartItems(
       addedAt: row.added_at,
     }))
   );
+}
+
+/**
+ * Active (non-waitlist) members of the family that have a Steam account, read from the
+ * database, so "pick for" targets are never taken on trust from the request.
+ */
+export async function listCartPickMembers(
+  db: SteamFamDb,
+  familyId: string
+): Promise<CartPickMember[]> {
+  const { data, error } = await db
+    .from("family_members")
+    .select("display_name, steam_input, steam_id64, is_waitlist")
+    .eq("family_id", familyId);
+  if (error) fail("load family members", error.message);
+
+  const members: CartPickMember[] = [];
+  for (const row of data ?? []) {
+    if (row.is_waitlist) continue;
+    let steamId64 =
+      typeof row.steam_id64 === "string" && /^\d{17}$/.test(row.steam_id64)
+        ? row.steam_id64
+        : undefined;
+    if (!steamId64 && typeof row.steam_input === "string" && row.steam_input.trim()) {
+      const parsed = parseSteamIdentifier(row.steam_input);
+      if (parsed.type === "steamid64") steamId64 = parsed.value;
+    }
+    if (!steamId64) continue;
+    members.push({
+      steamId64,
+      name: typeof row.display_name === "string" ? row.display_name : "",
+    });
+  }
+  return members;
 }
 
 function isMissingBudgetTable(error: { code?: string; message?: string } | null): boolean {
