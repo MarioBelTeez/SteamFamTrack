@@ -432,18 +432,19 @@ export function FamilyDashboard({
     [initialFamily, loadSavedFamily]
   );
 
-  const syncDiscordActivitySession = useCallback(async (): Promise<DiscordActivityAuthResult | null> => {
+  /**
+   * Signs this Discord participant in through their own linked Steam account. Pass the
+   * account the page already has (or null for none) to skip the reload when it is unchanged.
+   */
+  const syncDiscordActivitySession = useCallback(async (
+    knownSteamId64?: string | null
+  ): Promise<DiscordActivityAuthResult | null> => {
     setDiscordActivityLoading(true);
     try {
       const { sdk, auth } = await authorizeDiscordActivity();
       discordSdkRef.current = sdk;
       if (auth.linked) {
         setDiscordUnlinked(null);
-        const meRes = await fetch("/api/me/families");
-        if (meRes.ok) {
-          const meData = (await meRes.json()) as MeFamiliesResponse;
-          applyMeFamiliesResponse(meData);
-        }
       } else if (auth.linkToken) {
         setDiscordUnlinked({
           username:
@@ -452,6 +453,16 @@ export function FamilyDashboard({
             "Discord User",
           linkToken: auth.linkToken,
         });
+      }
+      // The server just set (linked) or cleared (unlinked) the session for this Discord
+      // participant, so reload who we are when it changed: cart picks follow that account.
+      const verifiedSteamId64 = auth.linked ? (auth.user?.steamId64 ?? null) : null;
+      if (knownSteamId64 === undefined || verifiedSteamId64 !== knownSteamId64) {
+        const meRes = await fetch("/api/me/families");
+        if (meRes.ok) {
+          const meData = (await meRes.json()) as MeFamiliesResponse;
+          applyMeFamiliesResponse(meData);
+        }
       }
       return auth;
     } catch {
@@ -547,8 +558,11 @@ export function FamilyDashboard({
         applyMeFamiliesResponse(d);
         setMeLoaded(true);
         document.documentElement.removeAttribute(START_HOLD_ATTR);
-        if (inDiscord && !d?.user) {
-          void syncDiscordActivitySession();
+        // In the Activity, always confirm who this Discord participant is (silent, no
+        // prompt): a session left in this Discord client by another account must not be
+        // the one cart picks are charged to.
+        if (inDiscord) {
+          void syncDiscordActivitySession(d?.user?.steamId64 ?? null);
         }
       })
       .catch(() => {

@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
-import { upsertDiscordSteamLink } from "@/lib/discord-links";
+import { steamIdFromDiscordLinkRow, upsertDiscordSteamLink } from "@/lib/discord-links";
 import { checkRateLimit, getClientIp } from "@/lib/rate-limit";
 import {
   STEAM_SESSION_COOKIE,
@@ -169,8 +169,9 @@ export async function POST(req: NextRequest) {
     );
   }
 
-  const steamId64 =
-    typeof linkRow?.steam_id64 === "string" ? linkRow.steam_id64.trim() : "";
+  // This participant's own linked Steam account (never the user who launched the Activity):
+  // the session signed below is what the cart and every other family route charge to.
+  const steamId64 = steamIdFromDiscordLinkRow(linkRow) ?? "";
   const discordUsername =
     discordUser.username?.trim() ||
     discordUser.global_name?.trim() ||
@@ -178,7 +179,7 @@ export async function POST(req: NextRequest) {
 
   if (!steamId64) {
     const linkToken = signDiscordLinkToken(discordUser.id, { discordUsername });
-    return NextResponse.json(
+    const unlinked = NextResponse.json(
       {
         linked: false,
         discordUser: {
@@ -190,6 +191,13 @@ export async function POST(req: NextRequest) {
       },
       { status: 200, headers: { "Cache-Control": "no-store" } }
     );
+    // This Discord account has no Steam link: drop any session left in this Discord client by
+    // another account, so picks are never charged to someone other than this participant.
+    unlinked.cookies.set(STEAM_SESSION_COOKIE, "", {
+      ...buildSteamSessionCookieOptions(getPublicOrigin(req), true),
+      maxAge: 0,
+    });
+    return unlinked;
   }
 
   const steamUser = await fetchSteamUserProfile(steamId64);

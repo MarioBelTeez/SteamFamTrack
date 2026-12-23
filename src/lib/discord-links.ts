@@ -11,6 +11,19 @@ function isMissingColumnError(err: { message?: string; code?: string } | null): 
   );
 }
 
+/**
+ * The SteamID64 a `steamfam.discord_links` row points to, or null when the Discord account
+ * is not linked (or the row is malformed). The Discord Activity signs its session for this
+ * Steam account, so each participant's cart picks are charged to their own linked account.
+ */
+export function steamIdFromDiscordLinkRow(row: unknown): string | null {
+  if (!row || typeof row !== "object") return null;
+  const value = (row as { steam_id64?: unknown }).steam_id64;
+  if (typeof value !== "string") return null;
+  const trimmed = value.trim();
+  return /^\d{17}$/.test(trimmed) ? trimmed : null;
+}
+
 export async function getDiscordLinkBySteamId(
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   db: SupabaseClient<any, any, any>,
