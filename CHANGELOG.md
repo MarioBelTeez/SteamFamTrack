@@ -2,6 +2,18 @@
 
 All notable releases of **SteamFamTrack** (Web App, Discord Activity, and `SteamFT` Discord Bot) are documented here.
 
+## [v1.7.0] - 2026-12-23
+### Added
+- **Shared Family Cart & Spin Wheel:** Add games to one shared family cart, see who added each game, and spin an odds-sized wheel with profile pictures and live odds shifts between games.
+- **Event Mode & 50% Budget Cap:** Turn on Event Mode for sale nights so each member sets their own budget (in $5 steps) and can add games up to 50% of their budget contribution ($100 → $50, $25 → $12.50), keeping half the pot protected. Per-member remaining allowances show live in the cart bar with a bottom-right alert and shake feedback if a pick goes over cap.
+- **Live Synced Wheel Spins (Discord Activity Exclusive):** Launch SteamFT as a Discord Activity in a voice channel so everyone in the family watches the exact same wheel spin, respin, and claim live together.
+- **Kick + Lock Cooldown Seats:** Remove a kicked member from active contributions and libraries while keeping their 1-year Steam Family locked seat visible in the roster, seat count (6/6), and LFG open-seat checks until it unlocks.
+- **Replace Multiple Members in LFG:** Full families can now list to replace several members at once.
+
+### Changed
+- **Faster, Try-First Start Screen:** First-time visitors now see the start screen on first paint and can paste profiles to preview their family right away without signing in first.
+- **Consistent SteamFT Branding & Discord Activity Auth:** Streamlined naming to **SteamFT** across the site, and Discord Activity launches now re-verify the active Discord participant on every launch.
+
 ## [v1.6.1] - 2026-12-12
 ### Changed
 - **Family listings no longer wait on every member:** Only the owner has to be fully public to list open seats. Members who haven't confirmed through the invite link, or whose game details are private, keep their seat but their games are left out of the family's library until they confirm and go public. Unconfirmed members' libraries are never read.
