@@ -2100,7 +2100,7 @@ export function GameCheckerCard({
                 <span>
                   {hasAffiliatePartners()
                     ? "Affiliate disclosure: Partner store links inside game details may earn a small commission at no extra cost to you."
-                    : "SteamFamTrack is free and open source — tips help cover server and Steam API hosting."}
+                    : "SteamFT is free and open source — tips help cover server and Steam API hosting."}
                 </span>
                 {getTipJarUrl() && (
                   <a

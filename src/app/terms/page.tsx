@@ -5,7 +5,7 @@ import { ArrowLeft, FileText, Scale, ShieldAlert, Sparkles } from "lucide-react"
 export const metadata: Metadata = {
   title: "Terms of Service",
   description:
-    "Terms of Service for using the SteamFamTrack web dashboard, Discord bot, and Discord Activity.",
+    "Terms of Service for using the SteamFT web dashboard, Discord bot, and Discord Activity.",
 };
 
 export default function TermsPage() {
@@ -24,7 +24,7 @@ export default function TermsPage() {
             className="inline-flex items-center gap-2 font-condensed text-sm font-bold uppercase tracking-wider text-bt-muted hover:text-bt-red transition-colors"
           >
             <ArrowLeft className="h-4 w-4 text-bt-red" />
-            <span>Back to SteamFamTrack</span>
+            <span>Back to SteamFT</span>
           </Link>
           <span className="font-sans text-[11px] text-bt-dim font-medium">
             Terms of service
@@ -41,7 +41,7 @@ export default function TermsPage() {
             Terms of Service
           </h1>
           <p className="text-sm text-bt-muted max-w-2xl leading-relaxed">
-            By using the SteamFamTrack web application (
+            By using the SteamFT web application (
             <span className="font-mono text-white">steamft.com</span>), the
             SteamFT Discord bot, or the SteamFT Discord Activity, you agree to
             these Terms of Service.
@@ -53,11 +53,11 @@ export default function TermsPage() {
             <div className="flex items-center gap-2.5">
               <Sparkles className="h-4 w-4 text-bt-red shrink-0" />
               <h2 className="font-condensed text-lg font-bold uppercase tracking-wider text-white">
-                1. What SteamFamTrack Provides
+                1. What SteamFT Provides
               </h2>
             </div>
             <p className="text-sm text-bt-muted leading-relaxed">
-              SteamFamTrack is a free, open-source (AGPL-3.0) community utility
+              SteamFT is a free, open-source (AGPL-3.0) community utility
               built by{" "}
               <a
                 href="https://belteez.studio"
@@ -92,7 +92,7 @@ export default function TermsPage() {
                 <span className="font-semibold text-white">
                   Discord&apos;s Terms of Service &amp; Community Guidelines
                 </span>{" "}
-                when using SteamFamTrack.
+                when using SteamFT.
               </li>
               <li>
                 Do not abuse, scrape, flood, or attempt to bypass rate limits on
@@ -119,7 +119,7 @@ export default function TermsPage() {
               </h2>
             </div>
             <p className="text-sm text-bt-muted leading-relaxed">
-              SteamFamTrack is provided on an{" "}
+              SteamFT is provided on an{" "}
               <span className="font-semibold text-white">&ldquo;as-is&rdquo;</span>{" "}
               and{" "}
               <span className="font-semibold text-white">
@@ -142,7 +142,7 @@ export default function TermsPage() {
               </h2>
             </div>
             <p className="text-sm text-bt-muted leading-relaxed">
-              SteamFamTrack is{" "}
+              SteamFT is{" "}
               <span className="font-semibold text-white">
                 not affiliated with, endorsed by, or sponsored by Valve
                 Corporation or Discord Inc.

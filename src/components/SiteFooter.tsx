@@ -11,7 +11,7 @@ export function SiteFooter() {
     <footer className="relative z-10 mt-auto border-t border-bt-border bg-bt-surface/75">
       <div className="mx-auto w-full max-w-[1720px] px-4 sm:px-6 lg:px-8 py-4 flex flex-col md:flex-row md:items-center justify-between gap-3">
         <p className="font-sans text-[11px] text-bt-muted leading-relaxed">
-          SteamFamTrack is an independent, open-source community tool by{" "}
+          SteamFT is an independent, open-source community tool by{" "}
           <a
             href="https://belteez.studio"
             target="_blank"

@@ -39,7 +39,7 @@ const siteUrl =
   process.env.NEXT_PUBLIC_SITE_URL || "https://steamft.com";
 
 const siteTitle =
-  "SteamFamTrack — Steam Family Tracker, Share Checker & Library Analyzer";
+  "SteamFT — Steam Family Tracker, Share Checker & Library Analyzer";
 // Kept under ~155 characters so search results show it whole.
 const siteDescription =
   "Free Steam Family tracker and share checker. See who carries your shared library, which games you can share, when seats unlock, and spin for who buys next.";
@@ -48,7 +48,7 @@ export const metadata: Metadata = {
   metadataBase: new URL(siteUrl),
   title: {
     default: siteTitle,
-    template: "%s | SteamFamTrack",
+    template: "%s | SteamFT",
   },
   description: siteDescription,
   keywords: [
@@ -67,7 +67,7 @@ export const metadata: Metadata = {
   },
   openGraph: {
     type: "website",
-    siteName: "SteamFamTrack",
+    siteName: "SteamFT",
     title: siteTitle,
     description: siteDescription,
     url: "/",

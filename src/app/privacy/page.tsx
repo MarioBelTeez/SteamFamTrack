@@ -5,7 +5,7 @@ import { ArrowLeft, Bell, Database, KeyRound, ShieldCheck, Trash2, Users } from 
 export const metadata: Metadata = {
   title: "Privacy & Steam API Data Policy",
   description:
-    "How SteamFamTrack uses the Steam Web API, what account data is stored, and how you can delete your saved Steam Family at any time.",
+    "How SteamFT uses the Steam Web API, what account data is stored, and how you can delete your saved Steam Family at any time.",
 };
 
 export default function PrivacyPage() {
@@ -24,7 +24,7 @@ export default function PrivacyPage() {
             className="inline-flex items-center gap-2 font-condensed text-sm font-bold uppercase tracking-wider text-bt-muted hover:text-bt-red transition-colors"
           >
             <ArrowLeft className="h-4 w-4 text-bt-red" />
-            <span>Back to SteamFamTrack</span>
+            <span>Back to SteamFT</span>
           </Link>
           <span className="font-sans text-[11px] text-bt-dim font-medium">
             Privacy &amp; API compliance
@@ -41,7 +41,7 @@ export default function PrivacyPage() {
             Privacy &amp; Data Policy
           </h1>
           <p className="text-sm text-bt-muted max-w-2xl leading-relaxed">
-            SteamFamTrack is an open-source (AGPL-3.0) community utility built by
+            SteamFT is an open-source (AGPL-3.0) community utility built by
             BelTeez Studio. We only request and store the minimum public Steam
             identifiers needed to analyze your Steam Family.
           </p>
@@ -58,7 +58,7 @@ export default function PrivacyPage() {
             <p className="text-sm text-bt-muted leading-relaxed">
               Signing in redirects you to Valve&apos;s official{" "}
               <span className="font-mono text-white">steamcommunity.com</span>{" "}
-              OpenID login page. SteamFamTrack never sees or receives your Steam
+              OpenID login page. SteamFT never sees or receives your Steam
               username, password, email address, Steam Guard codes, or payment
               details — only your public 17-digit{" "}
               <span className="font-mono text-white">SteamID64</span>. Your
@@ -228,7 +228,7 @@ export default function PrivacyPage() {
               </h2>
             </div>
             <p className="text-sm text-bt-muted leading-relaxed">
-              SteamFamTrack is{" "}
+              SteamFT is{" "}
               <span className="font-semibold text-white">
                 not affiliated with, endorsed by, sponsored by, or officially
                 connected to Valve Corporation

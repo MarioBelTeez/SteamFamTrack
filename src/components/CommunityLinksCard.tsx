@@ -62,7 +62,7 @@ export function CommunityLinksCard() {
           Community
         </span>
         <span className="font-sans text-[11px] text-bt-dim">
-          SteamFamTrack by BelTeez Studio
+          SteamFT by BelTeez Studio
         </span>
       </div>
 

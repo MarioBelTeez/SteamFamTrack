@@ -1001,14 +1001,14 @@ export function FamilyDashboard({
               onClick={handleBrandClick}
               aria-label={
                 initialFamily
-                  ? "SteamFamTrack Home"
+                  ? "SteamFT Home"
                   : activeSavedFamily
                     ? `Open ${activeSavedFamily.name} Contribution Board`
                     : myActiveFamily || waitlistedFamilies.length > 0
                       ? "Return to your saved Steam Family"
                       : hasActiveRoster
-                        ? "Return to SteamFamTrack Launchpad"
-                        : "SteamFamTrack Home"
+                        ? "Return to SteamFT Launchpad"
+                        : "SteamFT Home"
               }
               className="cursor-pointer shrink-0 flex items-center gap-2 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-bt-red"
             >

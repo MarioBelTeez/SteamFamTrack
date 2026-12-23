@@ -33,14 +33,14 @@ function renderDiscordLinkHtml(opts: {
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width,initial-scale=1" />
-  <title>${escapeHtml(opts.title)} — SteamFamTrack</title>
+  <title>${escapeHtml(opts.title)} — SteamFT</title>
 </head>
 <body style="background:#08060A;color:#F8FAFC;font-family:system-ui,-apple-system,sans-serif;display:flex;align-items:center;justify-content:center;min-height:100vh;margin:0;padding:16px">
   <div style="max-width:460px;width:100%;padding:28px;border:1px solid ${accent};background:#110C0F;box-shadow:0 20px 60px rgba(0,0,0,0.6)">
     <div style="font-size:11px;letter-spacing:0.18em;text-transform:uppercase;color:${accent};font-weight:700;margin-bottom:8px">STEAMFAMTRACK // DISCORD VERIFICATION</div>
     <h1 style="margin:0 0 12px;font-size:22px;line-height:1.2">${escapeHtml(opts.title)}</h1>
     <p style="margin:0 0 22px;color:#CBD5E1;line-height:1.6;font-size:14px">${opts.body}</p>
-    <a href="${escapeHtml(opts.dashboardUrl)}" style="display:inline-block;background:#E8002D;color:#FFFFFF;text-decoration:none;font-weight:700;font-size:13px;letter-spacing:0.08em;text-transform:uppercase;padding:10px 18px">Open SteamFamTrack</a>
+    <a href="${escapeHtml(opts.dashboardUrl)}" style="display:inline-block;background:#E8002D;color:#FFFFFF;text-decoration:none;font-weight:700;font-size:13px;letter-spacing:0.08em;text-transform:uppercase;padding:10px 18px">Open SteamFT</a>
   </div>
 </body>
 </html>`;
@@ -88,7 +88,7 @@ export async function GET(req: NextRequest) {
         renderDiscordLinkHtml({
           ok: false,
           title: "Database Unavailable",
-          body: "Could not connect to SteamFamTrack storage to save your Discord link. Please try again shortly.",
+          body: "Could not connect to SteamFT storage to save your Discord link. Please try again shortly.",
           dashboardUrl: `${origin}/`,
         }),
         {
