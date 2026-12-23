@@ -56,3 +56,61 @@ describe("authErrorMessage", () => {
     }
   });
 });
+
+const { HAS_FAMILY_STORAGE_KEY, START_HOLD_ATTR, buildStartScreenInitScript, responseHasSavedFamily } =
+  (await import(`./start-screen${".ts"}`)) as typeof import("./start-screen");
+
+/** Runs the inline head script against a fake browser and reports whether it set the hold attribute. */
+function runInitScript(opts: { search?: string; hostname?: string; flag?: string | null; throwOnStorage?: boolean }) {
+  const attrs = new Map<string, string>();
+  const fakeWindow = {
+    location: { search: opts.search ?? "", hostname: opts.hostname ?? "steamft.com" },
+    localStorage: {
+      getItem: (k: string) => {
+        if (opts.throwOnStorage) throw new Error("blocked");
+        return k === HAS_FAMILY_STORAGE_KEY ? (opts.flag ?? null) : null;
+      },
+    },
+  };
+  const fakeDocument = { documentElement: { setAttribute: (k: string, v: string) => attrs.set(k, v) } };
+  new Function("window", "document", "localStorage", "location", buildStartScreenInitScript())(
+    fakeWindow,
+    fakeDocument,
+    fakeWindow.localStorage,
+    fakeWindow.location
+  );
+  return attrs.has(START_HOLD_ATTR);
+}
+
+describe("buildStartScreenInitScript", () => {
+  it("lets a first-time visitor see the start screen straight away", () => {
+    assert.equal(runInitScript({}), false);
+  });
+  it("holds the start screen for a returning visitor whose account has a family", () => {
+    assert.equal(runInitScript({ flag: "1" }), true);
+  });
+  it("does not hold for a visitor whose flag says no family", () => {
+    assert.equal(runInitScript({ flag: "0" }), false);
+  });
+  it("holds when coming back from sign-in to the track step", () => {
+    assert.equal(runInitScript({ search: "?start=track" }), true);
+  });
+  it("holds inside the Discord Activity", () => {
+    assert.equal(runInitScript({ search: "?frame_id=abc" }), true);
+    assert.equal(runInitScript({ hostname: "123.discordsays.com" }), true);
+  });
+  it("never throws when storage is blocked", () => {
+    assert.equal(runInitScript({ throwOnStorage: true }), false);
+  });
+});
+
+describe("responseHasSavedFamily", () => {
+  it("is true for an active family or any waitlist entry", () => {
+    assert.equal(responseHasSavedFamily({ activeFamily: { slug: "x" } }), true);
+    assert.equal(responseHasSavedFamily({ waitlistedIn: [{ slug: "y" }] }), true);
+  });
+  it("is false for a signed-out or family-less response", () => {
+    assert.equal(responseHasSavedFamily({}), false);
+    assert.equal(responseHasSavedFamily({ activeFamily: null, waitlistedIn: [] }), false);
+  });
+});

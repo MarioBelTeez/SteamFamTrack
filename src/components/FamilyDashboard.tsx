@@ -28,7 +28,13 @@ import { RegionSelect } from "@/components/RegionSelect";
 import { SaveFamilyModal } from "@/components/SaveFamilyModal";
 import { SiteFooter } from "@/components/SiteFooter";
 import { StartScreen } from "@/components/StartScreen";
-import { authErrorMessage, shouldShowStartScreen } from "@/lib/start-screen";
+import {
+  HAS_FAMILY_STORAGE_KEY,
+  START_HOLD_ATTR,
+  authErrorMessage,
+  responseHasSavedFamily,
+  shouldShowStartScreen,
+} from "@/lib/start-screen";
 import { SeatListingCard } from "@/components/lfg/SeatListingCard";
 import { MemberConfirmationsCard } from "@/components/MemberConfirmationsCard";
 import { InboxBell } from "@/components/InboxBell";
@@ -397,6 +403,15 @@ export function FamilyDashboard({
       setWaitlistedFamilies(
         Array.isArray(d?.waitlistedIn) ? d.waitlistedIn : []
       );
+      // Remembered for the next visit's first paint (see buildStartScreenInitScript).
+      try {
+        window.localStorage.setItem(
+          HAS_FAMILY_STORAGE_KEY,
+          responseHasSavedFamily(d ?? {}) ? "1" : "0"
+        );
+      } catch {
+        // Storage blocked: the start screen just shows straight away next time.
+      }
       const acctRegion = parseSteamRegion(d?.preferredRegion);
       if (acctRegion) {
         writeStoredRegion(acctRegion);
@@ -531,12 +546,14 @@ export function FamilyDashboard({
         if (cancelled) return;
         applyMeFamiliesResponse(d);
         setMeLoaded(true);
+        document.documentElement.removeAttribute(START_HOLD_ATTR);
         if (inDiscord && !d?.user) {
           void syncDiscordActivitySession();
         }
       })
       .catch(() => {
         if (!cancelled) setMeLoaded(true);
+        document.documentElement.removeAttribute(START_HOLD_ATTR);
       });
 
     return () => {
@@ -667,6 +684,7 @@ export function FamilyDashboard({
     startChoice,
     hasSavedFamilies,
   });
+  const BrandHeading = showStartScreen ? "p" : "h1";
 
   const handleSaveMembers = async (
     nextMembers: FamilyMemberInput[],
@@ -1073,9 +1091,10 @@ export function FamilyDashboard({
                   onClick={handleBrandClick}
                   className="cursor-pointer min-w-0 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-bt-red"
                 >
-                  <h1 className="font-display text-2xl sm:text-3xl leading-none tracking-wider uppercase text-white hover:text-white/90 transition-colors truncate">
+                  {/* The start screen has its own <h1>; keep one per page. */}
+                  <BrandHeading className="font-display text-2xl sm:text-3xl leading-none tracking-wider uppercase text-white hover:text-white/90 transition-colors truncate">
                     {activeSavedFamily ? activeSavedFamily.name : "STEAMFAMTRACK"}
-                  </h1>
+                  </BrandHeading>
                 </Link>
                 {isDiscordActivity && (
                   <span className="p5-tag px-2.5 py-0.5 border bg-[#5865F2]/20 border-[#5865F2]/60 text-[#C7CEFF]">
@@ -1249,12 +1268,17 @@ export function FamilyDashboard({
             </div>
           </div>
         )}
-        {showStartScreen && !meLoaded ? (
-          <div className="flex min-h-[50vh] items-center justify-center">
-            <Loader2 className="h-6 w-6 animate-spin text-bt-red" aria-label="Loading" />
-          </div>
-        ) : showStartScreen ? (
+        {showStartScreen ? (
           <>
+            {/* The start screen is in the static HTML so first-time visitors see it on
+                first paint. Returning accounts get this spinner instead until the account
+                check below decides (html[data-sft-start-hold], set by the head script). */}
+            {!meLoaded && (
+              <div className="sft-start-wait min-h-[50vh] items-center justify-center">
+                <Loader2 className="h-6 w-6 animate-spin text-bt-red" aria-label="Loading" />
+              </div>
+            )}
+            <div className="sft-start-screen">
             {(error || notice) && (
               <div
                 role={error ? "alert" : "status"}
@@ -1266,6 +1290,7 @@ export function FamilyDashboard({
               </div>
             )}
             <StartScreen signedIn={Boolean(steamUser)} onTrack={handleStartTrack} />
+            </div>
           </>
         ) : !hasActiveRoster ? (
           <FamilyLaunchpad

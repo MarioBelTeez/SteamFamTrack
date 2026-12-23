@@ -19,6 +19,38 @@ export function shouldShowStartScreen(input: {
   );
 }
 
+/** localStorage flag: "1" when the last account check found a saved or waitlisted family. */
+export const HAS_FAMILY_STORAGE_KEY = "sft_has_family";
+
+/**
+ * Attribute set on <html> while the start screen should stay hidden until the
+ * account check finishes. Without it, the start screen is in the static HTML
+ * and visible on first paint instead of behind a spinner.
+ */
+export const START_HOLD_ATTR = "data-sft-start-hold";
+
+/**
+ * Inline <head> script. It holds the start screen back (spinner instead) only
+ * when the visitor is likely to skip it: a returning account with a family,
+ * the post-sign-in `?start=track` step, or the Discord Activity. Everyone else,
+ * including every first-time visitor and crawler, gets the start screen at once.
+ */
+export function buildStartScreenInitScript(): string {
+  return `(function(){try{var s=window.location.search||"";var h=window.location.hostname||"";var hold=/[?&]start=track(&|$)/.test(s)||/[?&]frame_id=/.test(s)||/\\.discordsays\\.com$/.test(h);if(!hold){try{hold=window.localStorage.getItem(${JSON.stringify(
+    HAS_FAMILY_STORAGE_KEY
+  )})==="1";}catch(e){}}if(hold)document.documentElement.setAttribute(${JSON.stringify(
+    START_HOLD_ATTR
+  )},"");}catch(e){}})();`;
+}
+
+/** Whether an `/api/me/families` response means the start screen will be skipped. */
+export function responseHasSavedFamily(d: {
+  activeFamily?: unknown;
+  waitlistedIn?: unknown[];
+}): boolean {
+  return Boolean(d.activeFamily) || (d.waitlistedIn?.length ?? 0) > 0;
+}
+
 /** User-facing copy for `?authError=` codes set by the Steam and Discord auth routes. */
 export function authErrorMessage(code: string | null): string | null {
   if (!code) return null;

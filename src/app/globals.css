@@ -436,3 +436,15 @@ body {
     scroll-behavior: auto !important;
   }
 }
+
+/* Start screen: in the static HTML for first-time visitors. Held back behind a
+   spinner only when <html> carries data-sft-start-hold (see lib/start-screen). */
+.sft-start-wait {
+  display: none;
+}
+:root[data-sft-start-hold] .sft-start-wait {
+  display: flex;
+}
+:root[data-sft-start-hold] .sft-start-screen {
+  display: none;
+}

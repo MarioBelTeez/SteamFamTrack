@@ -8,6 +8,7 @@ import {
 import "./globals.css";
 import { buildThemeInitScript } from "@/lib/themes";
 import { buildAttributionInitScript } from "@/lib/attribution";
+import { buildStartScreenInitScript } from "@/lib/start-screen";
 import { buildStructuredDataJsonLd } from "@/lib/seo-faq";
 import { Analytics } from "@vercel/analytics/next";
 
@@ -95,6 +96,9 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
         />
         <script
           dangerouslySetInnerHTML={{ __html: buildAttributionInitScript() }}
+        />
+        <script
+          dangerouslySetInnerHTML={{ __html: buildStartScreenInitScript() }}
         />
         <script
           type="application/ld+json"
