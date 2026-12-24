@@ -165,9 +165,9 @@ function MemberBudgetRow({
             onClick={() => stepBy(-1)}
             aria-label={`Decrease ${member.name} budget by ${BUDGET_STEP_UNITS}`}
             title="-5"
-            className="h-7 w-6 inline-flex items-center justify-center border border-r-0 border-bt-border bg-bt-elevated text-bt-muted hover:text-white hover:border-bt-red/70 disabled:opacity-35 disabled:cursor-not-allowed cursor-pointer transition-colors"
+            className="h-7 w-6 max-lg:h-11 max-lg:w-11 inline-flex items-center justify-center border border-r-0 border-bt-border bg-bt-elevated text-bt-muted hover:text-white hover:border-bt-red/70 disabled:opacity-35 disabled:cursor-not-allowed cursor-pointer transition-colors"
           >
-            <ChevronLeft className="h-3.5 w-3.5" />
+            <ChevronLeft className="h-3.5 w-3.5 max-lg:h-5 max-lg:w-5" />
           </button>
           <input
             type="number"
@@ -186,7 +186,7 @@ function MemberBudgetRow({
                 e.currentTarget.blur();
               }
             }}
-            className="h-7 w-16 border border-bt-border bg-bt-surface px-1.5 text-center font-mono text-xs tabular-nums text-white outline-none focus:border-bt-red disabled:opacity-50 [appearance:textfield] [&::-webkit-outer-spin-button]:appearance-none [&::-webkit-inner-spin-button]:appearance-none"
+            className="h-7 w-16 max-lg:h-11 max-lg:w-[4.5rem] border border-bt-border bg-bt-surface px-1.5 text-center font-mono text-xs tabular-nums text-white outline-none focus:border-bt-red disabled:opacity-50 [appearance:textfield] [&::-webkit-outer-spin-button]:appearance-none [&::-webkit-inner-spin-button]:appearance-none"
           />
           <button
             type="button"
@@ -194,9 +194,9 @@ function MemberBudgetRow({
             onClick={() => stepBy(1)}
             aria-label={`Increase ${member.name} budget by ${BUDGET_STEP_UNITS}`}
             title="+5"
-            className="h-7 w-6 inline-flex items-center justify-center border border-l-0 border-bt-border bg-bt-elevated text-bt-muted hover:text-white hover:border-bt-red/70 disabled:opacity-35 disabled:cursor-not-allowed cursor-pointer transition-colors"
+            className="h-7 w-6 max-lg:h-11 max-lg:w-11 inline-flex items-center justify-center border border-l-0 border-bt-border bg-bt-elevated text-bt-muted hover:text-white hover:border-bt-red/70 disabled:opacity-35 disabled:cursor-not-allowed cursor-pointer transition-colors"
           >
-            <ChevronRight className="h-3.5 w-3.5" />
+            <ChevronRight className="h-3.5 w-3.5 max-lg:h-5 max-lg:w-5" />
           </button>
         </div>
       </div>
@@ -278,7 +278,7 @@ function OwnerProxyControl({
             proxy.onSelect(null);
             setOpen(false);
           }}
-          className="ml-auto inline-flex items-center gap-1 border border-bt-border bg-bt-bg px-2 py-0.5 text-[11px] text-bt-muted hover:border-bt-red hover:text-white cursor-pointer transition-colors"
+          className="ml-auto inline-flex items-center gap-1 border border-bt-border bg-bt-bg px-2 py-0.5 max-lg:min-h-11 text-[11px] text-bt-muted hover:border-bt-red hover:text-white cursor-pointer max-lg:min-h-11 transition-colors"
         >
           <X className="h-3 w-3" /> Back to adding as me
         </button>
@@ -291,7 +291,7 @@ function OwnerProxyControl({
       <button
         type="button"
         onClick={() => setOpen(true)}
-        className="inline-flex items-center gap-1.5 text-[11px] text-bt-dim underline decoration-dotted underline-offset-2 hover:text-white cursor-pointer"
+        className="inline-flex items-center gap-1.5 max-lg:min-h-11 text-[11px] text-bt-dim underline decoration-dotted underline-offset-2 hover:text-white cursor-pointer max-lg:min-h-11"
       >
         <UserPlus className="h-3 w-3" /> Add for a member who isn&apos;t signed in
       </button>
@@ -309,7 +309,7 @@ function OwnerProxyControl({
         onChange={(e) => {
           if (e.target.value) proxy.onSelect(e.target.value);
         }}
-        className="h-7 min-w-0 max-w-[14rem] border border-bt-border bg-bt-surface px-2 font-sans text-xs text-white outline-none focus:border-bt-red cursor-pointer"
+        className="h-7 max-lg:h-11 min-w-0 max-w-[14rem] border border-bt-border bg-bt-surface px-2 font-sans text-xs text-white outline-none focus:border-bt-red cursor-pointer"
       >
         <option value="" disabled>
           Choose a member
@@ -323,7 +323,7 @@ function OwnerProxyControl({
       <button
         type="button"
         onClick={() => setOpen(false)}
-        className="text-[11px] text-bt-dim hover:text-white cursor-pointer"
+        className="max-lg:min-h-11 text-[11px] text-bt-dim hover:text-white cursor-pointer max-lg:min-h-11"
       >
         Cancel
       </button>
@@ -394,7 +394,7 @@ export function CartBudgetPanel({
             <button
               type="button"
               onClick={onClearBudgets}
-              className="px-2.5 py-1 border border-bt-border bg-bt-bg font-sans text-[11px] text-bt-muted hover:border-bt-red hover:text-white inline-flex items-center gap-1.5 cursor-pointer transition-colors"
+              className="px-2.5 py-1 max-lg:min-h-11 border border-bt-border bg-bt-bg font-sans text-[11px] text-bt-muted hover:border-bt-red hover:text-white inline-flex items-center gap-1.5 cursor-pointer max-lg:min-h-11 transition-colors"
             >
               <RotateCcw className="h-3 w-3" /> Reset budgets
             </button>
@@ -410,7 +410,7 @@ export function CartBudgetPanel({
                 : "Only the family owner can turn off Event Mode while budgets are active"
             }
             onClick={onToggleEventMode}
-            className={`relative inline-flex h-6 w-11 shrink-0 items-center border transition-colors ${
+            className={`sft-hit relative inline-flex h-6 w-11 shrink-0 items-center border transition-colors ${
               canToggleEventMode
                 ? "cursor-pointer"
                 : "cursor-not-allowed opacity-60"
@@ -484,7 +484,7 @@ export function CartBudgetPanel({
                   id="sft-adding-as"
                   value={localActor.key}
                   onChange={(e) => localActor.onSelect(e.target.value)}
-                  className="h-7 min-w-0 max-w-[14rem] border border-bt-border bg-bt-surface px-2 font-sans text-xs text-white outline-none focus:border-bt-red cursor-pointer"
+                  className="h-7 max-lg:h-11 min-w-0 max-w-[14rem] border border-bt-border bg-bt-surface px-2 font-sans text-xs text-white outline-none focus:border-bt-red cursor-pointer"
                 >
                   {summary.members.map((m) => (
                     <option key={m.key} value={m.key}>

@@ -109,6 +109,7 @@ export function CartBar({
   onClear,
   onRemove,
   onSpin,
+  onOpenCart,
 }: {
   cart: EnrichedStoreGame[];
   currency: string;
@@ -129,6 +130,8 @@ export function CartBar({
   onClear: () => void;
   onRemove: (appid: number) => void;
   onSpin: () => void;
+  /** Phones: tapping the count opens the full cart list (the thumbnail strip is hidden there). */
+  onOpenCart?: () => void;
 }) {
   const totalCents = cart.reduce(
     (sum, g) => sum + (g.isFree ? 0 : g.finalPriceCents),
@@ -152,10 +155,33 @@ export function CartBar({
     .join(" · ");
 
   return (
-    <div className="fixed inset-x-0 bottom-0 z-40 px-3 pb-3 sm:px-6 sm:pb-5 pointer-events-none">
+    <div className="sft-dock fixed inset-x-0 bottom-0 z-40 px-3 pb-3 sm:px-6 sm:pb-5 max-lg:px-2 max-lg:pb-2 pointer-events-none">
       <div className="mx-auto max-w-5xl pointer-events-auto sft-panel bg-bt-red shadow-[0_18px_60px_rgba(0,0,0,0.75)]">
-        <div className="bg-bt-surface/95 backdrop-blur px-3.5 py-3 sm:px-5 flex flex-wrap items-center gap-x-4 gap-y-2.5">
-          <div className="flex items-center gap-2.5 min-w-0">
+        <div className="bg-bt-surface/95 backdrop-blur px-3.5 py-3 sm:px-5 max-lg:px-3 max-lg:py-2.5 flex flex-wrap items-center gap-x-4 gap-y-2.5 max-lg:gap-x-2 max-lg:gap-y-2">
+          {/* Phone: the count opens the cart list */}
+          <button
+            type="button"
+            onClick={onOpenCart}
+            disabled={!onOpenCart}
+            aria-label={`${cart.length} ${cart.length === 1 ? "game" : "games"} in cart, ${formatMoney(totalCents, currency)} total. Open cart`}
+            className="lg:hidden flex min-h-11 min-w-0 flex-1 items-center gap-2.5 text-left cursor-pointer disabled:cursor-default"
+          >
+            <ShoppingCart className="h-5 w-5 text-bt-red shrink-0" />
+            <span className="min-w-0 leading-tight">
+              <span className="block font-display text-lg text-white tracking-wide">
+                {cart.length} {cart.length === 1 ? "GAME" : "GAMES"}
+              </span>
+              <span
+                key={budgetRejectTick > 0 ? `pbar-${budgetRejectTick}` : "pbar-0"}
+                className={`block truncate font-sans text-xs text-bt-muted ${
+                  budgetRejectTick > 0 ? "sft-shake-red" : ""
+                }`}
+              >
+                {formatMoney(totalCents, currency)} total{onOpenCart ? " · View" : ""}
+              </span>
+            </span>
+          </button>
+          <div className="max-lg:hidden flex items-center gap-2.5 min-w-0">
             <ShoppingCart className="h-5 w-5 text-bt-red shrink-0" />
             <div className="leading-tight">
               <div className="font-display text-lg text-white tracking-wide">
@@ -172,7 +198,7 @@ export function CartBar({
             </div>
           </div>
 
-          <ul className="flex flex-1 min-w-0 items-center gap-1.5 overflow-x-auto py-0.5">
+          <ul className="max-lg:hidden flex flex-1 min-w-0 items-center gap-1.5 overflow-x-auto py-0.5">
             {cart.map((g) => (
               <li key={g.appid} className="relative shrink-0 group/chip">
                 <button
@@ -200,16 +226,18 @@ export function CartBar({
             <button
               type="button"
               onClick={onClear}
-              className="px-2.5 py-2 border border-bt-border bg-bt-bg font-sans text-[11px] text-bt-muted hover:text-white hover:border-bt-red/60 inline-flex items-center gap-1.5 cursor-pointer font-medium"
+              aria-label="Clear cart"
+              className="px-2.5 py-2 max-lg:min-h-11 max-lg:min-w-11 max-lg:justify-center border border-bt-border bg-bt-bg font-sans text-[11px] text-bt-muted hover:text-white hover:border-bt-red/60 inline-flex items-center gap-1.5 cursor-pointer max-lg:min-h-11 font-medium"
             >
-              <Trash2 className="h-3.5 w-3.5" /> Clear
+              <Trash2 className="h-3.5 w-3.5 max-lg:h-4 max-lg:w-4" />
+              <span className="max-sm:hidden">Clear</span>
             </button>
             <button
               type="button"
               onClick={onSpin}
               disabled={!canSpin}
               title={canSpin ? undefined : "Add your family members first"}
-              className="p5-btn px-5 py-2.5 bg-bt-red text-white font-condensed font-bold uppercase tracking-wider text-sm inline-flex items-center gap-2 cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
+              className="p5-btn px-5 py-2.5 max-lg:min-h-11 bg-bt-red text-white font-condensed font-bold uppercase tracking-wider text-sm inline-flex items-center gap-2 cursor-pointer max-lg:min-h-11 disabled:opacity-50 disabled:cursor-not-allowed"
             >
               <Dices className="h-4 w-4" /> {spinLabel}
             </button>
@@ -218,7 +246,7 @@ export function CartBar({
           {showAllowanceRow && (
             <div
               key={budgetRejectTick > 0 ? `allow-${budgetRejectTick}` : "allow-0"}
-              className={`basis-full flex min-w-0 flex-wrap items-center gap-x-3 gap-y-1 border-t border-bt-border/70 pt-2 font-mono text-[11px] tabular-nums ${
+              className={`basis-full flex min-w-0 flex-wrap items-center gap-x-3 gap-y-1 border-t border-bt-border/70 pt-2 font-mono text-[11px] tabular-nums max-lg:flex-nowrap max-lg:overflow-hidden ${
                 budgetRejectTick > 0 ? "sft-shake-red" : ""
               }`}
             >
@@ -231,7 +259,7 @@ export function CartBar({
                     value={selfKey ?? ""}
                     onChange={(e) => onSelectLocalActor(e.target.value)}
                     aria-label="Adding as"
-                    className="h-6 max-w-[9rem] border border-bt-border bg-bt-bg px-1.5 font-sans text-[11px] text-white outline-none focus:border-bt-red cursor-pointer"
+                    className="h-6 max-lg:h-9 max-w-[9rem] border border-bt-border bg-bt-bg px-1.5 font-sans text-[11px] text-white outline-none focus:border-bt-red cursor-pointer"
                   >
                     {localActorOptions.map((o) => (
                       <option key={o.key} value={o.key}>
@@ -250,7 +278,7 @@ export function CartBar({
                     onClick={proxyFor.onStop}
                     aria-label="Back to adding as me"
                     title="Back to adding as me"
-                    className="inline-flex items-center text-amber-200 hover:text-white cursor-pointer"
+                    className="sft-hit inline-flex items-center text-amber-200 hover:text-white cursor-pointer"
                   >
                     <X className="h-3 w-3" />
                   </button>
@@ -337,7 +365,7 @@ function WheelStage({
   const byOdds = [...slices].sort((a, b) => b.odds - a.odds);
 
   return (
-    <section className="space-y-4" aria-live="polite">
+    <section className="space-y-4 max-sm:flex max-sm:flex-col max-sm:gap-3 max-sm:space-y-0" aria-live="polite">
       <div className="flex items-center gap-3">
         {image ? (
           // eslint-disable-next-line @next/next/no-img-element
@@ -360,7 +388,8 @@ function WheelStage({
         </div>
       </div>
 
-      <div className="grid items-center gap-4 sm:grid-cols-[minmax(0,1fr)_14rem]">
+      {/* Small phones: wheel, then who won, then the odds list, so the result is on screen */}
+      <div className="grid items-center gap-4 sm:grid-cols-[minmax(0,1fr)_14rem] max-sm:contents">
         <SpinWheel
           slices={slices}
           people={people}
@@ -369,7 +398,7 @@ function WheelStage({
           onLanded={onLanded}
         />
 
-        <ul className="space-y-1.5">
+        <ul className="space-y-1.5 max-sm:order-3">
           {byOdds.map((slice) => {
             const person = people.get(slice.memberId);
             const change = changes[slice.memberId];
@@ -404,7 +433,7 @@ function WheelStage({
         </ul>
       </div>
 
-      <div className="flex min-h-[3.25rem] items-center justify-center">
+      <div className="flex min-h-[3.25rem] items-center justify-center max-sm:order-2">
         {landed && winner ? (
           <div className="sft-pop flex flex-wrap items-center justify-center gap-3 text-center">
             <Avatar person={winner} size={36} />
@@ -414,7 +443,7 @@ function WheelStage({
             <button
               type="button"
               onClick={onNext}
-              className="cursor-pointer border border-bt-border bg-bt-bg px-3 py-1.5 font-sans text-[11px] font-medium text-bt-muted transition-colors hover:border-bt-red/60 hover:text-white"
+              className="cursor-pointer max-lg:min-h-11 border border-bt-border bg-bt-bg px-3 py-1.5 max-lg:min-h-11 max-lg:px-4 max-lg:text-sm font-sans text-[11px] font-medium text-bt-muted transition-colors hover:border-bt-red/60 hover:text-white"
             >
               {gameNumber >= gameCount ? "See results" : "Next game"}
             </button>
@@ -563,12 +592,12 @@ export function BatchSpinModal({
       role="dialog"
       aria-modal="true"
       aria-labelledby="batch-spin-title"
-      className="fixed inset-0 z-50 flex items-center justify-center bg-black/80 backdrop-blur-sm p-3 sm:p-6"
+      className="sft-sheet-overlay fixed inset-0 z-50 flex items-center justify-center bg-black/80 backdrop-blur-sm p-3 sm:p-6"
       onClick={(e) => {
         if (e.target === e.currentTarget) onClose();
       }}
     >
-      <div className="p5-frame w-full max-w-2xl bg-bt-red/70 shadow-[0_24px_80px_rgba(0,0,0,0.85)]">
+      <div className="sft-sheet p5-frame w-full max-w-2xl bg-bt-red/70 shadow-[0_24px_80px_rgba(0,0,0,0.85)]">
         <div className="bg-bt-surface flex max-h-[88vh] flex-col overflow-hidden">
           <div className="h-[2px] w-full bg-bt-red shrink-0" />
           <div className="flex items-center justify-between gap-3 border-b border-bt-border px-5 py-4 shrink-0">
@@ -598,7 +627,7 @@ export function BatchSpinModal({
               type="button"
               onClick={onClose}
               aria-label="Close"
-              className="cursor-pointer border border-bt-border bg-bt-elevated p-1.5 text-bt-muted hover:border-bt-red hover:text-white transition-colors"
+              className="cursor-pointer border border-bt-border bg-bt-elevated p-1.5 max-lg:h-11 max-lg:w-11 max-lg:inline-flex max-lg:items-center max-lg:justify-center text-bt-muted hover:border-bt-red hover:text-white transition-colors"
             >
               <X className="h-4 w-4" />
             </button>
@@ -750,7 +779,7 @@ export function BatchSpinModal({
               <button
                 type="button"
                 onClick={skipToResults}
-                className="px-3 py-2 border border-bt-border bg-bt-bg font-sans text-[11px] text-bt-muted hover:text-white hover:border-bt-red/60 inline-flex items-center gap-1.5 cursor-pointer font-medium"
+                className="px-3 py-2 max-lg:min-h-11 border border-bt-border bg-bt-bg font-sans text-[11px] text-bt-muted hover:text-white hover:border-bt-red/60 inline-flex items-center gap-1.5 cursor-pointer max-lg:min-h-11 font-medium"
               >
                 <FastForward className="h-3.5 w-3.5" /> Skip to results
               </button>
@@ -760,7 +789,7 @@ export function BatchSpinModal({
               onClick={onRespin}
               disabled={!done}
               title={done ? undefined : "Available once the results are in"}
-              className="px-3 py-2 border border-bt-border bg-bt-bg font-sans text-[11px] text-bt-muted hover:text-white hover:border-bt-red/60 inline-flex items-center gap-1.5 cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed disabled:hover:text-bt-muted disabled:hover:border-bt-border font-medium"
+              className="px-3 py-2 max-lg:min-h-11 border border-bt-border bg-bt-bg font-sans text-[11px] text-bt-muted hover:text-white hover:border-bt-red/60 inline-flex items-center gap-1.5 cursor-pointer max-lg:min-h-11 disabled:opacity-50 disabled:cursor-not-allowed disabled:hover:text-bt-muted disabled:hover:border-bt-border font-medium"
             >
               <RotateCcw className="h-3.5 w-3.5" /> Respin
             </button>
@@ -771,7 +800,7 @@ export function BatchSpinModal({
                 setSaved(true);
               }}
               disabled={!done || saved}
-              className="px-3 py-2 border border-bt-border bg-bt-bg font-sans text-[11px] text-bt-muted hover:text-white hover:border-bt-red/60 inline-flex items-center gap-1.5 cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed font-medium"
+              className="px-3 py-2 max-lg:min-h-11 border border-bt-border bg-bt-bg font-sans text-[11px] text-bt-muted hover:text-white hover:border-bt-red/60 inline-flex items-center gap-1.5 cursor-pointer max-lg:min-h-11 disabled:opacity-50 disabled:cursor-not-allowed font-medium"
             >
               <Check className="h-3.5 w-3.5" /> {saved ? "Claims saved" : "Mark as claimed"}
             </button>
@@ -779,7 +808,7 @@ export function BatchSpinModal({
               type="button"
               onClick={() => void copy()}
               disabled={!done}
-              className="p5-btn px-4 py-2 bg-bt-red text-white font-condensed font-bold uppercase tracking-wider text-sm inline-flex items-center gap-2 cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
+              className="p5-btn px-4 py-2 max-lg:min-h-11 bg-bt-red text-white font-condensed font-bold uppercase tracking-wider text-sm inline-flex items-center gap-2 cursor-pointer max-lg:min-h-11 disabled:opacity-50 disabled:cursor-not-allowed"
             >
               {copied ? <Check className="h-4 w-4" /> : <Copy className="h-4 w-4" />}
               {copied ? "Copied" : "Copy for Discord"}

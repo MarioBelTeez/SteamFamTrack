@@ -71,7 +71,7 @@ export function SpinWheel({
   const ms = reduced ? REDUCED_MOTION_MS : durationMs;
 
   return (
-    <div className="relative mx-auto aspect-square w-full max-w-[22rem]">
+    <div className="relative mx-auto aspect-square w-full max-w-[22rem] max-sm:order-1 max-sm:max-w-[min(22rem,42dvh)]">
       {/* Pointer, fixed at the top while the disc turns underneath it */}
       <svg
         viewBox="-12 -12 24 24"

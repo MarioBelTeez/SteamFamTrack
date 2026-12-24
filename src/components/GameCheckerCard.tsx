@@ -283,8 +283,114 @@ function BrowseGameCard({
 }: BrowseGameCardProps) {
   return (
     <article className="relative group">
+      {/* Phone: compact row with thumb-sized cart and star buttons */}
       <div
-        className={`sft-panel p5-frame-interactive h-full ${
+        className={`lg:hidden flex items-stretch border bg-bt-elevated ${
+          isSelected || inCart ? "border-bt-red" : "border-bt-border"
+        }`}
+      >
+        <button
+          type="button"
+          onClick={() => onInspect(game.appid)}
+          className="flex min-w-0 flex-1 items-center gap-3 p-2.5 text-left cursor-pointer max-lg:min-h-11 focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-bt-red"
+        >
+          <div className="relative h-[54px] w-[115px] shrink-0 overflow-hidden bg-bt-bg">
+            <StoreHeaderImage
+              key={game.headerImage}
+              src={game.headerImage}
+              alt=""
+              appid={game.appid}
+            />
+            {game.discountPercent > 0 && (
+              <span className="absolute left-0 top-0 bg-emerald-400 px-1.5 py-0.5 font-display text-base leading-none text-black">
+                -{game.discountPercent}%
+              </span>
+            )}
+          </div>
+          <div className="min-w-0 flex-1 space-y-1">
+            <div className="line-clamp-2 font-condensed text-base font-bold leading-tight text-white">
+              {game.name}
+            </div>
+            <div className="flex flex-wrap items-baseline gap-x-2 gap-y-0.5">
+              {game.isFree ? (
+                <span className="font-display text-base text-emerald-400">FREE</span>
+              ) : game.finalFormatted ? (
+                <>
+                  <span className="font-display text-base text-white">{game.finalFormatted}</span>
+                  {game.discountPercent > 0 && game.initialFormatted && (
+                    <span className="font-sans text-xs text-bt-dim line-through">
+                      {game.initialFormatted}
+                    </span>
+                  )}
+                </>
+              ) : (
+                <span className="font-sans text-xs text-bt-muted">Price unavailable</span>
+              )}
+              {!game.isFree &&
+                (game.familySharingSupported ? (
+                  <span className="inline-flex items-center gap-1 font-sans text-xs text-emerald-300">
+                    <CheckCircle2 className="h-3 w-3" /> Shareable
+                  </span>
+                ) : (
+                  <span className="inline-flex items-center gap-1 font-sans text-xs text-red-200">
+                    <ShieldAlert className="h-3 w-3 text-bt-red" /> No sharing
+                  </span>
+                ))}
+            </div>
+            {(inCart || claim || owners.length > 0 || (typeof wishCount === "number" && wishCount > 0) || (wishedBy && wishedBy.length > 0)) && (
+              <div className="flex flex-wrap items-center gap-1.5 font-sans text-xs">
+                {inCart && <span className="bg-white px-1.5 font-bold text-black">In cart</span>}
+                {claim && <span className="bg-bt-red px-1.5 font-bold text-white">Claimed</span>}
+                {owners.length > 0 && (
+                  <span className="inline-flex items-center gap-1 text-sky-200">
+                    <Users className="h-3 w-3" />
+                    {owners.length === 1 ? `Owned: ${owners[0]}` : `Owned (${owners.length})`}
+                  </span>
+                )}
+                {wishedBy && wishedBy.length > 0 ? (
+                  <span className="inline-flex min-w-0 items-center gap-1 text-pink-300">
+                    <Heart className="h-3 w-3 shrink-0 fill-pink-400/80 text-pink-400" />
+                    <span className="truncate">{wishedBy.map((w) => w.name).join(", ")}</span>
+                  </span>
+                ) : typeof wishCount === "number" && wishCount > 0 ? (
+                  <span className="inline-flex items-center gap-1 text-pink-300">
+                    <Heart className="h-3 w-3 fill-pink-400/80 text-pink-400" />
+                    {wishCount} {wishCount === 1 ? "wants" : "want"} this
+                  </span>
+                ) : null}
+              </div>
+            )}
+          </div>
+        </button>
+        <div className="flex w-12 shrink-0 flex-col border-l border-bt-border">
+          <button
+            type="button"
+            data-keep-white="true"
+            onClick={() => onToggleCart(game)}
+            aria-pressed={inCart}
+            aria-label={inCart ? `Remove ${game.name} from cart` : `Add ${game.name} to cart`}
+            className={`flex min-h-11 flex-1 items-center justify-center cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-bt-red ${
+              inCart ? "bg-bt-red text-white" : "text-white/85"
+            }`}
+          >
+            {inCart ? <Check className="h-5 w-5" /> : <Plus className="h-5 w-5" />}
+          </button>
+          <button
+            type="button"
+            onClick={() => onToggleStar(game)}
+            aria-pressed={isStarred}
+            aria-label={isStarred ? `Unstar ${game.name}` : `Star ${game.name}`}
+            className="flex min-h-11 flex-1 items-center justify-center border-t border-bt-border cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-amber-400"
+          >
+            <Star
+              className={`h-5 w-5 ${isStarred ? "fill-amber-400 text-amber-400" : "text-bt-muted"}`}
+            />
+          </button>
+        </div>
+      </div>
+
+      <div
+        className={`max-lg:hidden sft-panel p5-frame-interactive h-full ${
           isSelected || inCart ? "bg-bt-red" : "bg-bt-border hover:bg-bt-red/75"
         }`}
       >
@@ -433,7 +539,7 @@ function BrowseGameCard({
         aria-pressed={inCart}
         aria-label={inCart ? `Remove ${game.name} from cart` : `Add ${game.name} to cart`}
         title={inCart ? "Remove from the spin cart" : "Add to the spin cart"}
-        className={`absolute top-2.5 right-12 z-10 w-8 h-8 flex items-center justify-center border transition-colors cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-bt-red ${
+        className={`max-lg:hidden absolute top-2.5 right-12 z-10 w-8 h-8 flex items-center justify-center border transition-colors cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-bt-red ${
           inCart
             ? "bg-bt-red border-white/70 text-white"
             : "bg-black/65 border-white/20 text-white/80 hover:bg-bt-red/80 hover:text-white"
@@ -448,7 +554,7 @@ function BrowseGameCard({
         aria-pressed={isStarred}
         aria-label={isStarred ? `Unstar ${game.name}` : `Star ${game.name}`}
         title={isStarred ? "Remove from Starred" : "Star this game"}
-        className={`absolute top-2.5 right-3 z-10 w-8 h-8 flex items-center justify-center border transition-colors cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-amber-400 ${
+        className={`max-lg:hidden absolute top-2.5 right-3 z-10 w-8 h-8 flex items-center justify-center border transition-colors cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-amber-400 ${
           isStarred
             ? "bg-black/80 border-amber-400/80 text-amber-400"
             : "bg-black/65 border-white/20 text-white/75 hover:text-amber-300 hover:border-amber-400/60"
@@ -1418,7 +1524,7 @@ export function GameCheckerCard({
           <button
             type="submit"
             disabled={loading || !query.trim()}
-            className="p5-btn bg-bt-red hover:bg-bt-red/90 disabled:opacity-50 text-white px-5 py-2.5 font-condensed font-bold uppercase tracking-wider text-sm inline-flex items-center justify-center gap-2 cursor-pointer"
+            className="p5-btn bg-bt-red hover:bg-bt-red/90 disabled:opacity-50 text-white px-5 py-2.5 font-condensed font-bold uppercase tracking-wider text-sm inline-flex items-center justify-center gap-2 cursor-pointer max-lg:min-h-11"
           >
             {loading ? (
               <>
@@ -1615,7 +1721,7 @@ export function GameCheckerCard({
                   <button
                     type="button"
                     onClick={() => toggleStar(toEnrichedStoreGame(result))}
-                    className={`px-3 py-1.5 border font-sans text-xs inline-flex items-center gap-1.5 shrink-0 transition-colors cursor-pointer ${
+                    className={`px-3 py-1.5 border font-sans text-xs inline-flex items-center gap-1.5 shrink-0 transition-colors cursor-pointer max-lg:min-h-11 ${
                       resultStarred
                         ? "bg-amber-400/15 border-amber-400/70 text-amber-300 font-bold"
                         : "bg-bt-surface border-bt-border text-bt-muted hover:text-white hover:border-amber-400/60"
@@ -1637,7 +1743,7 @@ export function GameCheckerCard({
                       <button
                         type="button"
                         onClick={() => handleAnnounceClaim(result)}
-                        className="p5-btn bg-emerald-600 hover:bg-emerald-500 text-white px-4 py-2.5 font-condensed font-bold uppercase tracking-wider text-sm inline-flex items-center justify-center gap-2 cursor-pointer"
+                        className="p5-btn bg-emerald-600 hover:bg-emerald-500 text-white px-4 py-2.5 font-condensed font-bold uppercase tracking-wider text-sm inline-flex items-center justify-center gap-2 cursor-pointer max-lg:min-h-11"
                       >
                         {justClaimedState?.appid === result.appid ? (
                           <>
@@ -1656,7 +1762,7 @@ export function GameCheckerCard({
                       <button
                         type="button"
                         onClick={() => handleUnclaim(result.appid)}
-                        className="px-3.5 py-2.5 bg-bt-surface hover:border-bt-red border border-bt-border font-sans text-xs text-bt-muted hover:text-white transition-colors cursor-pointer font-medium"
+                        className="px-3.5 py-2.5 bg-bt-surface hover:border-bt-red border border-bt-border font-sans text-xs text-bt-muted hover:text-white transition-colors cursor-pointer max-lg:min-h-11 font-medium"
                       >
                         Unclaim
                       </button>
@@ -1665,7 +1771,7 @@ export function GameCheckerCard({
                     <button
                       type="button"
                       onClick={() => handleAnnounceClaim(result)}
-                      className="p5-btn bg-bt-red hover:bg-bt-red-hover text-white px-5 py-2.5 font-condensed font-bold uppercase tracking-wider text-sm inline-flex items-center justify-center gap-2 cursor-pointer"
+                      className="p5-btn bg-bt-red hover:bg-bt-red-hover text-white px-5 py-2.5 font-condensed font-bold uppercase tracking-wider text-sm inline-flex items-center justify-center gap-2 cursor-pointer max-lg:min-h-11"
                     >
                       <Megaphone className="w-4 h-4" /> Announce I&apos;ll Buy
                       This
@@ -1677,7 +1783,7 @@ export function GameCheckerCard({
                       type="button"
                       onClick={handleSpinFromHero}
                       disabled={spinning}
-                      className="p5-btn bg-bt-surface hover:bg-bt-elevated border border-bt-border hover:border-bt-red disabled:opacity-60 text-white px-5 py-2.5 font-condensed font-bold uppercase tracking-wider text-sm inline-flex items-center justify-center gap-2 cursor-pointer transition-colors"
+                      className="p5-btn bg-bt-surface hover:bg-bt-elevated border border-bt-border hover:border-bt-red disabled:opacity-60 text-white px-5 py-2.5 font-condensed font-bold uppercase tracking-wider text-sm inline-flex items-center justify-center gap-2 cursor-pointer max-lg:min-h-11 transition-colors"
                     >
                       {spinning ? (
                         <>
@@ -1759,7 +1865,7 @@ export function GameCheckerCard({
                             type="button"
                             onClick={handleToggleExcludeOwners}
                             aria-pressed={excludeOwnersFromRoulette}
-                            className={`px-2.5 py-1 border font-sans text-[10px] transition-colors cursor-pointer ${
+                            className={`px-2.5 py-1 border font-sans text-[10px] transition-colors cursor-pointer max-lg:min-h-11 ${
                               excludeOwnersFromRoulette
                                 ? "bg-emerald-500/15 border-emerald-500/50 text-emerald-300 font-bold"
                                 : "bg-bt-bg border-bt-border text-bt-muted hover:text-white"
@@ -1778,7 +1884,7 @@ export function GameCheckerCard({
                           <button
                             type="button"
                             onClick={() => handleModeChange("fairness")}
-                            className={`px-2.5 py-1 font-sans text-[10px] inline-flex items-center gap-1 transition-colors cursor-pointer ${
+                            className={`px-2.5 py-1 font-sans text-[10px] inline-flex items-center gap-1 transition-colors cursor-pointer max-lg:min-h-11 ${
                               rouletteMode === "fairness"
                                 ? "bg-bt-red text-white font-bold"
                                 : "text-bt-muted hover:text-white"
@@ -1789,7 +1895,7 @@ export function GameCheckerCard({
                           <button
                             type="button"
                             onClick={() => handleModeChange("equal")}
-                            className={`px-2.5 py-1 font-sans text-[10px] transition-colors cursor-pointer ${
+                            className={`px-2.5 py-1 font-sans text-[10px] transition-colors cursor-pointer max-lg:min-h-11 ${
                               rouletteMode === "equal"
                                 ? "bg-bt-red text-white font-bold"
                                 : "text-bt-muted hover:text-white"
@@ -1865,7 +1971,7 @@ export function GameCheckerCard({
                         type="button"
                         onClick={spinRoulette}
                         disabled={spinning}
-                        className="p5-btn bg-bt-red hover:bg-bt-red-hover disabled:opacity-60 text-white px-5 py-2.5 font-condensed font-bold uppercase tracking-wider text-sm inline-flex items-center justify-center gap-2 cursor-pointer"
+                        className="p5-btn bg-bt-red hover:bg-bt-red-hover disabled:opacity-60 text-white px-5 py-2.5 font-condensed font-bold uppercase tracking-wider text-sm inline-flex items-center justify-center gap-2 cursor-pointer max-lg:min-h-11"
                       >
                         {spinning ? (
                           <>
@@ -1923,7 +2029,7 @@ export function GameCheckerCard({
                           <button
                             type="button"
                             onClick={spinRoulette}
-                            className="px-3 py-1.5 bg-black/25 hover:bg-black/40 border border-white/40 font-sans text-[11px] font-bold text-white inline-flex items-center gap-1.5 shrink-0 cursor-pointer transition-colors"
+                            className="px-3 py-1.5 bg-black/25 hover:bg-black/40 border border-white/40 font-sans text-[11px] font-bold text-white inline-flex items-center gap-1.5 shrink-0 cursor-pointer max-lg:min-h-11 transition-colors"
                           >
                             <RotateCcw className="w-3.5 h-3.5" /> Spin Again
                           </button>
@@ -1952,7 +2058,7 @@ export function GameCheckerCard({
                             key={alt.appid}
                             type="button"
                             onClick={() => void runCheck(String(alt.appid))}
-                            className="px-2.5 py-1 bg-bt-surface hover:border-bt-red border border-bt-border text-xs text-bt-muted hover:text-white transition-colors cursor-pointer"
+                            className="px-2.5 py-1 bg-bt-surface hover:border-bt-red border border-bt-border text-xs text-bt-muted hover:text-white transition-colors cursor-pointer max-lg:min-h-11"
                           >
                             {alt.name}
                           </button>
@@ -1980,23 +2086,25 @@ export function GameCheckerCard({
         )}
         <div className="flex flex-wrap items-center justify-between gap-3 border-b border-bt-border pb-4">
           <div
+            id="sft-game-browser"
             role="tablist"
             aria-label="Game browser tabs"
-            className="flex flex-wrap items-center gap-2"
+            className="flex flex-wrap items-center gap-2 max-lg:grid max-lg:w-full max-lg:grid-cols-2 max-lg:scroll-mt-24"
           >
             <button
               type="button"
               role="tab"
               aria-selected={activeTab === "discounts"}
               onClick={() => setActiveTab("discounts")}
-              className={`px-3.5 py-2 border font-condensed font-bold uppercase tracking-wider text-sm inline-flex items-center gap-2 transition-colors cursor-pointer ${
+              className={`px-3.5 py-2 max-lg:min-h-11 max-lg:justify-center max-lg:px-2 border font-condensed font-bold uppercase tracking-wider text-sm inline-flex items-center gap-2 transition-colors cursor-pointer max-lg:min-h-11 ${
                 activeTab === "discounts"
                   ? "bg-bt-red border-bt-red text-white"
                   : "bg-bt-surface border-bt-border text-bt-muted hover:text-white hover:border-bt-red/60"
               }`}
             >
               <Flame className="w-4 h-4" />
-              Popular Steam Discounts
+              <span className="max-lg:hidden">Popular Steam Discounts</span>
+              <span className="lg:hidden">Deals</span>
               {discounts.length > 0 && (
                 <span className="font-sans text-[11px] px-1.5 py-0.5 bg-black/25">
                   {discounts.length}
@@ -2009,14 +2117,15 @@ export function GameCheckerCard({
               role="tab"
               aria-selected={activeTab === "wishlists"}
               onClick={() => setActiveTab("wishlists")}
-              className={`px-3.5 py-2 border font-condensed font-bold uppercase tracking-wider text-sm inline-flex items-center gap-2 transition-colors cursor-pointer ${
+              className={`px-3.5 py-2 max-lg:min-h-11 max-lg:justify-center max-lg:px-2 border font-condensed font-bold uppercase tracking-wider text-sm inline-flex items-center gap-2 transition-colors cursor-pointer max-lg:min-h-11 ${
                 activeTab === "wishlists"
                   ? "bg-bt-red border-bt-red text-white"
                   : "bg-bt-surface border-bt-border text-bt-muted hover:text-white hover:border-bt-red/60"
               }`}
             >
               <Gift className="w-4 h-4" />
-              Family Wishlists
+              <span className="max-lg:hidden">Family Wishlists</span>
+              <span className="lg:hidden">Wishlists</span>
               {wishlists.length > 0 && (
                 <span className="font-sans text-[11px] px-1.5 py-0.5 bg-black/25">
                   {wishlists.length}
@@ -2029,7 +2138,7 @@ export function GameCheckerCard({
               role="tab"
               aria-selected={activeTab === "starred"}
               onClick={() => setActiveTab("starred")}
-              className={`px-3.5 py-2 border font-condensed font-bold uppercase tracking-wider text-sm inline-flex items-center gap-2 transition-colors cursor-pointer ${
+              className={`px-3.5 py-2 max-lg:min-h-11 max-lg:justify-center max-lg:px-2 border font-condensed font-bold uppercase tracking-wider text-sm inline-flex items-center gap-2 transition-colors cursor-pointer max-lg:min-h-11 ${
                 activeTab === "starred"
                   ? "bg-bt-red border-bt-red text-white"
                   : "bg-bt-surface border-bt-border text-bt-muted hover:text-white hover:border-bt-red/60"
@@ -2050,7 +2159,7 @@ export function GameCheckerCard({
               role="tab"
               aria-selected={activeTab === "cart"}
               onClick={() => setActiveTab("cart")}
-              className={`px-3.5 py-2 border font-condensed font-bold uppercase tracking-wider text-sm inline-flex items-center gap-2 transition-colors cursor-pointer ${
+              className={`px-3.5 py-2 max-lg:min-h-11 max-lg:justify-center max-lg:px-2 border font-condensed font-bold uppercase tracking-wider text-sm inline-flex items-center gap-2 transition-colors cursor-pointer max-lg:min-h-11 ${
                 activeTab === "cart"
                   ? "bg-bt-red border-bt-red text-white"
                   : "bg-bt-surface border-bt-border text-bt-muted hover:text-white hover:border-bt-red/60"
@@ -2061,12 +2170,12 @@ export function GameCheckerCard({
             </button>
           </div>
 
-          <div className="flex flex-wrap items-center gap-2">
+          <div className="flex flex-wrap items-center gap-2 max-lg:grid max-lg:w-full max-lg:grid-cols-2">
             <button
               type="button"
               onClick={() => setHideOwnedFilter((prev) => !prev)}
               aria-pressed={hideOwnedFilter}
-              className={`px-2.5 py-1.5 border font-sans text-[10px] transition-colors cursor-pointer ${
+              className={`px-2.5 py-1.5 max-lg:min-h-11 max-lg:text-sm border font-sans text-[10px] transition-colors cursor-pointer max-lg:min-h-11 ${
                 hideOwnedFilter
                   ? "bg-bt-red/20 border-bt-red text-white font-bold"
                   : "bg-bt-bg border-bt-border text-bt-muted hover:text-white hover:border-bt-red/60"
@@ -2078,7 +2187,7 @@ export function GameCheckerCard({
               type="button"
               onClick={() => setFamilyShareOnlyFilter((prev) => !prev)}
               aria-pressed={familyShareOnlyFilter}
-              className={`px-2.5 py-1.5 border font-sans text-[10px] transition-colors cursor-pointer ${
+              className={`px-2.5 py-1.5 max-lg:min-h-11 max-lg:text-sm border font-sans text-[10px] transition-colors cursor-pointer max-lg:min-h-11 ${
                 familyShareOnlyFilter
                   ? "bg-emerald-500/20 border-emerald-500/60 text-emerald-300 font-bold"
                   : "bg-bt-bg border-bt-border text-bt-muted hover:text-white hover:border-emerald-500/50"
@@ -2086,7 +2195,7 @@ export function GameCheckerCard({
             >
               Family Share Only
             </button>
-            <label className="inline-flex items-center gap-1.5 border border-bt-border bg-bt-bg px-2 py-1 font-sans text-[11px] text-bt-muted focus-within:border-bt-red/70 font-medium">
+            <label className="inline-flex items-center gap-1.5 border border-bt-border bg-bt-bg px-2 py-1 max-lg:min-h-11 max-lg:px-3 font-sans text-[11px] text-bt-muted focus-within:border-bt-red/70 font-medium">
               Max {regionInfo.symbol}
               <input
                 type="text"
@@ -2095,16 +2204,16 @@ export function GameCheckerCard({
                 onChange={(e) => setPriceCap(e.target.value.replace(/[^0-9.,]/g, ""))}
                 placeholder="any"
                 aria-label={`Maximum price in ${regionInfo.currency}`}
-                className="w-12 bg-transparent text-white placeholder:text-bt-dim outline-none"
+                className="w-12 max-lg:w-auto max-lg:min-w-0 max-lg:flex-1 bg-transparent text-white placeholder:text-bt-dim outline-none"
               />
             </label>
-            <label className="inline-flex items-center gap-1.5 border border-bt-border bg-bt-bg px-2 py-1 font-sans text-[11px] text-bt-muted focus-within:border-bt-red/70 font-medium">
+            <label className="inline-flex items-center gap-1.5 border border-bt-border bg-bt-bg px-2 py-1 max-lg:min-h-11 max-lg:px-3 font-sans text-[11px] text-bt-muted focus-within:border-bt-red/70 font-medium">
               <ArrowUpDown className="h-3 w-3" />
               <span className="sr-only">Sort games</span>
               <select
                 value={sortMode}
                 onChange={(e) => setSortMode(e.target.value as SortMode)}
-                className="bg-transparent text-white outline-none cursor-pointer uppercase"
+                className="bg-transparent text-white outline-none cursor-pointer max-lg:min-h-11 uppercase max-lg:min-w-0 max-lg:flex-1"
               >
                 {(Object.keys(SORT_LABELS) as SortMode[]).map((m) => (
                   <option key={m} value={m} className="bg-bt-surface normal-case">
@@ -2196,7 +2305,7 @@ export function GameCheckerCard({
                 <button
                   type="button"
                   onClick={() => void fetchDiscounts(region)}
-                  className="px-3 py-1.5 bg-bt-surface border border-bt-border hover:border-bt-red font-sans text-xs text-white cursor-pointer font-medium"
+                  className="px-3 py-1.5 bg-bt-surface border border-bt-border hover:border-bt-red font-sans text-xs text-white cursor-pointer max-lg:min-h-11 font-medium"
                 >
                   Retry
                 </button>
@@ -2214,14 +2323,14 @@ export function GameCheckerCard({
                   <button
                     type="button"
                     onClick={clearBrowserFilters}
-                    className="px-3 py-1.5 bg-bt-red text-white font-sans text-xs cursor-pointer font-medium"
+                    className="px-3 py-1.5 bg-bt-red text-white font-sans text-xs cursor-pointer max-lg:min-h-11 font-medium"
                   >
                     Clear Filters
                   </button>
                 )}
               </div>
             ) : (
-              <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-5">
+              <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-5 max-lg:gap-2.5">
                 {filteredDiscounts.map((item) => (
                   <BrowseGameCard
                     key={item.appid}
@@ -2280,7 +2389,7 @@ export function GameCheckerCard({
                   onClick={() =>
                     void fetchWishlists(region, wishlistMembersPayload)
                   }
-                  className="px-3 py-1.5 bg-bt-surface border border-bt-border hover:border-bt-red font-sans text-xs text-white cursor-pointer font-medium"
+                  className="px-3 py-1.5 bg-bt-surface border border-bt-border hover:border-bt-red font-sans text-xs text-white cursor-pointer max-lg:min-h-11 font-medium"
                 >
                   Retry
                 </button>
@@ -2298,14 +2407,14 @@ export function GameCheckerCard({
                   <button
                     type="button"
                     onClick={clearBrowserFilters}
-                    className="px-3 py-1.5 bg-bt-red text-white font-sans text-xs cursor-pointer font-medium"
+                    className="px-3 py-1.5 bg-bt-red text-white font-sans text-xs cursor-pointer max-lg:min-h-11 font-medium"
                   >
                     Clear Filters
                   </button>
                 )}
               </div>
             ) : (
-              <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-5">
+              <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-5 max-lg:gap-2.5">
                 {filteredWishlists.map((item) => (
                   <BrowseGameCard
                     key={item.appid}
@@ -2351,14 +2460,14 @@ export function GameCheckerCard({
                   <button
                     type="button"
                     onClick={clearBrowserFilters}
-                    className="px-3 py-1.5 bg-bt-red text-white font-sans text-xs cursor-pointer font-medium"
+                    className="px-3 py-1.5 bg-bt-red text-white font-sans text-xs cursor-pointer max-lg:min-h-11 font-medium"
                   >
                     Clear Filters
                   </button>
                 )}
               </div>
             ) : (
-              <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-5">
+              <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-5 max-lg:gap-2.5">
                 {filteredStarred.map((item) => (
                   <BrowseGameCard
                     key={item.appid}
@@ -2495,7 +2604,7 @@ export function GameCheckerCard({
                             <img
                               src={item.game.headerImage}
                               alt=""
-                              className="h-12 w-24 shrink-0 object-cover"
+                              className="h-12 w-24 max-sm:h-10 max-sm:w-[86px] shrink-0 object-cover"
                             />
                           )}
                           <div className="min-w-0 flex-1">
@@ -2515,7 +2624,7 @@ export function GameCheckerCard({
                             type="button"
                             onClick={() => removeFromCart(item.game.appid)}
                             aria-label={`Remove ${item.game.name} from cart`}
-                            className="cursor-pointer border border-bt-border p-1.5 text-bt-muted hover:border-bt-red hover:text-white transition-colors"
+                            className="cursor-pointer border border-bt-border p-1.5 max-lg:h-11 max-lg:w-11 max-lg:inline-flex max-lg:items-center max-lg:justify-center text-bt-muted hover:border-bt-red hover:text-white transition-colors"
                           >
                             <X className="h-4 w-4" />
                           </button>
@@ -2524,12 +2633,12 @@ export function GameCheckerCard({
                     );
                   })}
                 </ul>
-                <div className="flex flex-wrap items-center gap-2">
+                <div className="flex flex-wrap items-center gap-2 max-lg:grid max-lg:grid-cols-[1fr_auto]">
                   <button
                     type="button"
                     onClick={runBatchSpin}
                     disabled={batchMembers.length === 0 || liveSpinStarting}
-                    className="cursor-pointer bg-bt-red px-4 py-2 font-condensed text-sm font-bold uppercase tracking-wider text-white disabled:cursor-not-allowed disabled:opacity-50 inline-flex items-center gap-2"
+                    className="cursor-pointer max-lg:min-h-11 bg-bt-red px-4 py-2 max-lg:min-h-12 max-lg:justify-center font-condensed text-sm font-bold uppercase tracking-wider text-white disabled:cursor-not-allowed disabled:opacity-50 inline-flex items-center gap-2"
                   >
                     <Dices className="h-4 w-4" />
                     {liveSpinEnabled
@@ -2541,7 +2650,7 @@ export function GameCheckerCard({
                   <button
                     type="button"
                     onClick={clearCart}
-                    className="cursor-pointer border border-bt-border px-4 py-2 font-condensed text-sm font-bold uppercase tracking-wider text-bt-muted hover:border-bt-red hover:text-white transition-colors"
+                    className="cursor-pointer max-lg:min-h-11 border border-bt-border px-4 py-2 max-lg:min-h-12 font-condensed text-sm font-bold uppercase tracking-wider text-bt-muted hover:border-bt-red hover:text-white transition-colors"
                   >
                     Clear cart
                   </button>
@@ -2572,7 +2681,7 @@ export function GameCheckerCard({
       </div>
 
       {/* Leave room so the fixed cart bar never hides the last row */}
-      {cart.length > 0 && <div aria-hidden="true" className="h-24" />}
+      {cart.length > 0 && <div aria-hidden="true" className="h-24 max-lg:h-28" />}
 
       {/* Bottom-right toast for budget cap & cart errors so it is always visible */}
       {cartError && (
@@ -2580,8 +2689,10 @@ export function GameCheckerCard({
           key={budgetRejectTick > 0 ? `toast-${budgetRejectTick}` : "toast-err"}
           role="alert"
           aria-live="assertive"
-          className={`fixed right-4 z-50 max-w-sm border border-bt-red bg-bt-surface/95 backdrop-blur px-4 py-3 shadow-[0_14px_45px_rgba(232,0,45,0.35)] ${
-            cart.length > 0 ? "bottom-24 sm:bottom-28" : "bottom-5"
+          className={`fixed right-4 z-50 max-w-sm border border-bt-red bg-bt-surface/95 backdrop-blur px-4 py-3 shadow-[0_14px_45px_rgba(232,0,45,0.35)] max-lg:left-3 max-lg:right-3 max-lg:max-w-none ${
+            cart.length > 0
+              ? "bottom-24 sm:bottom-28 max-lg:bottom-[calc(var(--sft-tabbar-h,0px)+env(safe-area-inset-bottom)+7.5rem)]!"
+              : "bottom-5 max-lg:bottom-[calc(var(--sft-tabbar-h,0px)+env(safe-area-inset-bottom)+0.75rem)]!"
           } ${budgetRejectTick > 0 ? "sft-shake-red" : ""}`}
         >
           <div className="flex items-start gap-2.5">
@@ -2593,7 +2704,7 @@ export function GameCheckerCard({
               type="button"
               onClick={clearCartError}
               aria-label="Dismiss notification"
-              className="shrink-0 text-bt-muted hover:text-white cursor-pointer"
+              className="sft-hit shrink-0 text-bt-muted hover:text-white cursor-pointer"
             >
               <X className="h-3.5 w-3.5" />
             </button>
@@ -2636,6 +2747,12 @@ export function GameCheckerCard({
         budgetRejectTick={budgetRejectTick}
         spinLabel={liveSpinEnabled ? "Spin live" : "Spin all"}
         onClear={clearCart}
+        onOpenCart={() => {
+          setActiveTab("cart");
+          document
+            .getElementById("sft-game-browser")
+            ?.scrollIntoView({ behavior: "smooth", block: "start" });
+        }}
         onRemove={removeFromCart}
         onSpin={runBatchSpin}
       />
