@@ -1,5 +1,6 @@
 "use client";
 
+import { confirmAction } from "@/components/ConfirmDialog";
 import { useState } from "react";
 import { Check, Copy, Loader2, RefreshCw } from "lucide-react";
 
@@ -32,7 +33,12 @@ export function InviteLinkControls({
   };
 
   const rotate = async () => {
-    if (!window.confirm("Make a new invite link? The old one stops working.")) return;
+    const ok = await confirmAction({
+      title: "Make a new invite link?",
+      body: "The old one stops working.",
+      confirmLabel: "New link",
+    });
+    if (!ok) return;
     setRotating(true);
     setError(null);
     try {

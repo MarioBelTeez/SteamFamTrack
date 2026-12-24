@@ -1,5 +1,6 @@
 "use client";
 
+import { confirmAction } from "@/components/ConfirmDialog";
 import {
   FormEvent,
   useCallback,
@@ -720,7 +721,8 @@ export function GameCheckerCard({
     clearError: clearCartError,
     toggle: rawToggleCart,
     remove: removeFromCart,
-    removeMany: removeManyFromCart,
+    removeClaimed: removeClaimedFromCart,
+    canRemove: canRemoveFromCart,
     clear: clearCart,
     setBudget: setCartBudget,
     clearBudgets: clearCartBudgets,
@@ -838,9 +840,75 @@ export function GameCheckerCard({
     familyRole !== "owner"
   );
 
-  const toggleEventMode = useCallback(() => {
+  const removableCount = cartItems.filter(canRemoveFromCart).length;
+  // A family member who doesn't own the family only ever clears their own games.
+  const clearsOwnOnly = cartShared && familyRole !== "owner";
+
+  const askClearCart = async () => {
+    const count = `${removableCount} ${removableCount === 1 ? "game" : "games"}`;
+    const byOthers = cartShared
+      ? cartItems.filter((item) => item.addedBySteamId64 !== currentUserSteamId64).length
+      : 0;
+    const ok = await confirmAction(
+      clearsOwnOnly
+        ? {
+            title: "Clear your games?",
+            body: `This takes the ${count} you added out of the family cart. Everyone else's games stay.`,
+            confirmLabel: "Clear mine",
+          }
+        : {
+            title: "Clear the whole cart?",
+            body:
+              byOthers > 0
+                ? `This removes all ${count} for everyone, including ${byOthers} added by other people. It can't be undone.`
+                : `This removes ${count}. It can't be undone.`,
+            confirmLabel: "Clear cart",
+          }
+    );
+    if (ok) clearCart();
+  };
+
+  const askRemoveFromCart = async (appid: number) => {
+    const item = cartItems.find((entry) => entry.game.appid === appid);
+    if (!item) return;
+    // Your own game is one click to add back; someone else's would be charged to you instead.
+    if (cartShared && item.addedBySteamId64 !== currentUserSteamId64) {
+      const ok = await confirmAction({
+        title: `Remove ${item.addedByName}'s game?`,
+        body: `${item.game.name} will leave the family cart.`,
+        confirmLabel: "Remove",
+      });
+      if (!ok) return;
+    }
+    removeFromCart(appid);
+  };
+
+  const askClearBudgets = async () => {
+    const ok = await confirmAction({
+      title: "Reset all budgets?",
+      body: cartShared
+        ? "This clears the budget of every family member. The games in the cart stay."
+        : "This clears every budget on this device. The games in the cart stay.",
+      confirmLabel: "Reset budgets",
+    });
+    if (ok) clearCartBudgets();
+  };
+
+  const toggleEventMode = useCallback(async () => {
     if (!canToggleEventMode) return;
     const next = !effectiveEventMode;
+    if (!next) {
+      const clearsBudgets = cartShared && budgetSummary.active;
+      const ok = await confirmAction({
+        title: "Turn off Event Mode?",
+        body: clearsBudgets
+          ? "This clears the budget of every family member. The games in the cart stay."
+          : "Budgets and wheel limits are hidden until you turn it back on. The games in the cart stay.",
+        confirmLabel: "Turn off",
+        cancelLabel: "Keep it on",
+      });
+      if (!ok) return;
+    }
     setEventMode(next);
     try {
       window.localStorage.setItem("steamft-event-mode-v1", next ? "1" : "0");
@@ -1561,14 +1629,14 @@ export function GameCheckerCard({
     });
     // Only the games that were just claimed leave the cart; anything a family member added
     // while the spin was open stays.
-    removeManyFromCart(activeModalAssignments.map((a) => a.appid));
+    removeClaimedFromCart(activeModalAssignments.map((a) => a.appid));
     if (liveSpin) {
       void markLiveSpinClaimed(liveSpin.spinId);
     }
   }, [
     activeModalAssignments,
     activeModalPeople,
-    removeManyFromCart,
+    removeClaimedFromCart,
     liveSpin,
     markLiveSpinClaimed,
   ]);
@@ -2597,7 +2665,7 @@ export function GameCheckerCard({
               canEditAll={!cartShared || familyRole === "owner"}
               eventMode={effectiveEventMode}
               canToggleEventMode={canToggleEventMode}
-              onToggleEventMode={toggleEventMode}
+              onToggleEventMode={() => void toggleEventMode()}
               budgetRejectTick={budgetRejectTick}
               currentUserSteamId64={currentUserSteamId64}
               avatarById={avatarById}
@@ -2618,7 +2686,7 @@ export function GameCheckerCard({
                   : undefined
               }
               onSetBudget={setCartBudget}
-              onClearBudgets={clearCartBudgets}
+              onClearBudgets={() => void askClearBudgets()}
             />
 
             <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-bt-muted">
@@ -2718,14 +2786,16 @@ export function GameCheckerCard({
                                 : "Excluded from Family Sharing"}
                             </div>
                           </div>
-                          <button
-                            type="button"
-                            onClick={() => removeFromCart(item.game.appid)}
-                            aria-label={`Remove ${item.game.name} from cart`}
-                            className="cursor-pointer border border-bt-border p-1.5 max-lg:h-11 max-lg:w-11 max-lg:inline-flex max-lg:items-center max-lg:justify-center text-bt-muted hover:border-bt-red hover:text-white transition-colors"
-                          >
-                            <X className="h-4 w-4" />
-                          </button>
+                          {canRemoveFromCart(item) && (
+                            <button
+                              type="button"
+                              onClick={() => void askRemoveFromCart(item.game.appid)}
+                              aria-label={`Remove ${item.game.name} from cart`}
+                              className="cursor-pointer border border-bt-border p-1.5 max-lg:h-11 max-lg:w-11 max-lg:inline-flex max-lg:items-center max-lg:justify-center text-bt-muted hover:border-bt-red hover:text-white transition-colors"
+                            >
+                              <X className="h-4 w-4" />
+                            </button>
+                          )}
                         </div>
                       </li>
                     );
@@ -2745,13 +2815,15 @@ export function GameCheckerCard({
                         : "Spin live together"
                       : "Spin the cart"}
                   </button>
-                  <button
-                    type="button"
-                    onClick={clearCart}
-                    className="cursor-pointer max-lg:min-h-11 border border-bt-border px-4 py-2 max-lg:min-h-12 font-condensed text-sm font-bold uppercase tracking-wider text-bt-muted hover:border-bt-red hover:text-white transition-colors"
-                  >
-                    Clear cart
-                  </button>
+                  {removableCount > 0 && (
+                    <button
+                      type="button"
+                      onClick={() => void askClearCart()}
+                      className="cursor-pointer max-lg:min-h-11 border border-bt-border px-4 py-2 max-lg:min-h-12 font-condensed text-sm font-bold uppercase tracking-wider text-bt-muted hover:border-bt-red hover:text-white transition-colors"
+                    >
+                      {clearsOwnOnly ? "Clear my games" : "Clear cart"}
+                    </button>
+                  )}
                 </div>
 
                 {liveSpinError && (
@@ -2844,14 +2916,18 @@ export function GameCheckerCard({
         }
         budgetRejectTick={budgetRejectTick}
         spinLabel={liveSpinEnabled ? "Spin live" : "Spin all"}
-        onClear={clearCart}
+        onClear={removableCount > 0 ? () => void askClearCart() : undefined}
+        clearLabel={clearsOwnOnly ? "Clear mine" : "Clear"}
+        lockedAppids={
+          new Set(cartItems.filter((i) => !canRemoveFromCart(i)).map((i) => i.game.appid))
+        }
         onOpenCart={() => {
           setActiveTab("cart");
           document
             .getElementById("sft-game-browser")
             ?.scrollIntoView({ behavior: "smooth", block: "start" });
         }}
-        onRemove={removeFromCart}
+        onRemove={(appid) => void askRemoveFromCart(appid)}
         onSpin={runBatchSpin}
       />
 

@@ -4,6 +4,7 @@ import assert from "node:assert/strict";
 const {
   CART_MAX_ITEMS,
   canEditFamilyCart,
+  canRemoveCartItem,
   normalizeGame,
   parseCartItems,
   parseCartMutation,
@@ -41,6 +42,28 @@ describe("canEditFamilyCart", () => {
   it("keeps waitlisted and signed-out viewers out", () => {
     assert.equal(canEditFamilyCart("waitlist"), false);
     assert.equal(canEditFamilyCart(undefined), false);
+  });
+});
+
+describe("canRemoveCartItem", () => {
+  const ali = "76561198000000001";
+  const mario = "76561198000000002";
+
+  it("lets members remove only the games they added", () => {
+    const member = { steamId64: ali, isOwner: false };
+    assert.equal(canRemoveCartItem({ addedBySteamId64: ali }, member), true);
+    assert.equal(canRemoveCartItem({ addedBySteamId64: mario }, member), false);
+  });
+
+  it("lets the owner remove anyone's game", () => {
+    const owner = { steamId64: mario, isOwner: true };
+    assert.equal(canRemoveCartItem({ addedBySteamId64: ali }, owner), true);
+    assert.equal(canRemoveCartItem({}, owner), true);
+  });
+
+  it("never matches a missing account to a missing account", () => {
+    assert.equal(canRemoveCartItem({}, { isOwner: false }), false);
+    assert.equal(canRemoveCartItem({}, { steamId64: ali, isOwner: false }), false);
   });
 });
 

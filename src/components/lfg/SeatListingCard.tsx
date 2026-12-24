@@ -1,5 +1,6 @@
 "use client";
 
+import { confirmAction } from "@/components/ConfirmDialog";
 import { useState } from "react";
 import { Check, ChevronDown, ChevronUp, Loader2, Plus, Trash2, UserPlus, X } from "lucide-react";
 import { CountryPicker } from "@/components/lfg/CountryPicker";
@@ -128,7 +129,12 @@ export function SeatListingCard({
   };
 
   const remove = async () => {
-    if (!window.confirm("Remove your family's listing?")) return;
+    const ok = await confirmAction({
+      title: "Remove your listing?",
+      body: "Players looking for a family will no longer be matched with yours.",
+      confirmLabel: "Remove listing",
+    });
+    if (!ok) return;
     setSaving(true);
     try {
       const res = await fetch("/api/lfg/family-listing", { method: "DELETE" });

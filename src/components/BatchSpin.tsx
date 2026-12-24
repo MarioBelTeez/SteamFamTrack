@@ -107,6 +107,8 @@ export function CartBar({
   budgetRejectTick = 0,
   spinLabel = "Spin all",
   onClear,
+  clearLabel = "Clear",
+  lockedAppids,
   onRemove,
   onSpin,
   onOpenCart,
@@ -127,7 +129,11 @@ export function CartBar({
   proxyFor?: { key: string; name: string; onStop: () => void };
   budgetRejectTick?: number;
   spinLabel?: string;
-  onClear: () => void;
+  /** Left out when the viewer has nothing in the cart they may remove. */
+  onClear?: () => void;
+  clearLabel?: string;
+  /** Games someone else added, which this viewer may not remove. */
+  lockedAppids?: ReadonlySet<number>;
   onRemove: (appid: number) => void;
   onSpin: () => void;
   /** Phones: tapping the count opens the full cart list (the thumbnail strip is hidden there). */
@@ -204,9 +210,18 @@ export function CartBar({
                 <button
                   type="button"
                   onClick={() => onRemove(g.appid)}
-                  title={`Remove ${g.name}`}
-                  aria-label={`Remove ${g.name} from cart`}
-                  className="block h-9 w-[77px] overflow-hidden border border-bt-border bg-bt-bg cursor-pointer focus-visible:outline-2 focus-visible:outline-bt-red"
+                  disabled={lockedAppids?.has(g.appid)}
+                  title={
+                    lockedAppids?.has(g.appid)
+                      ? `${g.name} (added by someone else)`
+                      : `Remove ${g.name}`
+                  }
+                  aria-label={
+                    lockedAppids?.has(g.appid)
+                      ? `${g.name}, added by someone else`
+                      : `Remove ${g.name} from cart`
+                  }
+                  className="block h-9 w-[77px] overflow-hidden border border-bt-border bg-bt-bg cursor-pointer disabled:cursor-default focus-visible:outline-2 focus-visible:outline-bt-red"
                 >
                   {g.headerImage ? (
                     // eslint-disable-next-line @next/next/no-img-element
@@ -214,24 +229,28 @@ export function CartBar({
                   ) : (
                     <Gamepad2 className="m-auto h-4 w-4 text-bt-dim" />
                   )}
-                  <span className="absolute inset-0 hidden items-center justify-center bg-black/70 group-hover/chip:flex">
-                    <X className="h-4 w-4 text-white" />
-                  </span>
+                  {!lockedAppids?.has(g.appid) && (
+                    <span className="absolute inset-0 hidden items-center justify-center bg-black/70 group-hover/chip:flex">
+                      <X className="h-4 w-4 text-white" />
+                    </span>
+                  )}
                 </button>
               </li>
             ))}
           </ul>
 
           <div className="flex items-center gap-2 ml-auto">
-            <button
-              type="button"
-              onClick={onClear}
-              aria-label="Clear cart"
-              className="px-2.5 py-2 max-lg:min-h-11 max-lg:min-w-11 max-lg:justify-center border border-bt-border bg-bt-bg font-sans text-[11px] text-bt-muted hover:text-white hover:border-bt-red/60 inline-flex items-center gap-1.5 cursor-pointer max-lg:min-h-11 font-medium"
-            >
-              <Trash2 className="h-3.5 w-3.5 max-lg:h-4 max-lg:w-4" />
-              <span className="max-sm:hidden">Clear</span>
-            </button>
+            {onClear && (
+              <button
+                type="button"
+                onClick={onClear}
+                aria-label={clearLabel === "Clear" ? "Clear cart" : "Clear the games you added"}
+                className="px-2.5 py-2 max-lg:min-h-11 max-lg:min-w-11 max-lg:justify-center border border-bt-border bg-bt-bg font-sans text-[11px] text-bt-muted hover:text-white hover:border-bt-red/60 inline-flex items-center gap-1.5 cursor-pointer max-lg:min-h-11 font-medium"
+              >
+                <Trash2 className="h-3.5 w-3.5 max-lg:h-4 max-lg:w-4" />
+                <span className="max-sm:hidden">{clearLabel}</span>
+              </button>
+            )}
             <button
               type="button"
               onClick={onSpin}

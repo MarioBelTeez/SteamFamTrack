@@ -157,10 +157,12 @@ export async function setCartRow(
   game: EnrichedStoreGame,
   inCart: boolean,
   steamId64: string,
-  addedByName: string
+  addedByName: string,
+  /** When removing: only take the game out if this account added it. */
+  onlyAddedBy?: string
 ): Promise<{ rejected?: "full" }> {
   if (!inCart) {
-    await removeCartRows(db, familyId, [game.appid]);
+    await removeCartRows(db, familyId, { appids: [game.appid], onlyAddedBy });
     return {};
   }
 
@@ -195,14 +197,18 @@ export async function setCartRow(
   return {};
 }
 
-/** Removes the listed games, or every game when no list is given. */
+/**
+ * Removes the listed games, or every game when no list is given. `onlyAddedBy` leaves games
+ * someone else added alone, whatever the list says.
+ */
 export async function removeCartRows(
   db: SteamFamDb,
   familyId: string,
-  appids?: number[]
+  { appids, onlyAddedBy }: { appids?: number[]; onlyAddedBy?: string } = {}
 ): Promise<void> {
   let query = db.from("family_cart_items").delete().eq("family_id", familyId);
   if (appids) query = query.in("appid", appids);
+  if (onlyAddedBy) query = query.eq("added_by_steam_id64", onlyAddedBy);
   const { error } = await query;
   if (error) fail("remove from the cart", error.message);
 }

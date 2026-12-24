@@ -1,4 +1,5 @@
 import type { Metadata, Viewport } from "next";
+import { ConfirmHost } from "@/components/ConfirmDialog";
 import {
   Barlow_Condensed,
   Bebas_Neue,
@@ -118,6 +119,7 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
       </head>
       <body className="min-h-full flex flex-col bg-bt-bg text-bt-ink antialiased selection:bg-bt-red selection:text-bt-on-accent">
         {children}
+        <ConfirmHost />
         <Analytics />
       </body>
     </html>

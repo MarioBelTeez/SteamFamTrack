@@ -10,6 +10,7 @@ import {
 } from "@/lib/family-access";
 import {
   canEditFamilyCart,
+  canRemoveCartItem,
   CART_MAX_ITEMS,
   parseCartMutation,
 } from "@/lib/family-cart";
@@ -180,6 +181,23 @@ export async function PUT(req: NextRequest, context: RouteContext) {
         );
       }
       actor = { steamId64: decision.steamId64, name: decision.name };
+    } else if (access.userRole !== "owner") {
+      const existing = (await listCartItems(access.db, access.familyId)).find(
+        (item) => item.game.appid === mutation.game.appid
+      );
+      if (
+        existing &&
+        !canRemoveCartItem(existing, { steamId64: access.steamId64, isOwner: false })
+      ) {
+        // 409, not 403: the cart screen reads 403 as "no access" and leaves the shared cart.
+        return NextResponse.json(
+          {
+            error: `${existing.addedByName} added this game. Only they or the family owner can remove it.`,
+            rejected: "not-yours",
+          },
+          { status: 409 }
+        );
+      }
     }
 
     const result = await setCartRow(
@@ -188,7 +206,8 @@ export async function PUT(req: NextRequest, context: RouteContext) {
       mutation.game,
       mutation.inCart,
       actor.steamId64,
-      actor.name
+      actor.name,
+      access.userRole === "owner" ? undefined : access.steamId64
     );
     if (result.rejected === "full") {
       return NextResponse.json(
@@ -283,13 +302,16 @@ export async function DELETE(req: NextRequest, context: RouteContext) {
   const limited = rateLimited(access.steamId64, slug);
   if (limited) return limited;
 
-  // No body clears the whole cart. A body with `appids` removes only those games.
+  // No body clears the cart; a body with `appids` removes only those games. Either way members
+  // only take out games they added, and the owner can take out any. The one exception is
+  // `claimed`: saving a spin's result takes the claimed games out for whoever added them.
   let appids: number[] | undefined;
+  let claimed = false;
   const text = await req.text().catch(() => "");
   if (text.trim()) {
-    let parsed: { appids?: unknown } | null = null;
+    let parsed: { appids?: unknown; claimed?: unknown } | null = null;
     try {
-      parsed = JSON.parse(text) as { appids?: unknown };
+      parsed = JSON.parse(text) as { appids?: unknown; claimed?: unknown };
     } catch {
       parsed = null;
     }
@@ -305,10 +327,15 @@ export async function DELETE(req: NextRequest, context: RouteContext) {
       );
     }
     appids = list as number[];
+    claimed = parsed?.claimed === true;
   }
 
   try {
-    await removeCartRows(access.db, access.familyId, appids);
+    await removeCartRows(access.db, access.familyId, {
+      appids,
+      onlyAddedBy:
+        access.userRole === "owner" || claimed ? undefined : access.steamId64,
+    });
     const [items, budgets] = await Promise.all([
       listCartItems(access.db, access.familyId),
       listCartBudgets(access.db, access.familyId),

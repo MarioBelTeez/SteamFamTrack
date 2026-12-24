@@ -1,5 +1,6 @@
 "use client";
 
+import { confirmAction } from "@/components/ConfirmDialog";
 import { type MouseEvent, useCallback, useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
@@ -830,9 +831,11 @@ export function FamilyDashboard({
   const handleDeleteFamily = async () => {
     if (!activeSavedFamily || !isOwner || deletingFamily) return;
     if (
-      !window.confirm(
-        `Delete "${activeSavedFamily.name}"? This cannot be undone.`
-      )
+      !(await confirmAction({
+        title: "Delete this family?",
+        body: `"${activeSavedFamily.name}" will be deleted for everyone in it. This can't be undone.`,
+        confirmLabel: "Delete family",
+      }))
     ) {
       return;
     }

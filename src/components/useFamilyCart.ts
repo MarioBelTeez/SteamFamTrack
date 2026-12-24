@@ -12,6 +12,7 @@ import {
 } from "@/lib/cart-budget";
 import {
   canEditFamilyCart,
+  canRemoveCartItem,
   CART_MAX_ITEMS,
   parseCartItems,
   removeCartAppids,
@@ -111,8 +112,11 @@ export function useFamilyCart(opts: {
    */
   toggle: (game: EnrichedStoreGame, actor?: { key?: string; name?: string }) => void;
   remove: (appid: number) => void;
-  /** Takes out only these games (used after claims), leaving anything added meanwhile. */
-  removeMany: (appids: number[]) => void;
+  /** Takes out a spin's claimed games, whoever added them, leaving anything added meanwhile. */
+  removeClaimed: (appids: number[]) => void;
+  /** Whether this viewer may take the game out (members: their own; owner and local: any). */
+  canRemove: (item: FamilyCartItem) => boolean;
+  /** Takes out every game this viewer may remove. */
   clear: () => void;
   setBudget: (memberKey: string, budgetCents: number) => void;
   clearBudgets: () => void;
@@ -319,11 +323,24 @@ export function useFamilyCart(opts: {
     [url, commit, commitBudgets, fallBackToLocal, reconcile]
   );
 
+  const canRemove = useCallback(
+    (item: FamilyCartItem) =>
+      !shared || canRemoveCartItem(item, { steamId64: userSteamId64, isOwner }),
+    [shared, userSteamId64, isOwner]
+  );
+
   const toggle = useCallback(
     (game: EnrichedStoreGame, actor?: { key?: string; name?: string }) => {
-      const alreadyInCart = itemsRef.current.some(
+      const existing = itemsRef.current.find(
         (item) => item.game.appid === game.appid
       );
+      const alreadyInCart = Boolean(existing);
+      if (existing && !canRemove(existing)) {
+        setError(
+          `${existing.addedByName} added this game. Only they or the family owner can remove it.`
+        );
+        return;
+      }
       const effectiveKey = actor?.key ?? userSteamId64 ?? "";
       const effectiveName = actor?.name ?? userName ?? "Someone";
       const whose = actor ? `${effectiveName}'s` : "your";
@@ -415,6 +432,7 @@ export function useFamilyCart(opts: {
       enforceBudgetCap,
       userOnRoster,
       isOwner,
+      canRemove,
       commit,
       send,
     ]
@@ -507,13 +525,13 @@ export function useFamilyCart(opts: {
     }
   }, [shared, commitBudgets, send]);
 
-  const removeMany = useCallback(
+  const removeClaimed = useCallback(
     (appids: number[]) => {
       if (appids.length === 0) return;
       setError(null);
       versionRef.current += 1;
       commit(removeCartAppids(itemsRef.current, appids));
-      if (shared) void send({ method: "DELETE", body: JSON.stringify({ appids }) });
+      if (shared) void send({ method: "DELETE", body: JSON.stringify({ appids, claimed: true }) });
       else saveLocal(itemsRef.current);
     },
     [shared, commit, send]
@@ -530,10 +548,11 @@ export function useFamilyCart(opts: {
   const clear = useCallback(() => {
     setError(null);
     versionRef.current += 1;
-    commit([]);
+    commit(itemsRef.current.filter((item) => !canRemove(item)));
+    // The server applies the same rule: a member's clear leaves everyone else's games.
     if (shared) void send({ method: "DELETE" });
     else saveLocal([]);
-  }, [shared, commit, send]);
+  }, [shared, canRemove, commit, send]);
 
   const games = useMemo(() => items.map((item) => item.game), [items]);
 
@@ -556,7 +575,8 @@ export function useFamilyCart(opts: {
     clearError,
     toggle,
     remove,
-    removeMany,
+    removeClaimed,
+    canRemove,
     clear,
     setBudget,
     clearBudgets,

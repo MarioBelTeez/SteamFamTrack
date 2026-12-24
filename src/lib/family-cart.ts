@@ -17,6 +17,18 @@ export function canEditFamilyCart(role: FamilyRole | undefined): boolean {
   return role === "owner" || role === "active";
 }
 
+/**
+ * Members take out only the games they added; the family owner can take out any. A game with
+ * no recorded account belongs to nobody, so only the owner can remove it.
+ */
+export function canRemoveCartItem(
+  item: Pick<FamilyCartItem, "addedBySteamId64">,
+  viewer: { steamId64?: string; isOwner: boolean }
+): boolean {
+  if (viewer.isOwner) return true;
+  return Boolean(viewer.steamId64) && item.addedBySteamId64 === viewer.steamId64;
+}
+
 const STEAM_IMAGE_HOSTS = ["steamstatic.com", "steampowered.com", "akamaihd.net"];
 
 function hostOf(value: string): string | null {

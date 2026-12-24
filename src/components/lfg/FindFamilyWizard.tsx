@@ -1,5 +1,6 @@
 "use client";
 
+import { confirmAction } from "@/components/ConfirmDialog";
 import Link from "next/link";
 import { useCallback, useEffect, useRef, useState } from "react";
 import {
@@ -244,7 +245,12 @@ export function FindFamilyWizard() {
   };
 
   const leavePool = async () => {
-    if (!window.confirm("Leave the LFG pool? Your LFG profile and open matches will be deleted.")) return;
+    const ok = await confirmAction({
+      title: "Leave the LFG pool?",
+      body: "Your LFG profile and open matches will be deleted.",
+      confirmLabel: "Leave pool",
+    });
+    if (!ok) return;
     setSubmitting(true);
     try {
       const res = await fetch("/api/lfg/profile", { method: "DELETE" });

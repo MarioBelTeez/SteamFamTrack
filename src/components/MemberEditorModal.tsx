@@ -1,5 +1,6 @@
 "use client";
 
+import { confirmAction } from "@/components/ConfirmDialog";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { JoinDateGuide } from "@/components/JoinDateGuide";
 import { isValidJoinDate, validateFilledJoinDates } from "@/lib/join-dates";
@@ -312,7 +313,18 @@ export function MemberEditorModal({
     }
   };
 
-  const handleStartFresh = () => {
+  const handleStartFresh = async () => {
+    const filled = [...draftMembers, ...draftWaitlist].some(
+      (m) => m.name.trim() || m.steamUrlOrId.trim()
+    );
+    if (filled) {
+      const ok = await confirmAction({
+        title: "Clear the whole roster?",
+        body: "Every member and waitlisted friend is taken off this list. Nothing changes until you save.",
+        confirmLabel: "Clear roster",
+      });
+      if (!ok) return;
+    }
     lastVerifiedInputsRef.current = {};
     setDraftMembers([
       {
@@ -1350,7 +1362,13 @@ export function MemberEditorModal({
                             return (
                               <button
                                 type="button"
-                                onClick={() => {
+                                onClick={async () => {
+                                  const ok = await confirmAction({
+                                    title: `Kick ${m.name || "this member"}?`,
+                                    body: `Their games leave the family, and their seat stays locked until ${pendingLock.unlocksAt}. Nothing changes until you save.`,
+                                    confirmLabel: "Kick + lock",
+                                  });
+                                  if (!ok) return;
                                   delete lastVerifiedInputsRef.current[m.id];
                                   setDraftMembers((prev) =>
                                     prev.filter((x) => x.id !== m.id)
@@ -1377,7 +1395,16 @@ export function MemberEditorModal({
                           })()}
                           <button
                             type="button"
-                            onClick={() => {
+                            onClick={async () => {
+                              // An empty row has nothing to lose, so it goes without asking.
+                              if (m.name.trim() || m.steamUrlOrId.trim()) {
+                                const ok = await confirmAction({
+                                  title: `Remove ${m.name || "this member"}?`,
+                                  body: "Their games leave the family and the seat opens up. Nothing changes until you save.",
+                                  confirmLabel: "Remove",
+                                });
+                                if (!ok) return;
+                              }
                               delete lastVerifiedInputsRef.current[m.id];
                               setDraftMembers((prev) =>
                                 prev.filter((x) => x.id !== m.id)
@@ -1433,11 +1460,17 @@ export function MemberEditorModal({
                         </div>
                         <button
                           type="button"
-                          onClick={() =>
+                          onClick={async () => {
+                            const ok = await confirmAction({
+                              title: "Remove this locked seat?",
+                              body: `${slot.formerName}'s old seat will count as free, even though Steam keeps it locked until ${slot.unlocksAt}. Nothing changes until you save.`,
+                              confirmLabel: "Remove seat",
+                            });
+                            if (!ok) return;
                             setDraftLockedSlots((prev) =>
                               prev.filter((s) => s.id !== slot.id)
-                            )
-                          }
+                            );
+                          }}
                           title="Remove locked seat"
                           aria-label={`Remove locked seat for ${slot.formerName}`}
                           className="cursor-pointer max-lg:min-h-11 max-lg:min-w-11 max-lg:inline-flex max-lg:items-center max-lg:justify-center p-1 text-bt-muted hover:text-bt-red transition-colors"
@@ -1569,7 +1602,15 @@ export function MemberEditorModal({
                               )}
                               <button
                                 type="button"
-                                onClick={() => {
+                                onClick={async () => {
+                                  if (w.name.trim() || w.steamUrlOrId.trim()) {
+                                    const ok = await confirmAction({
+                                      title: `Remove ${w.name || "this person"}?`,
+                                      body: "They leave the waitlist. Nothing changes until you save.",
+                                      confirmLabel: "Remove",
+                                    });
+                                    if (!ok) return;
+                                  }
                                   delete lastVerifiedInputsRef.current[w.id];
                                   setDraftWaitlist((prev) =>
                                     prev.filter((x) => x.id !== w.id)
