@@ -216,7 +216,7 @@ function saveClaimedToStorage(claimed: ClaimedGamesMap): void {
 }
 
 interface BrowseBudgetBlock {
-  /** "Over your budget" */
+  /** "Over budget" */
   label: string;
   /** "€4.00 left" / "Set it in the Cart tab" */
   detail: string;
@@ -808,7 +808,7 @@ export function GameCheckerCard({
         detail:
           block.reason === "no-budget"
             ? "set it in the Cart tab"
-            : `${formatMoney(block.remainingCents, regionCurrency)} left`,
+            : `${formatMoney(block.shortCents, regionCurrency)} short`,
       };
     },
     [

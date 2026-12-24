@@ -7,7 +7,7 @@ import {
   itemPriceCents,
   NOT_ON_ROSTER_MESSAGE,
   parseCartBudgets,
-  roundBudgetToStep,
+  clampBudgetCents,
   type CartBudgetsMap,
 } from "@/lib/cart-budget";
 import {
@@ -422,8 +422,8 @@ export function useFamilyCart(opts: {
 
   const setBudget = useCallback(
     (memberKey: string, budgetCents: number) => {
-      // Budgets move in steps of 5; the server rounds the same way.
-      const clean = roundBudgetToStep(budgetCents);
+      // The server clamps the same way.
+      const clean = clampBudgetCents(budgetCents);
       const isSteamKey = /^\d{17}$/.test(memberKey);
       if (shared && !isSteamKey) {
         // The shared cart stores budgets by Steam account; without one the server would

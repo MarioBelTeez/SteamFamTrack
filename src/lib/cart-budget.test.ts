@@ -15,7 +15,7 @@ const {
   parseCartBudgets,
   parsePickedForSteamId64,
   resolveCartPickActor,
-  roundBudgetToStep,
+  clampBudgetCents,
   stepBudgetCents,
   summarizeCartBudgets,
 } = (await import(`./cart-budget${".ts"}`)) as typeof import("./cart-budget");
@@ -73,6 +73,7 @@ describe("gameBudgetBlock (greying out games that no longer fit)", () => {
       reason: "over-budget-cap",
       remainingCents: 400,
       gamePriceCents: 401,
+      shortCents: 2, // 1 over the cap; the cap is half, so the budget needs 2 more
     });
   });
 
@@ -104,12 +105,21 @@ describe("gameBudgetBlock (greying out games that no longer fit)", () => {
   });
 
   it("labels the hint for yourself or for the member you add for", () => {
-    const over = { reason: "over-budget-cap" as const, remainingCents: 0, gamePriceCents: 100 };
-    const none = { reason: "no-budget" as const, remainingCents: 0, gamePriceCents: 100 };
-    assert.equal(gameBudgetBlockLabel(over), "Over your budget");
+    const over = gameBudgetBlock([], { [me]: 100 }, me, makeGame(2, 100))!;
+    const none = gameBudgetBlock([], { [other]: 2000 }, me, makeGame(2, 100))!;
+    assert.equal(gameBudgetBlockLabel(over), "Over budget");
     assert.equal(gameBudgetBlockLabel(over, "Amo"), "Over Amo's budget");
     assert.equal(gameBudgetBlockLabel(none), "No budget set");
     assert.equal(gameBudgetBlockLabel(none, "Amo"), "No budget set for Amo");
+  });
+
+  it("adding exactly the shortfall to the budget unlocks the game, one cent less does not", () => {
+    const items = [makeItem(1, 633, me, "Me")];
+    const game = makeGame(2, 1149);
+    const budget = 1731; // odd cents: the cap rounds down
+    const short = gameBudgetBlock(items, { [me]: budget }, me, game)!.shortCents;
+    assert.equal(gameBudgetBlock(items, { [me]: budget + short }, me, game), null);
+    assert.notEqual(gameBudgetBlock(items, { [me]: budget + short - 1 }, me, game), null);
   });
 });
 
@@ -236,12 +246,11 @@ describe("parseCartBudgets & parseBudgetPatch", () => {
     });
   });
 
-  it("rounds PATCH budgets to the nearest 5", () => {
-    assert.deepEqual(parseBudgetPatch({ budgetCents: 2300 }), { budgetCents: 2500 });
-    assert.deepEqual(parseBudgetPatch({ budgetCents: 2200 }), { budgetCents: 2000 });
+  it("saves PATCH budgets to the cent", () => {
+    assert.deepEqual(parseBudgetPatch({ budgetCents: 173 }), { budgetCents: 173 });
     assert.deepEqual(
       parseBudgetPatch({ steamId64: "76561198000000001", budgetCents: 249 }),
-      { steamId64: "76561198000000001", budgetCents: 0 }
+      { steamId64: "76561198000000001", budgetCents: 249 }
     );
   });
 
@@ -414,15 +423,14 @@ describe("resolveCartPickActor & parsePickedForSteamId64", () => {
   });
 });
 
-describe("budget steps of 5", () => {
-  it("rounds typed values to the nearest 5 and clamps at 0", () => {
-    assert.equal(roundBudgetToStep(2300), 2500); // 23 -> 25
-    assert.equal(roundBudgetToStep(2200), 2000); // 22 -> 20
-    assert.equal(roundBudgetToStep(2250), 2500); // 22.50 -> 25
-    assert.equal(roundBudgetToStep(0), 0);
-    assert.equal(roundBudgetToStep(-700), 0);
-    assert.equal(roundBudgetToStep(Number.NaN), 0);
-    assert.equal(roundBudgetToStep(MAX_MEMBER_BUDGET_CENTS + 4000), MAX_MEMBER_BUDGET_CENTS);
+describe("budget amounts", () => {
+  it("keeps typed decimals exactly and clamps to the allowed range", () => {
+    assert.equal(clampBudgetCents(173), 173); // 1.73
+    assert.equal(clampBudgetCents(2300), 2300);
+    assert.equal(clampBudgetCents(0), 0);
+    assert.equal(clampBudgetCents(-700), 0);
+    assert.equal(clampBudgetCents(Number.NaN), 0);
+    assert.equal(clampBudgetCents(MAX_MEMBER_BUDGET_CENTS + 4000), MAX_MEMBER_BUDGET_CENTS);
   });
 
   it("arrows move by 5 and snap older off-step values onto the grid", () => {

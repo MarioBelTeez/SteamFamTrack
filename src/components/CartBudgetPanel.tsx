@@ -15,14 +15,14 @@ import {
 import {
   BUDGET_STEP_CENTS,
   MAX_MEMBER_BUDGET_CENTS,
-  roundBudgetToStep,
+  clampBudgetCents,
   stepBudgetCents,
   type CartBudgetSummary,
   type MemberBudgetStatus,
 } from "@/lib/cart-budget";
 import { formatMoney } from "@/components/BatchSpin";
 
-/** The arrows, the native spinner and typed values all move in steps of 5. */
+/** The arrows move in steps of 5; typed values are kept to the cent. */
 const BUDGET_STEP_UNITS = BUDGET_STEP_CENTS / 100;
 
 interface CartBudgetPanelProps {
@@ -93,8 +93,7 @@ function MemberBudgetRow({
     }
     const parsed = Number(trimmed);
     if (!Number.isFinite(parsed)) return;
-    // Nearest multiple of 5, never below 0 (23 -> 25, 22 -> 20).
-    const cents = roundBudgetToStep(Math.round(parsed * 100));
+    const cents = clampBudgetCents(parsed * 100);
     if (cents !== member.budgetCents) onCommitBudget(cents);
   };
 
@@ -173,7 +172,7 @@ function MemberBudgetRow({
             type="number"
             min={0}
             max={MAX_MEMBER_BUDGET_CENTS / 100}
-            step={BUDGET_STEP_UNITS}
+            step="any"
             inputMode="decimal"
             disabled={!canEdit}
             value={displayValue}
@@ -184,6 +183,9 @@ function MemberBudgetRow({
             onKeyDown={(e) => {
               if (e.key === "Enter") {
                 e.currentTarget.blur();
+              } else if (e.key === "ArrowUp" || e.key === "ArrowDown") {
+                e.preventDefault();
+                stepBy(e.key === "ArrowUp" ? 1 : -1);
               }
             }}
             className="h-7 w-16 max-lg:h-11 max-lg:w-[4.5rem] border border-bt-border bg-bt-surface px-1.5 text-center font-mono text-xs tabular-nums text-white outline-none focus:border-bt-red disabled:opacity-50 [appearance:textfield] [&::-webkit-outer-spin-button]:appearance-none [&::-webkit-inner-spin-button]:appearance-none"
@@ -384,7 +386,7 @@ export function CartBudgetPanel({
           </div>
           <p className="text-xs text-bt-muted">
             {eventMode
-              ? "Each member can add games worth up to 50% of their own budget ($100 → $50, $25 → $12.50). Someone else's budget never changes yours. Budgets go in steps of 5."
+              ? "Each member can add games worth up to 50% of their own budget ($100 → $50, $25 → $12.50). Someone else's budget never changes yours. The arrows move by 5, or type any amount."
               : "Turn on Event Mode for sale nights: each member's wheel picks are capped at 50% of their own budget."}
           </p>
         </div>

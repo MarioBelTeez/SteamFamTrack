@@ -11,7 +11,7 @@ export const WHEEL_PICK_CAP_RATIO = 0.5;
 /** Upper bound for a single member's budget entry ($10,000 in cents). */
 export const MAX_MEMBER_BUDGET_CENTS = 1_000_000;
 
-/** Budgets go up and down in steps of 5 of the region's currency (500 minor units). */
+/** The arrows move budgets in steps of 5 of the region's currency (500 minor units). */
 export const BUDGET_STEP_CENTS = 500;
 
 export type CartBudgetsMap = Record<string, number>;
@@ -82,18 +82,17 @@ export function itemPriceCents(game: Pick<EnrichedStoreGame, "isFree" | "finalPr
 }
 
 /**
- * Rounds a budget to the nearest multiple of 5 (half rounds up: 22.50 -> 25), clamped to
+ * A typed budget: kept to the cent (1.73 stays 1.73), clamped to
  * 0..MAX_MEMBER_BUDGET_CENTS. Non-numbers become 0.
  */
-export function roundBudgetToStep(cents: number): number {
+export function clampBudgetCents(cents: number): number {
   if (!Number.isFinite(cents) || cents <= 0) return 0;
-  const rounded = Math.round(cents / BUDGET_STEP_CENTS) * BUDGET_STEP_CENTS;
-  return Math.min(MAX_MEMBER_BUDGET_CENTS, Math.max(0, rounded));
+  return Math.min(MAX_MEMBER_BUDGET_CENTS, Math.round(cents));
 }
 
 /**
  * One arrow press: up goes to the next multiple of 5 above, down to the next one below,
- * so an older off-step value (e.g. 23) snaps onto the grid (28 is never produced).
+ * so a typed off-step value (e.g. 23) snaps onto the grid (28 is never produced).
  */
 export function stepBudgetCents(currentCents: number, direction: 1 | -1): number {
   const current = Number.isFinite(currentCents) ? Math.max(0, Math.trunc(currentCents)) : 0;
@@ -104,10 +103,7 @@ export function stepBudgetCents(currentCents: number, direction: 1 | -1): number
   return Math.min(MAX_MEMBER_BUDGET_CENTS, Math.max(0, next));
 }
 
-/**
- * Keeps only valid non-negative integer budgets within bounds. Older values that are not
- * multiples of 5 are still read as-is; only new writes are rounded.
- */
+/** Keeps only valid non-negative integer budgets within bounds. */
 export function parseCartBudgets(raw: unknown): CartBudgetsMap {
   if (!raw || typeof raw !== "object" || Array.isArray(raw)) return {};
   const result: CartBudgetsMap = {};
@@ -150,10 +146,10 @@ export function parseBudgetPatch(
     }
     return {
       steamId64: body.steamId64.trim(),
-      budgetCents: roundBudgetToStep(body.budgetCents),
+      budgetCents: clampBudgetCents(body.budgetCents),
     };
   }
-  return { budgetCents: roundBudgetToStep(body.budgetCents) };
+  return { budgetCents: clampBudgetCents(body.budgetCents) };
 }
 
 /**
@@ -385,6 +381,8 @@ export interface GameBudgetBlock {
   reason: "no-budget" | "over-budget-cap";
   remainingCents: number;
   gamePriceCents: number;
+  /** How much the member must add to their budget (not the cap) for the game to fit. */
+  shortCents: number;
 }
 
 /**
@@ -402,20 +400,25 @@ export function gameBudgetBlock(
 ): GameBudgetBlock | null {
   const check = canAddGameUnderBudget(items, budgets, actorKey, game, fallbackName);
   if (check.allowed) return null;
+  // The cap is a share of the budget, so the shortfall is measured on the budget.
+  const neededBudgetCents = Math.ceil(
+    (check.usedCents + check.gamePriceCents) / WHEEL_PICK_CAP_RATIO
+  );
   return {
     reason: check.reason,
     remainingCents: check.remainingCents,
     gamePriceCents: check.gamePriceCents,
+    shortCents: neededBudgetCents - check.budgetCents,
   };
 }
 
-/** Short hint on a greyed-out game: "Over your budget", "No budget set for Amo". */
+/** Short hint on a greyed-out game: "Over budget", "No budget set for Amo". */
 export function gameBudgetBlockLabel(block: GameBudgetBlock, otherMemberName?: string): string {
   const name = otherMemberName?.trim();
   if (block.reason === "no-budget") {
     return name ? `No budget set for ${name}` : "No budget set";
   }
-  return name ? `Over ${name}'s budget` : "Over your budget";
+  return name ? `Over ${name}'s budget` : "Over budget";
 }
 
 /** Computes pot totals and per-member 50% cap progress. */
