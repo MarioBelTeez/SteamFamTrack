@@ -22,6 +22,7 @@ import {
   Users,
   X,
 } from "lucide-react";
+import { PHONE_MEDIA_QUERY } from "@/components/useIsPhone";
 
 interface OverlapAndCatalogProps {
   analysis: FamilyAnalysis;
@@ -199,13 +200,14 @@ const OverlapMatrix = memo(function OverlapMatrix({
         </div>
 
         <div
-          className="tier-rail overflow-x-auto p-4 sm:p-5"
+          className="tier-rail overflow-x-auto p-4 sm:p-5 max-lg:p-2"
           onMouseLeave={() => setHoveredCell(null)}
         >
-          <table className="w-full border-separate border-spacing-1 text-xs">
+          {/* Phones: short column labels and flexible cells so the grid fits the screen */}
+          <table className="w-full border-separate border-spacing-1 text-xs max-lg:table-fixed">
             <thead>
               <tr>
-                <th className="px-3 py-2 text-left font-sans text-[11px] text-bt-dim font-medium">
+                <th className="px-3 py-2 text-left font-sans text-[11px] text-bt-dim font-medium max-lg:w-[30%] max-lg:px-1">
                   Member
                 </th>
                 {analysis.members.map((col) => {
@@ -215,13 +217,14 @@ const OverlapMatrix = memo(function OverlapMatrix({
                   return (
                     <th
                       key={col.memberId}
-                      className="px-2 py-2 text-center min-w-[82px]"
+                      className="px-2 py-2 text-center min-w-[82px] max-lg:min-w-0 max-lg:p-0"
                     >
                       <button
                         type="button"
                         onClick={() => onToggleMemberFilter(col.memberId)}
                         title={`Filter catalog by ${col.name}`}
-                        className={`w-full cursor-pointer px-1.5 py-1 font-sans text-xs font-semibold transition-colors ${
+                        aria-label={`Filter catalog by ${col.name}`}
+                        className={`w-full cursor-pointer max-lg:min-h-11 px-1.5 py-1 max-lg:min-h-11 max-lg:px-0 font-sans text-xs font-semibold transition-colors ${
                           isFilteredMember
                             ? "bg-bt-red text-white"
                             : isColHighlighted
@@ -229,7 +232,10 @@ const OverlapMatrix = memo(function OverlapMatrix({
                               : "text-bt-muted hover:text-white"
                         }`}
                       >
-                        <span className="block truncate">{col.name}</span>
+                        <span className="block truncate max-lg:hidden">{col.name}</span>
+                        <span className="block truncate lg:hidden" aria-hidden="true">
+                          {col.name.slice(0, 3)}
+                        </span>
                       </button>
                     </th>
                   );
@@ -242,12 +248,12 @@ const OverlapMatrix = memo(function OverlapMatrix({
                 const isFilteredMember = effectiveMemberFilter === row.memberId;
                 return (
                   <tr key={row.memberId}>
-                    <td className="pr-2 py-0.5 whitespace-nowrap">
+                    <td className="pr-2 py-0.5 whitespace-nowrap max-lg:pr-0">
                       <button
                         type="button"
                         onClick={() => onToggleMemberFilter(row.memberId)}
                         title={`Filter catalog by ${row.name}`}
-                        className={`flex w-full cursor-pointer items-center gap-2 px-2.5 py-2 text-left font-sans text-sm font-semibold transition-colors ${
+                        className={`flex w-full cursor-pointer max-lg:min-h-11 items-center gap-2 px-2.5 py-2 max-lg:min-h-11 max-lg:gap-1.5 max-lg:px-1.5 text-left font-sans text-sm font-semibold transition-colors ${
                           isFilteredMember
                             ? "bg-bt-red text-white"
                             : isRowHighlighted
@@ -264,7 +270,7 @@ const OverlapMatrix = memo(function OverlapMatrix({
                                 : "bg-bt-border"
                           }`}
                         />
-                        <span>{row.name}</span>
+                        <span className="max-lg:min-w-0 max-lg:truncate">{row.name}</span>
                       </button>
                     </td>
                     {analysis.members.map((col) => {
@@ -302,7 +308,7 @@ const OverlapMatrix = memo(function OverlapMatrix({
                                 ? `${row.name}: ${count} total eligible games`
                                 : `${row.name} & ${col.name}: ${count} shared games`
                             }
-                            className={`py-2.5 px-2 font-mono text-xs tabular-nums border transition-colors ${
+                            className={`py-2.5 px-2 max-lg:px-0 max-lg:py-3 font-mono text-xs tabular-nums border transition-colors ${
                               isDiag
                                 ? "bg-bt-elevated border-bt-border border-b-2 border-b-bt-red font-bold text-white"
                                 : count === 0
@@ -436,7 +442,7 @@ const CatalogGridCard = memo(function CatalogGridCard({
                 target="_blank"
                 rel="noopener noreferrer"
                 title={`Open ${entry.game.name} on Steam`}
-                className="cursor-pointer inline-flex items-center gap-1 font-sans text-[11px] text-bt-dim hover:text-bt-red transition-colors font-medium"
+                className="cursor-pointer max-lg:min-h-11 inline-flex items-center gap-1 font-sans text-[11px] text-bt-dim hover:text-bt-red transition-colors font-medium"
               >
                 <span>Store</span>
                 <ExternalLink className="h-2.5 w-2.5" />
@@ -454,7 +460,7 @@ const CatalogGridCard = memo(function CatalogGridCard({
                   type="button"
                   onClick={() => onToggleMemberFilter(ownerId)}
                   title={`Filter by ${ownerName}`}
-                  className={`cursor-pointer border px-2 py-0.5 text-[11px] font-sans transition-colors ${
+                  className={`cursor-pointer max-lg:min-h-11 border px-2 py-0.5 text-[11px] font-sans transition-colors ${
                     isSelectedOwner
                       ? "border-bt-red bg-bt-red/20 text-white"
                       : "border-bt-border bg-bt-bg text-bt-muted hover:border-bt-red/60 hover:text-white"
@@ -499,7 +505,7 @@ const CatalogListRow = memo(function CatalogListRow({
                 href={`https://store.steampowered.com/app/${entry.game.appid}`}
                 target="_blank"
                 rel="noopener noreferrer"
-                className="cursor-pointer font-condensed text-base font-bold tracking-wide text-white hover:text-bt-red transition-colors truncate"
+                className="cursor-pointer max-lg:min-h-11 font-condensed text-base font-bold tracking-wide text-white hover:text-bt-red transition-colors truncate"
               >
                 {entry.game.name}
               </a>
@@ -541,7 +547,7 @@ const CatalogListRow = memo(function CatalogListRow({
                 key={ownerId}
                 type="button"
                 onClick={() => onToggleMemberFilter(ownerId)}
-                className={`cursor-pointer border px-2 py-0.5 text-[11px] font-sans transition-colors ${
+                className={`cursor-pointer max-lg:min-h-11 border px-2 py-0.5 text-[11px] font-sans transition-colors ${
                   isSelectedOwner
                     ? "border-bt-red bg-bt-red/20 text-white"
                     : "border-bt-border bg-bt-bg text-bt-muted hover:border-bt-red/60 hover:text-white"
@@ -565,13 +571,99 @@ const CatalogListRow = memo(function CatalogListRow({
   );
 });
 
+/** Phone list view: one compact row per game, no sideways scrolling. */
+const CatalogPhoneRow = memo(function CatalogPhoneRow({
+  entry,
+  sym,
+  region,
+  effectiveMemberFilter,
+  onToggleMemberFilter,
+}: CatalogCardProps) {
+  const isFree = entry.game.isFree || entry.game.rawPrice === 0;
+  return (
+    <li className="catalog-phone-row-opt px-4 py-3 space-y-2">
+      <div className="flex items-center gap-3">
+        <div className="h-[43px] w-[92px] shrink-0 overflow-hidden border border-bt-border bg-bt-bg">
+          <SteamHeaderArt
+            key={entry.game.headerImage}
+            src={entry.game.headerImage}
+            alt=""
+            appid={entry.game.appid}
+            variant="thumb"
+          />
+        </div>
+        <div className="min-w-0 flex-1">
+          <a
+            href={`https://store.steampowered.com/app/${entry.game.appid}`}
+            target="_blank"
+            rel="noopener noreferrer"
+            className="line-clamp-2 font-condensed text-base font-bold leading-tight tracking-wide text-white"
+          >
+            {entry.game.name}
+          </a>
+          <div className="mt-1 flex flex-wrap items-center gap-1.5">
+            {entry.isExclusive ? (
+              <span className="bg-bt-red px-1.5 py-0.5 font-sans text-xs font-semibold text-white">
+                Exclusive
+              </span>
+            ) : (
+              <span className="border border-bt-border bg-bt-bg px-1.5 py-0.5 font-sans text-xs font-semibold tabular-nums text-white">
+                Shared ×{entry.ownerNames.length}
+              </span>
+            )}
+            {entry.game.familySharingExcluded && (
+              <span className="inline-flex items-center gap-1 border border-amber-400/50 bg-amber-500/15 px-1.5 py-0.5 font-sans text-xs font-semibold text-amber-300">
+                <ShieldAlert className="h-3 w-3" />
+                Opt-out
+              </span>
+            )}
+          </div>
+        </div>
+        <div
+          className={`shrink-0 text-right font-mono text-sm font-semibold tabular-nums ${
+            isFree ? "text-bt-dim" : "text-white"
+          }`}
+        >
+          {formatCatalogPrice(entry.game.rawPrice, sym, region, entry.game.isFree)}
+        </div>
+      </div>
+      <div className="flex flex-wrap gap-1.5">
+        {entry.ownerIds.map((ownerId, idx) => {
+          const ownerName = entry.ownerNames[idx] ?? ownerId;
+          const isSelectedOwner = effectiveMemberFilter === ownerId;
+          return (
+            <button
+              key={ownerId}
+              type="button"
+              onClick={() => onToggleMemberFilter(ownerId)}
+              aria-pressed={isSelectedOwner}
+              className={`cursor-pointer min-h-11 border px-3 font-sans text-xs transition-colors ${
+                isSelectedOwner
+                  ? "border-bt-red bg-bt-red/20 text-white"
+                  : "border-bt-border bg-bt-bg text-bt-muted"
+              }`}
+            >
+              {ownerName}
+            </button>
+          );
+        })}
+      </div>
+    </li>
+  );
+});
+
 export function OverlapAndCatalog({ analysis }: OverlapAndCatalogProps) {
   const [query, setQuery] = useState("");
   const deferredQuery = useDeferredValue(query);
   const [filter, setFilter] = useState<OwnershipFilter>("all");
   const [memberFilter, setMemberFilter] = useState<string>("all");
   const [sortBy, setSortBy] = useState<SortOption>("price-desc");
-  const [viewMode, setViewMode] = useState<ViewMode>("grid");
+  // Phones start on the compact list; the art grid is one card per screen there.
+  const [viewMode, setViewMode] = useState<ViewMode>(() =>
+    typeof window !== "undefined" && window.matchMedia(PHONE_MEDIA_QUERY).matches
+      ? "list"
+      : "grid"
+  );
   const [visibleCount, setVisibleCount] = useState<number>(PAGE_SIZE);
 
   const sym = analysis.currencySymbol;
@@ -776,7 +868,7 @@ export function OverlapAndCatalog({ analysis }: OverlapAndCatalogProps) {
           <div className="border-b border-bt-border bg-bt-elevated/30 px-5 py-3 flex flex-col xl:flex-row xl:items-center justify-between gap-3">
             {/* Left group: Search + Ownership segmented buttons */}
             <div className="flex flex-wrap items-center gap-2.5">
-              <div className="relative flex-1 min-w-[210px] sm:flex-initial sm:w-64">
+              <div className="relative flex-1 min-w-[210px] sm:flex-initial sm:w-64 max-lg:w-full max-lg:min-w-0 max-lg:flex-none">
                 <Search className="pointer-events-none h-3.5 w-3.5 text-bt-dim absolute left-3 top-1/2 -translate-y-1/2" />
                 <input
                   type="text"
@@ -784,14 +876,14 @@ export function OverlapAndCatalog({ analysis }: OverlapAndCatalogProps) {
                   onChange={(e) => handleQueryChange(e.target.value)}
                   placeholder="Search title or AppID..."
                   aria-label="Search games by title or AppID"
-                  className="w-full bg-bt-bg border border-bt-border pl-8 pr-8 py-1.5 font-sans text-xs text-white placeholder:text-bt-dim focus:border-bt-red focus:outline-none transition-colors"
+                  className="w-full bg-bt-bg border border-bt-border pl-8 pr-8 py-1.5 max-lg:min-h-11 max-lg:pr-11 font-sans text-xs text-white placeholder:text-bt-dim focus:border-bt-red focus:outline-none transition-colors"
                 />
                 {query && (
                   <button
                     type="button"
                     onClick={() => handleQueryChange("")}
                     aria-label="Clear search"
-                    className="cursor-pointer absolute right-2 top-1/2 -translate-y-1/2 p-0.5 text-bt-dim hover:text-white transition-colors"
+                    className="cursor-pointer absolute right-2 top-1/2 -translate-y-1/2 p-0.5 max-lg:right-0 max-lg:h-11 max-lg:w-11 max-lg:inline-flex max-lg:items-center max-lg:justify-center text-bt-dim hover:text-white transition-colors"
                   >
                     <X className="h-3.5 w-3.5" />
                   </button>
@@ -799,7 +891,7 @@ export function OverlapAndCatalog({ analysis }: OverlapAndCatalogProps) {
               </div>
 
               <div
-                className="inline-flex border border-bt-border bg-bt-bg p-0.5"
+                className="inline-flex border border-bt-border bg-bt-bg p-0.5 max-lg:flex max-lg:w-full"
                 role="group"
                 aria-label="Filter by ownership"
               >
@@ -810,7 +902,7 @@ export function OverlapAndCatalog({ analysis }: OverlapAndCatalogProps) {
                       key={tab.id}
                       type="button"
                       onClick={() => handleFilterChange(tab.id)}
-                      className={`cursor-pointer px-3 py-1 font-condensed text-xs font-bold uppercase tracking-wider transition-colors ${
+                      className={`cursor-pointer max-lg:min-h-11 px-3 py-1 max-lg:min-h-11 max-lg:flex-1 max-lg:px-1.5 font-condensed text-xs font-bold uppercase tracking-wider transition-colors ${
                         isActive
                           ? "bg-bt-red text-white"
                           : "bg-transparent text-bt-muted hover:text-white"
@@ -824,7 +916,7 @@ export function OverlapAndCatalog({ analysis }: OverlapAndCatalogProps) {
             </div>
 
             {/* Right group: Member filter + Sort + Grid/List toggle */}
-            <div className="flex flex-wrap items-center gap-2.5">
+            <div className="flex flex-wrap items-center gap-2.5 max-lg:grid max-lg:grid-cols-2">
               {/* Member Dropdown */}
               <div className="relative flex items-center">
                 <Users className="pointer-events-none h-3.5 w-3.5 text-bt-dim absolute left-2.5" />
@@ -832,7 +924,7 @@ export function OverlapAndCatalog({ analysis }: OverlapAndCatalogProps) {
                   value={effectiveMemberFilter}
                   onChange={(e) => handleMemberChange(e.target.value)}
                   aria-label="Filter by member"
-                  className="cursor-pointer bg-bt-bg border border-bt-border pl-8 pr-7 py-1.5 font-sans text-xs text-white focus:border-bt-red focus:outline-none transition-colors"
+                  className="cursor-pointer max-lg:min-h-11 bg-bt-bg border border-bt-border pl-8 pr-7 py-1.5 max-lg:min-h-11 max-lg:w-full max-lg:min-w-0 font-sans text-xs text-white focus:border-bt-red focus:outline-none transition-colors"
                 >
                   <option value="all">All members</option>
                   {analysis.members.map((m) => (
@@ -852,7 +944,7 @@ export function OverlapAndCatalog({ analysis }: OverlapAndCatalogProps) {
                     handleSortChange(e.target.value as SortOption)
                   }
                   aria-label="Sort catalog"
-                  className="cursor-pointer bg-bt-bg border border-bt-border pl-8 pr-7 py-1.5 font-sans text-xs text-white focus:border-bt-red focus:outline-none transition-colors"
+                  className="cursor-pointer max-lg:min-h-11 bg-bt-bg border border-bt-border pl-8 pr-7 py-1.5 max-lg:min-h-11 max-lg:w-full max-lg:min-w-0 font-sans text-xs text-white focus:border-bt-red focus:outline-none transition-colors"
                 >
                   <option value="price-desc">Price High→Low</option>
                   <option value="title-asc">Title A→Z</option>
@@ -864,7 +956,7 @@ export function OverlapAndCatalog({ analysis }: OverlapAndCatalogProps) {
                 <button
                   type="button"
                   onClick={handleResetFilters}
-                  className="cursor-pointer border border-bt-border bg-bt-bg px-2.5 py-1.5 font-sans text-[11px] text-bt-muted hover:border-bt-red hover:text-white transition-colors font-medium"
+                  className="cursor-pointer max-lg:min-h-11 border border-bt-border bg-bt-bg px-2.5 py-1.5 max-lg:min-h-11 font-sans text-[11px] text-bt-muted hover:border-bt-red hover:text-white transition-colors font-medium"
                 >
                   Reset
                 </button>
@@ -872,7 +964,7 @@ export function OverlapAndCatalog({ analysis }: OverlapAndCatalogProps) {
 
               {/* Grid / List View Toggle */}
               <div
-                className="inline-flex border border-bt-border bg-bt-bg p-0.5"
+                className="inline-flex border border-bt-border bg-bt-bg p-0.5 max-lg:flex"
                 role="group"
                 aria-label="Catalog view mode"
               >
@@ -881,7 +973,7 @@ export function OverlapAndCatalog({ analysis }: OverlapAndCatalogProps) {
                   onClick={() => setViewMode("grid")}
                   title="Art Grid view"
                   aria-pressed={viewMode === "grid"}
-                  className={`cursor-pointer inline-flex items-center gap-1.5 px-2.5 py-1 font-condensed text-xs font-bold uppercase tracking-wider transition-colors ${
+                  className={`cursor-pointer max-lg:min-h-11 inline-flex items-center gap-1.5 px-2.5 py-1 max-lg:min-h-11 max-lg:flex-1 max-lg:justify-center font-condensed text-xs font-bold uppercase tracking-wider transition-colors ${
                     viewMode === "grid"
                       ? "bg-bt-red text-white"
                       : "text-bt-muted hover:text-white"
@@ -895,7 +987,7 @@ export function OverlapAndCatalog({ analysis }: OverlapAndCatalogProps) {
                   onClick={() => setViewMode("list")}
                   title="Compact List view"
                   aria-pressed={viewMode === "list"}
-                  className={`cursor-pointer inline-flex items-center gap-1.5 px-2.5 py-1 font-condensed text-xs font-bold uppercase tracking-wider transition-colors ${
+                  className={`cursor-pointer max-lg:min-h-11 inline-flex items-center gap-1.5 px-2.5 py-1 max-lg:min-h-11 max-lg:flex-1 max-lg:justify-center font-condensed text-xs font-bold uppercase tracking-wider transition-colors ${
                     viewMode === "list"
                       ? "bg-bt-red text-white"
                       : "text-bt-muted hover:text-white"
@@ -922,7 +1014,7 @@ export function OverlapAndCatalog({ analysis }: OverlapAndCatalogProps) {
                 <button
                   type="button"
                   onClick={handleResetFilters}
-                  className="cursor-pointer mt-4 bg-bt-red px-4 py-1.5 font-condensed text-xs font-bold uppercase tracking-wider text-white hover:bg-bt-red/90 transition-colors"
+                  className="cursor-pointer max-lg:min-h-11 mt-4 bg-bt-red px-4 py-1.5 font-condensed text-xs font-bold uppercase tracking-wider text-white hover:bg-bt-red/90 transition-colors"
                 >
                   Clear All Filters
                 </button>
@@ -945,7 +1037,20 @@ export function OverlapAndCatalog({ analysis }: OverlapAndCatalogProps) {
             </div>
           ) : (
             /* Compact High-Density List View */
-            <div className="tier-rail overflow-x-auto">
+            <>
+            <ul className="lg:hidden divide-y divide-bt-border/60">
+              {visibleCatalog.map((entry) => (
+                <CatalogPhoneRow
+                  key={entry.game.appid}
+                  entry={entry}
+                  sym={sym}
+                  region={analysis.region}
+                  effectiveMemberFilter={effectiveMemberFilter}
+                  onToggleMemberFilter={handleToggleMemberFilter}
+                />
+              ))}
+            </ul>
+            <div className="tier-rail overflow-x-auto max-lg:hidden">
               <table className="w-full border-collapse text-left">
                 <thead>
                   <tr className="border-b border-bt-border bg-bt-bg/90 font-sans text-[11px] text-bt-dim font-medium">
@@ -969,6 +1074,7 @@ export function OverlapAndCatalog({ analysis }: OverlapAndCatalogProps) {
                 </tbody>
               </table>
             </div>
+            </>
           )}
 
           {/* Pagination Footer for Large Libraries */}
@@ -984,14 +1090,14 @@ export function OverlapAndCatalog({ analysis }: OverlapAndCatalogProps) {
                 <button
                   type="button"
                   onClick={() => setVisibleCount((prev) => prev + PAGE_SIZE)}
-                  className="cursor-pointer bg-bt-red px-3.5 py-1.5 font-condensed text-xs font-bold uppercase tracking-wider text-white hover:bg-bt-red/90 transition-colors"
+                  className="cursor-pointer max-lg:min-h-11 bg-bt-red px-3.5 py-1.5 max-lg:min-h-11 font-condensed text-xs font-bold uppercase tracking-wider text-white hover:bg-bt-red/90 transition-colors"
                 >
                   Load +{Math.min(PAGE_SIZE, filteredCatalog.length - visibleCount)} More
                 </button>
                 <button
                   type="button"
                   onClick={() => setVisibleCount(filteredCatalog.length)}
-                  className="cursor-pointer border border-bt-border bg-bt-bg px-3.5 py-1.5 font-condensed text-xs font-bold uppercase tracking-wider text-bt-muted hover:border-bt-red hover:text-white transition-colors"
+                  className="cursor-pointer max-lg:min-h-11 border border-bt-border bg-bt-bg px-3.5 py-1.5 max-lg:min-h-11 font-condensed text-xs font-bold uppercase tracking-wider text-bt-muted hover:border-bt-red hover:text-white transition-colors"
                 >
                   Show All ({filteredCatalog.length})
                 </button>

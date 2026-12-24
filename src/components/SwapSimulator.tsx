@@ -359,7 +359,8 @@ export function SwapSimulator({
               </h3>
             </div>
             <span className="font-sans text-[11px] text-bt-muted font-medium">
-              Drag multiple or click to move
+              <span className="max-lg:hidden">Drag multiple or click to move</span>
+              <span className="lg:hidden">Tap a card to move it</span>
             </span>
           </div>
 
@@ -536,7 +537,7 @@ export function SwapSimulator({
             <button
               type="button"
               onClick={() => setSimMode("multi-swap")}
-              className={`cursor-pointer inline-flex items-center gap-2 px-3.5 py-2 font-condensed text-xs font-bold uppercase tracking-wider border transition-colors ${
+              className={`cursor-pointer max-lg:min-h-11 inline-flex items-center gap-2 px-3.5 py-2 max-lg:min-h-11 font-condensed text-xs font-bold uppercase tracking-wider border transition-colors ${
                 simMode === "multi-swap"
                   ? "bg-bt-red border-bt-red text-white"
                   : "bg-bt-bg border-bt-border text-bt-muted hover:text-white hover:border-bt-red/60"
@@ -548,7 +549,7 @@ export function SwapSimulator({
             <button
               type="button"
               onClick={() => setSimMode("two-family")}
-              className={`cursor-pointer inline-flex items-center gap-2 px-3.5 py-2 font-condensed text-xs font-bold uppercase tracking-wider border transition-colors ${
+              className={`cursor-pointer max-lg:min-h-11 inline-flex items-center gap-2 px-3.5 py-2 max-lg:min-h-11 font-condensed text-xs font-bold uppercase tracking-wider border transition-colors ${
                 simMode === "two-family"
                   ? "bg-bt-red border-bt-red text-white"
                   : "bg-bt-bg border-bt-border text-bt-muted hover:text-white hover:border-bt-red/60"
@@ -575,7 +576,7 @@ export function SwapSimulator({
                 <button
                   type="button"
                   onClick={() => setCustomActiveIds(null)}
-                  className="cursor-pointer inline-flex items-center gap-1.5 border border-bt-border bg-bt-bg hover:border-emerald-500/70 px-2.5 py-1.5 font-sans text-[11px] text-bt-muted hover:text-white transition-colors font-medium"
+                  className="cursor-pointer max-lg:min-h-11 inline-flex items-center gap-1.5 border border-bt-border bg-bt-bg hover:border-emerald-500/70 px-2.5 py-1.5 max-lg:min-h-11 font-sans text-[11px] text-bt-muted hover:text-white transition-colors font-medium"
                 >
                   <Sparkles className="h-3 w-3 text-emerald-400" />
                   Best 1-for-1
@@ -588,7 +589,7 @@ export function SwapSimulator({
                     activeLibraries.slice(0, 6).map((l) => l.member.id)
                   )
                 }
-                className="cursor-pointer inline-flex items-center gap-1.5 border border-bt-border bg-bt-bg hover:border-bt-red/70 px-2.5 py-1.5 font-sans text-[11px] text-bt-muted hover:text-white transition-colors font-medium"
+                className="cursor-pointer max-lg:min-h-11 inline-flex items-center gap-1.5 border border-bt-border bg-bt-bg hover:border-bt-red/70 px-2.5 py-1.5 max-lg:min-h-11 font-sans text-[11px] text-bt-muted hover:text-white transition-colors font-medium"
               >
                 <RotateCcw className="h-3 w-3" />
                 Reset
@@ -607,7 +608,7 @@ export function SwapSimulator({
                   key={opt.id}
                   type="button"
                   onClick={() => setSplitMode(opt.id)}
-                  className={`cursor-pointer px-3 py-1.5 font-sans text-[10px] border transition-colors ${
+                  className={`cursor-pointer max-lg:min-h-11 px-3 py-1.5 font-sans text-[10px] border transition-colors ${
                     splitMode === opt.id
                       ? "bg-emerald-500/20 border-emerald-400 text-emerald-300 font-semibold"
                       : "bg-bt-bg border-bt-border text-bt-muted hover:text-white"
@@ -918,12 +919,13 @@ export function SwapSimulator({
                 <table className="w-full text-left border-collapse">
                   <thead>
                     <tr className="border-b border-bt-border bg-bt-bg/70 font-condensed text-[11px] font-bold uppercase tracking-[0.18em] text-bt-muted">
-                      <th className="px-5 py-2.5">Member</th>
-                      <th className="px-4 py-2.5 text-right">Before</th>
-                      <th className="px-2 py-2.5 text-center w-8"></th>
-                      <th className="px-4 py-2.5 text-right">After</th>
-                      <th className="px-5 py-2.5 text-right">
-                        Net Change (Delta)
+                      <th className="px-5 py-2.5 max-sm:px-3">Member</th>
+                      <th className="px-4 py-2.5 max-sm:px-2 text-right">Before</th>
+                      <th className="px-2 py-2.5 text-center w-8 max-sm:hidden"></th>
+                      <th className="px-4 py-2.5 max-sm:px-2 text-right">After</th>
+                      <th className="px-5 py-2.5 max-sm:px-3 text-right">
+                        <span className="max-sm:hidden">Net Change (Delta)</span>
+                        <span className="sm:hidden">Change</span>
                       </th>
                     </tr>
                   </thead>
@@ -942,10 +944,10 @@ export function SwapSimulator({
                               : ""
                           }`}
                         >
-                          <td className="px-5 py-3">
-                            <div className="flex items-center gap-2.5">
+                          <td className="px-5 py-3 max-sm:px-3">
+                            <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1">
                               <span
-                                className={`font-medium ${
+                                className={`font-medium max-lg:[overflow-wrap:anywhere] ${
                                   isRemoved
                                     ? "text-bt-muted line-through"
                                     : "text-white"
@@ -969,17 +971,17 @@ export function SwapSimulator({
                               )}
                             </div>
                           </td>
-                          <td className="px-4 py-3 text-right font-mono text-xs tabular-nums text-bt-muted">
+                          <td className="px-4 py-3 max-sm:px-2 text-right font-mono text-xs tabular-nums text-bt-muted">
                             {d.beforePct.toFixed(1)}%
                           </td>
-                          <td className="px-2 py-3 text-center text-bt-muted">
+                          <td className="px-2 py-3 text-center text-bt-muted max-sm:hidden">
                             <ArrowRight className="mx-auto h-3.5 w-3.5 text-bt-red/80" />
                           </td>
-                          <td className="px-4 py-3 text-right font-mono text-sm font-semibold tabular-nums text-white">
+                          <td className="px-4 py-3 max-sm:px-2 text-right font-mono text-sm font-semibold tabular-nums text-white">
                             {d.afterPct.toFixed(1)}%
                           </td>
                           <td
-                            className={`px-5 py-3 text-right font-mono text-xs font-semibold tabular-nums ${
+                            className={`px-5 py-3 max-sm:px-3 text-right font-mono text-xs font-semibold tabular-nums ${
                               d.deltaPct > 0
                                 ? "text-emerald-400"
                                 : d.deltaPct < 0

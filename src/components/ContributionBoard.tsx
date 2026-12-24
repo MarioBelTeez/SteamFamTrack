@@ -31,6 +31,15 @@ type SortKey =
 
 type SortDirection = "desc" | "asc";
 
+const SORT_LABELS: Record<SortKey, string> = {
+  totalRawValue: "Raw value",
+  sharePercent: "Share",
+  totalGames: "Total games",
+  exclusiveGames: "Exclusive games",
+  sharedGames: "Shared games",
+  exclusiveValue: "Exclusive value",
+};
+
 export function ContributionBoard({ analysis }: ContributionBoardProps) {
   const [sortKey, setSortKey] = useState<SortKey>("totalRawValue");
   const [sortDir, setSortDir] = useState<SortDirection>("desc");
@@ -264,8 +273,141 @@ export function ContributionBoard({ analysis }: ContributionBoardProps) {
             </div>
           </div>
 
+          {/* Phone: one card per member instead of the 9-column table */}
+          <div className="lg:hidden">
+            <div className="flex items-center gap-2 border-b border-bt-border bg-bt-bg px-4 py-2.5">
+              <label htmlFor="contrib-sort" className="font-sans text-xs text-bt-muted shrink-0">
+                Sort by
+              </label>
+              <select
+                id="contrib-sort"
+                value={sortKey}
+                onChange={(e) => {
+                  setSortKey(e.target.value as SortKey);
+                  setSortDir("desc");
+                }}
+                className="min-h-11 min-w-0 flex-1 border border-bt-border bg-bt-surface px-2.5 font-sans text-white outline-none focus:border-bt-red cursor-pointer"
+              >
+                {(Object.keys(SORT_LABELS) as SortKey[]).map((key) => (
+                  <option key={key} value={key}>
+                    {SORT_LABELS[key]}
+                  </option>
+                ))}
+              </select>
+              <button
+                type="button"
+                onClick={() => setSortDir((prev) => (prev === "desc" ? "asc" : "desc"))}
+                aria-label={sortDir === "desc" ? "Sorted high to low. Switch to low to high" : "Sorted low to high. Switch to high to low"}
+                className="inline-flex h-11 w-11 shrink-0 items-center justify-center border border-bt-border bg-bt-surface text-white cursor-pointer"
+              >
+                {sortDir === "desc" ? (
+                  <ArrowDown className="h-4 w-4 text-bt-red" aria-hidden="true" />
+                ) : (
+                  <ArrowUp className="h-4 w-4 text-bt-red" aria-hidden="true" />
+                )}
+              </button>
+            </div>
+            <ol className="divide-y divide-bt-border/80">
+              {sortedMembers.map((m, idx) => {
+                const isTopContributor = m.memberId === topMemberId;
+                return (
+                  <li
+                    key={m.memberId}
+                    className={`px-4 py-3.5 space-y-3 ${isTopContributor ? "bg-bt-red/[0.04]" : ""}`}
+                  >
+                    <div className="flex items-center gap-3">
+                      <span
+                        className={`w-7 shrink-0 font-display text-2xl leading-none tabular-nums ${
+                          idx === 0 ? "text-bt-red" : "text-bt-muted"
+                        }`}
+                      >
+                        {String(idx + 1).padStart(2, "0")}
+                      </span>
+                      {m.avatarUrl ? (
+                        // eslint-disable-next-line @next/next/no-img-element
+                        <img
+                          src={m.avatarUrl}
+                          alt=""
+                          className={`h-10 w-10 shrink-0 object-cover border ${
+                            isTopContributor ? "border-bt-red" : "border-bt-border"
+                          }`}
+                        />
+                      ) : (
+                        <div className="h-10 w-10 shrink-0 border border-bt-border bg-bt-elevated flex items-center justify-center font-display text-sm text-white">
+                          {m.name.slice(0, 2).toUpperCase()}
+                        </div>
+                      )}
+                      <div className="min-w-0 flex-1">
+                        <div className="flex items-center gap-2">
+                          <span className="truncate font-sans text-base font-semibold text-white">
+                            {m.name}
+                          </span>
+                          {isTopContributor && (
+                            <span className="p5-tag inline-flex items-center bg-bt-red px-1.5 py-0.5 text-white shrink-0">
+                              <span className="p5-unskew font-sans text-[11px] font-bold">Lead</span>
+                            </span>
+                          )}
+                        </div>
+                        {m.personaName !== m.name && (
+                          <div className="truncate text-xs text-bt-muted">{m.personaName}</div>
+                        )}
+                      </div>
+                      <div className="shrink-0 text-right">
+                        <div className="font-mono text-base font-semibold tabular-nums text-white">
+                          {formatMoney(m.totalRawValue)}
+                        </div>
+                        <div
+                          className={`font-mono text-sm font-bold tabular-nums ${
+                            isTopContributor ? "text-bt-red" : "text-bt-muted"
+                          }`}
+                        >
+                          {m.sharePercent.toFixed(1)}%
+                        </div>
+                      </div>
+                    </div>
+                    <div className="h-2 bg-bt-bg border border-bt-border/80 overflow-hidden" aria-hidden="true">
+                      <div
+                        className={`h-full ${isTopContributor ? "bg-bt-red" : idx === 1 ? "bg-white/90" : "bg-white/65"}`}
+                        style={{ width: `${Math.min(100, Math.max(0, m.sharePercent))}%` }}
+                      />
+                    </div>
+                    <dl className="grid grid-cols-4 gap-2 font-sans text-xs">
+                      <div>
+                        <dt className="text-bt-dim">Total</dt>
+                        <dd className="font-mono text-sm tabular-nums text-white">{m.totalGames.toLocaleString()}</dd>
+                      </div>
+                      <div>
+                        <dt className="text-bt-dim">Excl.</dt>
+                        <dd className="font-mono text-sm tabular-nums text-bt-red">{m.exclusiveGames.toLocaleString()}</dd>
+                      </div>
+                      <div>
+                        <dt className="text-bt-dim">Shared</dt>
+                        <dd className="font-mono text-sm tabular-nums text-bt-muted">{m.sharedGames.toLocaleString()}</dd>
+                      </div>
+                      <div>
+                        <dt className="text-bt-dim">Excl. val</dt>
+                        <dd className="font-mono text-sm tabular-nums text-bt-muted">{formatMoney(m.exclusiveValue)}</dd>
+                      </div>
+                    </dl>
+                    {m.cooldown.isSlotUnlocked ? (
+                      <span className="inline-flex items-center gap-1.5 border border-emerald-500/30 bg-emerald-500/10 px-2.5 py-1 font-sans text-xs font-medium text-emerald-400">
+                        <CheckCircle2 className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+                        Seat unlocked
+                      </span>
+                    ) : (
+                      <span className="inline-flex items-center gap-1.5 border border-amber-500/30 bg-amber-500/10 px-2.5 py-1 font-sans text-xs font-medium text-amber-300 tabular-nums">
+                        <Clock className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+                        Seat locked · {m.cooldown.daysUntilUnlock}d · {m.cooldown.slotUnlockDate}
+                      </span>
+                    )}
+                  </li>
+                );
+              })}
+            </ol>
+          </div>
+
           {/* Editorial Telemetry Data Table */}
-          <div className="overflow-x-auto">
+          <div className="overflow-x-auto max-lg:hidden">
             <table className="w-full text-left text-sm border-collapse">
               <thead className="bg-bt-bg border-b border-bt-border font-sans text-[11px] text-bt-muted font-medium">
                 <tr>
@@ -278,7 +420,7 @@ export function ContributionBoard({ analysis }: ContributionBoardProps) {
                     <button
                       type="button"
                       onClick={() => handleSort("totalGames")}
-                      className="inline-flex items-center gap-1 hover:text-white transition-colors cursor-pointer"
+                      className="inline-flex items-center gap-1 hover:text-white transition-colors cursor-pointer max-lg:min-h-11"
                     >
                       <span>Total</span>
                       {renderSortIcon("totalGames")}
@@ -291,7 +433,7 @@ export function ContributionBoard({ analysis }: ContributionBoardProps) {
                     <button
                       type="button"
                       onClick={() => handleSort("exclusiveGames")}
-                      className="inline-flex items-center gap-1 hover:text-white transition-colors cursor-pointer"
+                      className="inline-flex items-center gap-1 hover:text-white transition-colors cursor-pointer max-lg:min-h-11"
                     >
                       <span>Excl.</span>
                       {renderSortIcon("exclusiveGames")}
@@ -304,7 +446,7 @@ export function ContributionBoard({ analysis }: ContributionBoardProps) {
                     <button
                       type="button"
                       onClick={() => handleSort("sharedGames")}
-                      className="inline-flex items-center gap-1 hover:text-white transition-colors cursor-pointer"
+                      className="inline-flex items-center gap-1 hover:text-white transition-colors cursor-pointer max-lg:min-h-11"
                     >
                       <span>Shared</span>
                       {renderSortIcon("sharedGames")}
@@ -317,7 +459,7 @@ export function ContributionBoard({ analysis }: ContributionBoardProps) {
                     <button
                       type="button"
                       onClick={() => handleSort("totalRawValue")}
-                      className="inline-flex items-center gap-1 hover:text-white transition-colors cursor-pointer"
+                      className="inline-flex items-center gap-1 hover:text-white transition-colors cursor-pointer max-lg:min-h-11"
                     >
                       <span>Raw Value</span>
                       {renderSortIcon("totalRawValue")}
@@ -330,7 +472,7 @@ export function ContributionBoard({ analysis }: ContributionBoardProps) {
                     <button
                       type="button"
                       onClick={() => handleSort("exclusiveValue")}
-                      className="inline-flex items-center gap-1 hover:text-white transition-colors cursor-pointer"
+                      className="inline-flex items-center gap-1 hover:text-white transition-colors cursor-pointer max-lg:min-h-11"
                     >
                       <span>Excl. Val</span>
                       {renderSortIcon("exclusiveValue")}
@@ -343,7 +485,7 @@ export function ContributionBoard({ analysis }: ContributionBoardProps) {
                     <button
                       type="button"
                       onClick={() => handleSort("sharePercent")}
-                      className="inline-flex items-center gap-1 hover:text-white transition-colors cursor-pointer"
+                      className="inline-flex items-center gap-1 hover:text-white transition-colors cursor-pointer max-lg:min-h-11"
                     >
                       <span>Share</span>
                       {renderSortIcon("sharePercent")}

@@ -163,7 +163,7 @@ function SortHeaderButton({
     <button
       type="button"
       onClick={() => onSort(sortKey)}
-      className={`cursor-pointer inline-flex items-center gap-1 font-sans text-[11px] transition-colors ${
+      className={`cursor-pointer max-lg:min-h-11 inline-flex items-center gap-1 font-sans text-[11px] transition-colors ${
         align === "right" ? "justify-end w-full" : "justify-start"
       } ${isActive ? "text-bt-red font-bold" : "text-bt-muted hover:text-white"}`}
     >
@@ -538,7 +538,7 @@ export function FamilyLeaderboard({
                   key={key}
                   type="button"
                   onClick={() => setAchievementFilter(key)}
-                  className={`cursor-pointer px-2.5 py-1 transition-colors ${
+                  className={`cursor-pointer max-lg:min-h-11 px-2.5 py-1 transition-colors ${
                     achievementFilter === key
                       ? "bg-bt-red text-white font-bold"
                       : "text-bt-muted hover:text-white"
@@ -556,7 +556,7 @@ export function FamilyLeaderboard({
               <button
                 type="button"
                 onClick={() => setSelectedTrophyMemberId(null)}
-                className={`cursor-pointer inline-flex items-center gap-1.5 border px-2.5 py-1 font-sans text-[11px] transition-colors ${
+                className={`cursor-pointer max-lg:min-h-11 inline-flex items-center gap-1.5 border px-2.5 py-1 font-sans text-[11px] transition-colors ${
                   selectedTrophyMemberId === null
                     ? "border-bt-red bg-bt-red text-white font-bold"
                     : "border-bt-border bg-bt-surface text-bt-muted hover:border-bt-red/60 hover:text-white"
@@ -579,7 +579,7 @@ export function FamilyLeaderboard({
                           prev === member.memberId ? null : member.memberId
                         )
                       }
-                      className={`cursor-pointer inline-flex items-center gap-2 border pl-1.5 pr-2.5 py-1 transition-colors ${
+                      className={`cursor-pointer max-lg:min-h-11 inline-flex items-center gap-2 border pl-1.5 pr-2.5 py-1 transition-colors ${
                         isSelected
                           ? "border-bt-red bg-bt-red/20 text-white"
                           : "border-bt-border bg-bt-surface text-white/85 hover:border-bt-red/60"
@@ -729,7 +729,7 @@ export function FamilyLeaderboard({
                       key={filter}
                       type="button"
                       onClick={() => setRoleFilter(filter)}
-                      className={`cursor-pointer px-2.5 py-1 transition-colors tabular-nums ${
+                      className={`cursor-pointer max-lg:min-h-11 px-2.5 py-1 transition-colors tabular-nums ${
                         active
                           ? "bg-bt-red text-white font-bold"
                           : "text-bt-muted hover:text-white"
@@ -745,7 +745,7 @@ export function FamilyLeaderboard({
                 <button
                   type="button"
                   onClick={() => setCompareOpen((prev) => !prev)}
-                  className={`cursor-pointer inline-flex items-center gap-1.5 border px-3 py-1.5 transition-colors ${
+                  className={`cursor-pointer max-lg:min-h-11 inline-flex items-center gap-1.5 border px-3 py-1.5 transition-colors ${
                     compareOpen
                       ? "border-bt-red bg-bt-red/15 text-white font-bold"
                       : "border-bt-border bg-bt-bg text-bt-muted hover:border-bt-red hover:text-white"
@@ -881,7 +881,161 @@ export function FamilyLeaderboard({
               No members match this filter yet.
             </div>
           ) : (
-            <div className="overflow-x-auto">
+            <>
+            {/* Phone: ranked cards with a sort picker instead of the 11-column table */}
+            <div className="lg:hidden">
+              <div className="flex items-center gap-2 border-b border-bt-border bg-bt-bg px-4 py-2.5">
+                <label htmlFor="leaderboard-sort" className="font-sans text-xs text-bt-muted shrink-0">
+                  Sort by
+                </label>
+                <select
+                  id="leaderboard-sort"
+                  value={sortKey}
+                  onChange={(e) => {
+                    setSortKey(e.target.value as LeaderboardSortKey);
+                    setSortDir("desc");
+                  }}
+                  className="min-h-11 min-w-0 flex-1 border border-bt-border bg-bt-surface px-2.5 font-sans text-white outline-none focus:border-bt-red cursor-pointer"
+                >
+                  <option value="powerScore">Power score</option>
+                  <option value="totalRawValue">Raw value</option>
+                  <option value="sharePercent">Share %</option>
+                  <option value="totalGames">Games</option>
+                  <option value="exclusiveGames">Exclusive games</option>
+                  <option value="exclusivityPct">Exclusive %</option>
+                  <option value="avgGameValue">Avg per game</option>
+                </select>
+                <button
+                  type="button"
+                  onClick={() => setSortDir((prev) => (prev === "desc" ? "asc" : "desc"))}
+                  aria-label={sortDir === "desc" ? "Sorted high to low. Switch to low to high" : "Sorted low to high. Switch to high to low"}
+                  className="inline-flex h-11 w-11 shrink-0 items-center justify-center border border-bt-border bg-bt-surface text-white cursor-pointer"
+                >
+                  {sortDir === "desc" ? (
+                    <ArrowDown className="h-4 w-4 text-bt-red" />
+                  ) : (
+                    <ArrowUp className="h-4 w-4 text-bt-red" />
+                  )}
+                </button>
+              </div>
+              <ol className="divide-y divide-bt-border/80">
+                {displayedRankings.map((entry) => {
+                  const overallRank =
+                    overallRankByKey.get(`${entry.role}-${entry.memberId}`) ?? 1;
+                  const isRankOne = overallRank === 1;
+                  const isWaitlist = entry.role === "WAITLIST";
+                  const scorePct =
+                    maxPowerScore > 0
+                      ? Math.max(4, Math.round((entry.powerScore / maxPowerScore) * 100))
+                      : 0;
+                  return (
+                    <li
+                      key={`${entry.role}-${entry.memberId}`}
+                      className={`px-4 py-3.5 space-y-3 ${isRankOne ? "bg-bt-red/[0.05]" : ""}`}
+                    >
+                      <div className="flex items-center gap-3">
+                        <span
+                          className={`w-9 shrink-0 font-display text-2xl leading-none tabular-nums ${
+                            isRankOne ? "text-bt-red" : "text-bt-muted"
+                          }`}
+                        >
+                          #{String(overallRank).padStart(2, "0")}
+                        </span>
+                        <MemberAvatar
+                          avatarUrl={entry.avatarUrl}
+                          name={entry.name}
+                          highlighted={isRankOne}
+                          size="sm"
+                        />
+                        <div className="min-w-0 flex-1">
+                          <div className="flex items-center gap-2">
+                            <span className="truncate font-sans text-base font-semibold text-white">
+                              {entry.name}
+                            </span>
+                            <span
+                              className={`p5-tag inline-flex shrink-0 items-center justify-center min-w-[26px] px-1.5 py-0.5 ${TIER_STYLES[entry.tier]}`}
+                            >
+                              <span className="p5-unskew font-display text-sm leading-none">
+                                {entry.tier}
+                              </span>
+                            </span>
+                          </div>
+                          <div className="text-xs text-bt-muted">
+                            {isWaitlist ? (
+                              <span className="font-semibold text-amber-300">Waitlist</span>
+                            ) : (
+                              "Active"
+                            )}
+                          </div>
+                        </div>
+                        <div className="shrink-0 text-right">
+                          <div
+                            className={`font-display text-2xl leading-none tabular-nums ${
+                              isRankOne ? "text-bt-red" : "text-white"
+                            }`}
+                          >
+                            {entry.powerScore.toLocaleString()}
+                          </div>
+                          <div className="font-sans text-xs text-bt-dim">power</div>
+                        </div>
+                      </div>
+                      <div className="h-1.5 bg-bt-bg overflow-hidden" aria-hidden="true">
+                        <div
+                          className={`h-full ${isRankOne ? "bg-bt-red" : "bg-white/60"}`}
+                          style={{ width: `${scorePct}%` }}
+                        />
+                      </div>
+                      {entry.badges.length > 0 && (
+                        <div className="flex flex-wrap items-center gap-1.5">
+                          {entry.badges.map((b) => (
+                            <span
+                              key={b.id}
+                              className={`border px-1.5 py-0.5 text-xs font-semibold ${BADGE_TONE_STYLES[b.tone]}`}
+                            >
+                              {b.label}
+                            </span>
+                          ))}
+                        </div>
+                      )}
+                      <dl className="grid grid-cols-3 gap-x-2 gap-y-2 font-sans text-xs">
+                        <div>
+                          <dt className="text-bt-dim">Games</dt>
+                          <dd className="font-mono text-sm tabular-nums text-white">{entry.totalGames.toLocaleString()}</dd>
+                        </div>
+                        <div>
+                          <dt className="text-bt-dim">Exclusive</dt>
+                          <dd className="font-mono text-sm tabular-nums text-bt-red">
+                            {entry.exclusiveGames.toLocaleString()}
+                            <span className="text-bt-muted"> · {entry.exclusivityPct.toFixed(0)}%</span>
+                          </dd>
+                        </div>
+                        <div>
+                          <dt className="text-bt-dim">Share</dt>
+                          <dd className="font-mono text-sm tabular-nums text-white">
+                            {entry.sharePercent !== null ? `${entry.sharePercent.toFixed(1)}%` : "—"}
+                          </dd>
+                        </div>
+                        <div>
+                          <dt className="text-bt-dim">Raw value</dt>
+                          <dd className="font-mono text-sm tabular-nums text-white">{formatMoney(entry.totalRawValue, region)}</dd>
+                        </div>
+                        <div>
+                          <dt className="text-bt-dim">Avg / game</dt>
+                          <dd className="font-mono text-sm tabular-nums text-white/85">{formatMoney(entry.avgGameValue, region)}</dd>
+                        </div>
+                        <div>
+                          <dt className="text-bt-dim">Points</dt>
+                          <dd className="font-mono text-sm tabular-nums text-bt-muted">
+                            {entry.powerBreakdown.valuePoints}v {entry.powerBreakdown.exclusivePoints}e {entry.powerBreakdown.volumePoints}g
+                          </dd>
+                        </div>
+                      </dl>
+                    </li>
+                  );
+                })}
+              </ol>
+            </div>
+            <div className="overflow-x-auto max-lg:hidden">
               <table className="w-full text-left text-sm border-collapse">
                 <thead className="bg-bt-bg border-b border-bt-border font-sans text-[11px] text-bt-muted font-medium">
                   <tr>
@@ -1131,6 +1285,7 @@ export function FamilyLeaderboard({
                 </tbody>
               </table>
             </div>
+            </>
           )}
         </div>
       </div>
