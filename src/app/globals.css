@@ -238,6 +238,12 @@ body {
   contain: layout style;
 }
 
+.catalog-phone-row-opt {
+  content-visibility: auto;
+  contain-intrinsic-size: auto 104px;
+  contain: layout style;
+}
+
 .tier-rail {
   scrollbar-width: thin;
   scrollbar-color: rgb(var(--bt-accent-rgb) / 0.65) var(--bt-surface);
@@ -434,6 +440,117 @@ body {
     animation-iteration-count: 1 !important;
     transition-duration: 0.01ms !important;
     scroll-behavior: auto !important;
+  }
+}
+
+/* ------------------------------------------------------------------------
+   Phone layer (< 1024px). Everything here is scoped to the max-lg range so
+   the desktop layout (lg and up) renders exactly as before.
+   ------------------------------------------------------------------------ */
+
+/* Height of the phone bottom tab bar, excluding the home-indicator inset.
+   Zero wherever there is no tab bar, so docked bars just clear the inset. */
+.sft-tabbar-host {
+  --sft-tabbar-h: 0px;
+}
+
+@keyframes sft-sheet-up {
+  from {
+    transform: translateY(32px);
+    opacity: 0;
+  }
+  to {
+    transform: none;
+    opacity: 1;
+  }
+}
+
+.sft-sheet-anim {
+  animation: sft-sheet-up 220ms cubic-bezier(0.2, 0.9, 0.3, 1) both;
+}
+
+@media (max-width: 1023.98px) {
+  .sft-tabbar-host {
+    --sft-tabbar-h: 62px;
+  }
+
+  body {
+    padding-left: env(safe-area-inset-left);
+    padding-right: env(safe-area-inset-right);
+  }
+
+  /* iOS Safari zooms the page into any field under 16px. */
+  input:not([type="checkbox"]):not([type="radio"]):not([type="range"]):not([type="color"]):not([type="file"]),
+  select,
+  textarea {
+    font-size: 16px !important;
+  }
+
+  /* Standalone text fields get a full 44px row (fields nested in a styled
+     label, like the cart's Max price, are transparent and sized by it). */
+  input:is([type="text"], [type="url"], [type="search"], [type="email"], [type="number"], [type="date"], :not([type])):not(.bg-transparent),
+  select:not(.bg-transparent) {
+    min-height: 44px;
+  }
+
+  .sft-footer-links > a {
+    display: inline-flex;
+    align-items: center;
+    min-height: 44px;
+  }
+
+  /* Readable captions: nothing below 12px, small body copy at 13px. */
+  .text-\[9px\],
+  .text-\[10px\],
+  .text-\[11px\] {
+    font-size: 12px !important;
+  }
+
+  .text-xs {
+    font-size: 13px;
+    line-height: 1.4;
+  }
+
+  /* Centered modals become full-width bottom sheets. Put .sft-sheet-overlay on
+     the fixed backdrop and .sft-sheet on the panel (its first child scrolls). */
+  .sft-sheet-overlay {
+    align-items: flex-end !important;
+    padding: 0 !important;
+  }
+
+  .sft-sheet {
+    width: 100% !important;
+    max-width: none !important;
+    clip-path: none !important;
+    animation: sft-sheet-up 220ms cubic-bezier(0.2, 0.9, 0.3, 1) both;
+  }
+
+  .sft-sheet > * {
+    clip-path: none !important;
+    max-height: 92dvh !important;
+    padding-bottom: env(safe-area-inset-bottom);
+  }
+
+  /* Bars docked to the bottom of the screen sit above the tab bar and the
+     home indicator. */
+  .sft-dock {
+    bottom: calc(var(--sft-tabbar-h, 0px) + env(safe-area-inset-bottom)) !important;
+  }
+
+  /* Invisible 44px hit area around small icon controls that are not already
+     absolutely positioned. */
+  .sft-hit {
+    position: relative;
+  }
+
+  .sft-hit::after {
+    content: "";
+    position: absolute;
+    left: 50%;
+    top: 50%;
+    width: max(100%, 44px);
+    height: max(100%, 44px);
+    transform: translate(-50%, -50%);
   }
 }
 
