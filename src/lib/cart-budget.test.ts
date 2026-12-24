@@ -6,6 +6,8 @@ import type { EnrichedStoreGame } from "./steam-check";
 const {
   canAddGameUnderBudget,
   decideCartAdd,
+  gameBudgetBlock,
+  gameBudgetBlockLabel,
   MAX_MEMBER_BUDGET_CENTS,
   NOT_ON_ROSTER_MESSAGE,
   memberPickCapCents,
@@ -53,6 +55,63 @@ function makeItem(
     addedAt: "2026-12-22T18:00:00.000Z",
   };
 }
+
+describe("gameBudgetBlock (greying out games that no longer fit)", () => {
+  const me = "76561198000000001";
+  const other = "76561198000000002";
+
+  it("blocks nothing while no member has a budget", () => {
+    assert.equal(gameBudgetBlock([], {}, me, makeGame(1, 5999)), null);
+  });
+
+  it("greys out a game once the remaining budget is below its price", () => {
+    // $20 budget -> $10 cap; $6 already picked -> $4 left.
+    const items = [makeItem(1, 600, me, "Me")];
+    const budgets = { [me]: 2000 };
+    assert.equal(gameBudgetBlock(items, budgets, me, makeGame(2, 400)), null); // exactly fits
+    assert.deepEqual(gameBudgetBlock(items, budgets, me, makeGame(3, 401)), {
+      reason: "over-budget-cap",
+      remainingCents: 400,
+      gamePriceCents: 401,
+    });
+  });
+
+  it("keeps games already picked and free games normal", () => {
+    const items = [makeItem(1, 900, me, "Me")];
+    const budgets = { [me]: 1000 }; // $5 cap, already $9 used
+    assert.equal(gameBudgetBlock(items, budgets, me, makeGame(1, 900)), null);
+    assert.equal(gameBudgetBlock(items, budgets, me, makeGame(4, 0, true)), null);
+  });
+
+  it("updates live as picks are removed and the budget moves in 5-unit steps", () => {
+    const game = makeGame(5, 1200); // $12
+    const pick = makeItem(6, 500, me, "Me");
+    assert.equal(gameBudgetBlock([pick], { [me]: 3000 }, me, game)?.reason, "over-budget-cap"); // $15 cap, $10 left
+    assert.equal(gameBudgetBlock([], { [me]: 3000 }, me, game), null); // pick removed: $15 left
+    assert.equal(gameBudgetBlock([pick], { [me]: 3500 }, me, game), null); // +$5 budget: $12.50 left
+  });
+
+  it("only counts the actor's own picks against their own budget", () => {
+    const items = [makeItem(1, 1000, other, "Amo")];
+    const budgets = { [me]: 2000, [other]: 2000 };
+    assert.equal(gameBudgetBlock(items, budgets, me, makeGame(2, 1000)), null);
+    assert.equal(gameBudgetBlock(items, budgets, other, makeGame(2, 1000))?.reason, "over-budget-cap");
+  });
+
+  it("flags members without a budget once budgets are in use", () => {
+    const block = gameBudgetBlock([], { [other]: 2000 }, me, makeGame(2, 100));
+    assert.equal(block?.reason, "no-budget");
+  });
+
+  it("labels the hint for yourself or for the member you add for", () => {
+    const over = { reason: "over-budget-cap" as const, remainingCents: 0, gamePriceCents: 100 };
+    const none = { reason: "no-budget" as const, remainingCents: 0, gamePriceCents: 100 };
+    assert.equal(gameBudgetBlockLabel(over), "Over your budget");
+    assert.equal(gameBudgetBlockLabel(over, "Amo"), "Over Amo's budget");
+    assert.equal(gameBudgetBlockLabel(none), "No budget set");
+    assert.equal(gameBudgetBlockLabel(none, "Amo"), "No budget set for Amo");
+  });
+});
 
 describe("memberPickCapCents", () => {
   it("caps wheel additions at 50% of budget contribution", () => {

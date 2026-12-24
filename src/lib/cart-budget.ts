@@ -380,6 +380,44 @@ export function canAddGameUnderBudget(
   return { allowed: true };
 }
 
+/** Why a game can't be picked right now, for greying it out before the add fails. */
+export interface GameBudgetBlock {
+  reason: "no-budget" | "over-budget-cap";
+  remainingCents: number;
+  gamePriceCents: number;
+}
+
+/**
+ * The browse lists' view of `canAddGameUnderBudget`: null when `actorKey` may pick `game`
+ * (including games already in the cart, free games and carts without budgets), otherwise
+ * the reason. Same rule as the add itself, so a greyed-out game is exactly one whose add
+ * would be refused.
+ */
+export function gameBudgetBlock(
+  items: readonly FamilyCartItem[],
+  budgets: CartBudgetsMap,
+  actorKey: string,
+  game: Pick<EnrichedStoreGame, "appid" | "isFree" | "finalPriceCents">,
+  fallbackName?: string
+): GameBudgetBlock | null {
+  const check = canAddGameUnderBudget(items, budgets, actorKey, game, fallbackName);
+  if (check.allowed) return null;
+  return {
+    reason: check.reason,
+    remainingCents: check.remainingCents,
+    gamePriceCents: check.gamePriceCents,
+  };
+}
+
+/** Short hint on a greyed-out game: "Over your budget", "No budget set for Amo". */
+export function gameBudgetBlockLabel(block: GameBudgetBlock, otherMemberName?: string): string {
+  const name = otherMemberName?.trim();
+  if (block.reason === "no-budget") {
+    return name ? `No budget set for ${name}` : "No budget set";
+  }
+  return name ? `Over ${name}'s budget` : "Over your budget";
+}
+
 /** Computes pot totals and per-member 50% cap progress. */
 export function summarizeCartBudgets(
   items: readonly FamilyCartItem[],

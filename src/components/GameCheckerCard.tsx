@@ -42,6 +42,8 @@ import { useFamilyCart } from "@/components/useFamilyCart";
 import { useLiveSpin } from "@/components/useLiveSpin";
 import {
   budgetKeyForMember,
+  gameBudgetBlock,
+  gameBudgetBlockLabel,
   summarizeCartBudgets,
 } from "@/lib/cart-budget";
 import { isDiscordActivityEnvironment } from "@/lib/discord-activity";
@@ -72,6 +74,7 @@ import {
   Tag,
   Trophy,
   Users,
+  Wallet,
   X,
   XCircle,
 } from "lucide-react";
@@ -212,6 +215,13 @@ function saveClaimedToStorage(claimed: ClaimedGamesMap): void {
   }
 }
 
+interface BrowseBudgetBlock {
+  /** "Over your budget" */
+  label: string;
+  /** "€4.00 left" / "Set it in the Cart tab" */
+  detail: string;
+}
+
 interface BrowseGameCardProps {
   game: EnrichedStoreGame;
   isStarred: boolean;
@@ -222,6 +232,8 @@ interface BrowseGameCardProps {
   wishCount?: number;
   avatarById?: Map<string, string | undefined>;
   inCart: boolean;
+  /** Set when this game no longer fits the picker's budget: greyed out, add disabled. */
+  budgetBlock?: BrowseBudgetBlock | null;
   onInspect: (appid: number) => void;
   onToggleStar: (game: EnrichedStoreGame) => void;
   onToggleCart: (game: EnrichedStoreGame) => void;
@@ -277,10 +289,13 @@ function BrowseGameCard({
   wishCount,
   avatarById,
   inCart,
+  budgetBlock,
   onInspect,
   onToggleStar,
   onToggleCart,
 }: BrowseGameCardProps) {
+  const blocked = Boolean(budgetBlock) && !inCart;
+  const blockedReason = blocked && budgetBlock ? `${budgetBlock.label} (${budgetBlock.detail})` : "";
   return (
     <article className="relative group">
       {/* Phone: compact row with thumb-sized cart and star buttons */}
@@ -294,7 +309,11 @@ function BrowseGameCard({
           onClick={() => onInspect(game.appid)}
           className="flex min-w-0 flex-1 items-center gap-3 p-2.5 text-left cursor-pointer max-lg:min-h-11 focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-bt-red"
         >
-          <div className="relative h-[54px] w-[115px] shrink-0 overflow-hidden bg-bt-bg">
+          <div
+            className={`relative h-[54px] w-[115px] shrink-0 overflow-hidden bg-bt-bg ${
+              blocked ? "opacity-45 grayscale" : ""
+            }`}
+          >
             <StoreHeaderImage
               key={game.headerImage}
               src={game.headerImage}
@@ -308,7 +327,11 @@ function BrowseGameCard({
             )}
           </div>
           <div className="min-w-0 flex-1 space-y-1">
-            <div className="line-clamp-2 font-condensed text-base font-bold leading-tight text-white">
+            <div
+              className={`line-clamp-2 font-condensed text-base font-bold leading-tight ${
+                blocked ? "text-white/60" : "text-white"
+              }`}
+            >
               {game.name}
             </div>
             <div className="flex flex-wrap items-baseline gap-x-2 gap-y-0.5">
@@ -337,6 +360,14 @@ function BrowseGameCard({
                   </span>
                 ))}
             </div>
+            {blocked && budgetBlock && (
+              <div className="font-sans text-xs font-semibold leading-snug text-amber-300">
+                <span>
+                  {budgetBlock.label}
+                  <span className="block font-medium text-amber-200/80">{budgetBlock.detail}</span>
+                </span>
+              </div>
+            )}
             {(inCart || claim || owners.length > 0 || (typeof wishCount === "number" && wishCount > 0) || (wishedBy && wishedBy.length > 0)) && (
               <div className="flex flex-wrap items-center gap-1.5 font-sans text-xs">
                 {inCart && <span className="bg-white px-1.5 font-bold text-black">In cart</span>}
@@ -367,9 +398,17 @@ function BrowseGameCard({
             type="button"
             data-keep-white="true"
             onClick={() => onToggleCart(game)}
+            disabled={blocked}
             aria-pressed={inCart}
-            aria-label={inCart ? `Remove ${game.name} from cart` : `Add ${game.name} to cart`}
-            className={`flex min-h-11 flex-1 items-center justify-center cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-bt-red ${
+            aria-label={
+              inCart
+                ? `Remove ${game.name} from cart`
+                : blocked
+                  ? `Can't add ${game.name}: ${blockedReason}`
+                  : `Add ${game.name} to cart`
+            }
+            title={blocked ? blockedReason : undefined}
+            className={`flex min-h-11 flex-1 items-center justify-center cursor-pointer disabled:cursor-not-allowed disabled:text-white/30 focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-bt-red ${
               inCart ? "bg-bt-red text-white" : "text-white/85"
             }`}
           >
@@ -399,7 +438,11 @@ function BrowseGameCard({
           onClick={() => onInspect(game.appid)}
           className="w-full h-full bg-bt-elevated flex flex-col overflow-hidden text-left cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-bt-red"
         >
-          <div className="relative w-full aspect-[460/215] bg-bt-bg overflow-hidden border-b border-bt-border">
+          <div
+            className={`relative w-full aspect-[460/215] bg-bt-bg overflow-hidden border-b border-bt-border ${
+              blocked ? "opacity-45 grayscale" : ""
+            }`}
+          >
             <StoreHeaderImage
               key={game.headerImage}
               src={game.headerImage}
@@ -443,7 +486,11 @@ function BrowseGameCard({
 
           <div className="p-4 sm:p-5 flex-1 flex flex-col justify-between gap-3.5 w-full">
             <div className="space-y-2.5">
-              <h4 className="font-condensed font-bold text-lg sm:text-xl leading-tight text-white group-hover:text-bt-red transition-colors line-clamp-2">
+              <h4
+                className={`font-condensed font-bold text-lg sm:text-xl leading-tight group-hover:text-bt-red transition-colors line-clamp-2 ${
+                  blocked ? "text-white/60" : "text-white"
+                }`}
+              >
                 {game.name}
               </h4>
 
@@ -499,6 +546,12 @@ function BrowseGameCard({
               )}
             </div>
 
+            {blocked && budgetBlock && (
+              <div className="inline-flex items-center gap-1.5 self-start border border-amber-500/50 bg-amber-500/10 px-2 py-1 font-sans text-[11px] font-semibold text-amber-300">
+                <Wallet className="h-3 w-3 shrink-0" aria-hidden="true" />
+                {budgetBlock.label} · {budgetBlock.detail}
+              </div>
+            )}
             <div className="pt-2.5 border-t border-bt-border/70 flex items-baseline justify-between gap-2 w-full">
               <div className="flex items-baseline gap-2 min-w-0">
                 {game.isFree ? (
@@ -536,13 +589,22 @@ function BrowseGameCard({
         type="button"
         data-keep-white="true"
         onClick={() => onToggleCart(game)}
+        disabled={blocked}
         aria-pressed={inCart}
-        aria-label={inCart ? `Remove ${game.name} from cart` : `Add ${game.name} to cart`}
-        title={inCart ? "Remove from the spin cart" : "Add to the spin cart"}
+        aria-label={
+          inCart
+            ? `Remove ${game.name} from cart`
+            : blocked
+              ? `Can't add ${game.name}: ${blockedReason}`
+              : `Add ${game.name} to cart`
+        }
+        title={inCart ? "Remove from the spin cart" : blocked ? blockedReason : "Add to the spin cart"}
         className={`max-lg:hidden absolute top-2.5 right-12 z-10 w-8 h-8 flex items-center justify-center border transition-colors cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-bt-red ${
           inCart
             ? "bg-bt-red border-white/70 text-white"
-            : "bg-black/65 border-white/20 text-white/80 hover:bg-bt-red/80 hover:text-white"
+            : blocked
+              ? "bg-black/65 border-white/10 text-white/30 cursor-not-allowed"
+              : "bg-black/65 border-white/20 text-white/80 hover:bg-bt-red/80 hover:text-white"
         }`}
       >
         {inCart ? <Check className="w-4 h-4" /> : <Plus className="w-4 h-4" />}
@@ -643,6 +705,11 @@ export function GameCheckerCard({
   );
 
   const regionCurrency = STEAM_REGIONS[region].currency;
+  // Saved-family members always have the 50% cap enforced; elsewhere only in Event Mode.
+  const enforceBudgetCap =
+    Boolean(familySlug) && (familyRole === "owner" || familyRole === "active")
+      ? true
+      : eventMode;
   const {
     items: cartItems,
     games: cart,
@@ -663,10 +730,7 @@ export function GameCheckerCard({
     userName: currentUserName,
     userSteamId64: currentUserSteamId64,
     currency: regionCurrency,
-    enforceBudgetCap:
-      Boolean(familySlug) && (familyRole === "owner" || familyRole === "active")
-        ? true
-        : eventMode,
+    enforceBudgetCap,
     userOnRoster: budgetMembers.length > 0 ? Boolean(viewerMember) : undefined,
     isOwner: familyRole === "owner",
   });
@@ -725,6 +789,37 @@ export function GameCheckerCard({
       }
     },
     [cartShared, ownerProxy, localActor, rawToggleCart]
+  );
+
+  // Grey out games the next pick can't afford, using the same actor and rule as toggleCart
+  // (useFamilyCart charges the passed actor, else the signed-in account).
+  const pickActor = cartShared ? ownerProxy : localActor;
+  const pickActorKey = pickActor?.key ?? currentUserSteamId64 ?? "";
+  const pickActorName = pickActor?.name ?? currentUserName ?? "Someone";
+  const pickForOtherName =
+    pickActor && pickActor.key !== currentUserSteamId64 ? pickActor.name : undefined;
+  const budgetBlockFor = useCallback(
+    (game: EnrichedStoreGame): BrowseBudgetBlock | null => {
+      if (!enforceBudgetCap || !pickActorKey) return null;
+      const block = gameBudgetBlock(cartItems, cartBudgets, pickActorKey, game, pickActorName);
+      if (!block) return null;
+      return {
+        label: gameBudgetBlockLabel(block, pickForOtherName),
+        detail:
+          block.reason === "no-budget"
+            ? "set it in the Cart tab"
+            : `${formatMoney(block.remainingCents, regionCurrency)} left`,
+      };
+    },
+    [
+      enforceBudgetCap,
+      pickActorKey,
+      pickActorName,
+      pickForOtherName,
+      cartItems,
+      cartBudgets,
+      regionCurrency,
+    ]
   );
 
   const budgetSummary = useMemo(
@@ -2342,6 +2437,7 @@ export function GameCheckerCard({
                     wishedBy={wishedByAppId.get(item.appid)}
                     avatarById={avatarById}
                     inCart={cartAppIds.has(item.appid)}
+                    budgetBlock={budgetBlockFor(item)}
                     onInspect={inspectFromBrowser}
                     onToggleStar={toggleStar}
                     onToggleCart={toggleCart}
@@ -2427,6 +2523,7 @@ export function GameCheckerCard({
                     wishCount={item.wishCount}
                     avatarById={avatarById}
                     inCart={cartAppIds.has(item.appid)}
+                    budgetBlock={budgetBlockFor(item)}
                     onInspect={inspectFromBrowser}
                     onToggleStar={toggleStar}
                     onToggleCart={toggleCart}
@@ -2479,6 +2576,7 @@ export function GameCheckerCard({
                     wishedBy={wishedByAppId.get(item.appid)}
                     avatarById={avatarById}
                     inCart={cartAppIds.has(item.appid)}
+                    budgetBlock={budgetBlockFor(item)}
                     onInspect={inspectFromBrowser}
                     onToggleStar={toggleStar}
                     onToggleCart={toggleCart}
