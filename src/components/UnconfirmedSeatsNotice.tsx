@@ -139,7 +139,7 @@ export function UnconfirmedSeatsNotice({
             {dismissible && (
               <button
                 type="button"
-                className="cursor-pointer px-2 py-2 text-xs text-bt-muted underline-offset-2 hover:text-white hover:underline"
+                className="cursor-pointer max-lg:min-h-11 px-2 py-2 text-xs text-bt-muted underline-offset-2 hover:text-white hover:underline"
                 onClick={() => dismiss(f.familyId)}
               >
                 Not now

@@ -55,7 +55,7 @@ export function CountryPicker({
               role="option"
               aria-selected={c.code === value}
               onClick={() => onChange(c.code)}
-              className={`cursor-pointer flex w-full items-center gap-2 px-3 py-2 text-left text-sm transition-colors ${
+              className={`cursor-pointer max-lg:min-h-11 flex w-full items-center gap-2 px-3 py-2 text-left text-sm transition-colors ${
                 c.code === value ? "bg-bt-red/15 text-white" : "text-bt-muted hover:bg-bt-elevated hover:text-white"
               }`}
             >

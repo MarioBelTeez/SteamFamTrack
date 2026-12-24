@@ -127,7 +127,7 @@ export function StoryDeck({
               type="button"
               onClick={() => setSlide(idx)}
               aria-label={`Jump to slide ${item.id}: ${item.label}`}
-              className="group cursor-pointer py-1 text-left focus:outline-none"
+              className="group cursor-pointer max-lg:min-h-11 py-1 text-left focus:outline-none"
             >
               <div className="h-1.5 w-full rounded-full bg-white/10 overflow-hidden">
                 <div
@@ -179,7 +179,7 @@ export function StoryDeck({
               type="button"
               onClick={prevSlide}
               disabled={slide === 0}
-              className="cursor-pointer inline-flex items-center gap-1 rounded-lg border border-white/15 bg-white/5 px-3 py-1.5 font-mono text-xs text-slate-200 hover:bg-white/10 disabled:opacity-40 disabled:cursor-not-allowed transition"
+              className="cursor-pointer max-lg:min-h-11 inline-flex items-center gap-1 rounded-lg border border-white/15 bg-white/5 px-3 py-1.5 font-mono text-xs text-slate-200 hover:bg-white/10 disabled:opacity-40 disabled:cursor-not-allowed transition"
             >
               <ChevronLeft className="w-4 h-4" />
               Prev
@@ -188,7 +188,7 @@ export function StoryDeck({
               type="button"
               onClick={nextSlide}
               disabled={slide === slides.length - 1}
-              className="cursor-pointer inline-flex items-center gap-1 rounded-lg border border-violet-400/40 bg-violet-600/30 px-3 py-1.5 font-mono text-xs text-white hover:bg-violet-600/50 disabled:opacity-40 disabled:cursor-not-allowed transition"
+              className="cursor-pointer max-lg:min-h-11 inline-flex items-center gap-1 rounded-lg border border-violet-400/40 bg-violet-600/30 px-3 py-1.5 font-mono text-xs text-white hover:bg-violet-600/50 disabled:opacity-40 disabled:cursor-not-allowed transition"
             >
               Next
               <ChevronRight className="w-4 h-4" />
@@ -1047,7 +1047,7 @@ function SlideExport({
             <button
               type="button"
               onClick={() => onCardFormatChange("landscape")}
-              className={`cursor-pointer rounded-md px-3 py-1.5 font-mono text-xs transition ${
+              className={`cursor-pointer max-lg:min-h-11 rounded-md px-3 py-1.5 font-mono text-xs transition ${
                 cardFormat === "landscape"
                   ? "bg-violet-600 text-white font-semibold"
                   : "text-slate-300 hover:text-white"
@@ -1058,7 +1058,7 @@ function SlideExport({
             <button
               type="button"
               onClick={() => onCardFormatChange("story")}
-              className={`cursor-pointer rounded-md px-3 py-1.5 font-mono text-xs transition ${
+              className={`cursor-pointer max-lg:min-h-11 rounded-md px-3 py-1.5 font-mono text-xs transition ${
                 cardFormat === "story"
                   ? "bg-rose-600 text-white font-semibold"
                   : "text-slate-300 hover:text-white"
@@ -1072,7 +1072,7 @@ function SlideExport({
             type="button"
             onClick={onDownloadPng}
             disabled={downloading || !cardImageUrl}
-            className="cursor-pointer inline-flex items-center gap-2 rounded-lg bg-rose-600 hover:bg-rose-500 px-4 py-2 font-mono text-xs font-semibold text-white disabled:opacity-50 transition"
+            className="cursor-pointer max-lg:min-h-11 inline-flex items-center gap-2 rounded-lg bg-rose-600 hover:bg-rose-500 px-4 py-2 font-mono text-xs font-semibold text-white disabled:opacity-50 transition"
           >
             {downloading ? (
               <Loader2 className="w-4 h-4 animate-spin" />
@@ -1086,7 +1086,7 @@ function SlideExport({
             <button
               type="button"
               onClick={onCopyShareLink}
-              className="cursor-pointer inline-flex items-center gap-2 rounded-lg border border-white/15 bg-white/5 hover:bg-white/10 px-4 py-2 font-mono text-xs text-slate-200 transition"
+              className="cursor-pointer max-lg:min-h-11 inline-flex items-center gap-2 rounded-lg border border-white/15 bg-white/5 hover:bg-white/10 px-4 py-2 font-mono text-xs text-slate-200 transition"
             >
               {copiedLink ? (
                 <>

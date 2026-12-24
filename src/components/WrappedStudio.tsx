@@ -569,7 +569,7 @@ export function WrappedStudio({ hasApiKey = true }: { hasApiKey?: boolean }) {
               <div className="flex items-center gap-1.5">
                 <a
                   href="/api/auth/steam?returnTo=/wrapped"
-                  className="cursor-pointer inline-flex items-center gap-1.5 px-3 py-1.5 bg-bt-elevated hover:bg-bt-red border border-bt-border hover:border-bt-red font-mono text-xs uppercase tracking-wider text-white transition-colors"
+                  className="cursor-pointer max-lg:min-h-11 inline-flex items-center gap-1.5 px-3 py-1.5 bg-bt-elevated hover:bg-bt-red border border-bt-border hover:border-bt-red font-mono text-xs uppercase tracking-wider text-white transition-colors"
                 >
                   <LogIn className="h-3.5 w-3.5" />
                   <span className="hidden sm:inline">Steam</span>
@@ -579,7 +579,7 @@ export function WrappedStudio({ hasApiKey = true }: { hasApiKey?: boolean }) {
                   <a
                     href="/api/auth/discord?returnTo=/wrapped"
                     data-keep-white="true"
-                    className="cursor-pointer inline-flex items-center gap-1.5 px-3 py-1.5 bg-[#5865F2] hover:bg-[#4752C4] border border-[#5865F2]/70 font-mono text-xs uppercase tracking-wider text-white transition-colors"
+                    className="cursor-pointer max-lg:min-h-11 inline-flex items-center gap-1.5 px-3 py-1.5 bg-[#5865F2] hover:bg-[#4752C4] border border-[#5865F2]/70 font-mono text-xs uppercase tracking-wider text-white transition-colors"
                   >
                     <DiscordMark className="h-3.5 w-3.5" />
                     <span>Discord</span>
@@ -626,7 +626,7 @@ export function WrappedStudio({ hasApiKey = true }: { hasApiKey?: boolean }) {
                   setMode("family");
                   setError(null);
                 }}
-                className={`cursor-pointer flex-1 flex items-center justify-center gap-2 py-2.5 px-3 font-condensed text-sm font-bold uppercase tracking-wider transition-colors ${
+                className={`cursor-pointer max-lg:min-h-11 flex-1 flex items-center justify-center gap-2 py-2.5 px-3 font-condensed text-sm font-bold uppercase tracking-wider transition-colors ${
                   mode === "family"
                     ? "bg-bt-red text-white"
                     : "text-bt-muted hover:text-white hover:bg-bt-elevated"
@@ -643,7 +643,7 @@ export function WrappedStudio({ hasApiKey = true }: { hasApiKey?: boolean }) {
                   setMode("player");
                   setError(null);
                 }}
-                className={`cursor-pointer flex items-center justify-center gap-1.5 py-2.5 px-3 font-mono text-[11px] uppercase tracking-wider transition-colors ${
+                className={`cursor-pointer max-lg:min-h-11 flex items-center justify-center gap-1.5 py-2.5 px-3 font-mono text-[11px] uppercase tracking-wider transition-colors ${
                   mode === "player"
                     ? "bg-bt-elevated text-white border border-bt-border"
                     : "text-bt-dim hover:text-bt-muted"
@@ -673,7 +673,7 @@ export function WrappedStudio({ hasApiKey = true }: { hasApiKey?: boolean }) {
                         setFamilySource("saved");
                         setError(null);
                       }}
-                      className={`cursor-pointer flex items-center justify-center gap-1.5 py-1.5 px-2.5 font-mono text-[11px] uppercase tracking-wider transition-colors ${
+                      className={`cursor-pointer max-lg:min-h-11 flex items-center justify-center gap-1.5 py-1.5 px-2.5 font-mono text-[11px] uppercase tracking-wider transition-colors ${
                         familySource === "saved"
                           ? "bg-bt-elevated text-white font-semibold"
                           : "text-bt-muted hover:text-white"
@@ -688,7 +688,7 @@ export function WrappedStudio({ hasApiKey = true }: { hasApiKey?: boolean }) {
                         setFamilySource("adhoc");
                         setError(null);
                       }}
-                      className={`cursor-pointer flex items-center justify-center gap-1.5 py-1.5 px-2.5 font-mono text-[11px] uppercase tracking-wider transition-colors ${
+                      className={`cursor-pointer max-lg:min-h-11 flex items-center justify-center gap-1.5 py-1.5 px-2.5 font-mono text-[11px] uppercase tracking-wider transition-colors ${
                         familySource === "adhoc"
                           ? "bg-bt-elevated text-white font-semibold"
                           : "text-bt-muted hover:text-white"
@@ -724,7 +724,7 @@ export function WrappedStudio({ hasApiKey = true }: { hasApiKey?: boolean }) {
                       <button
                         type="submit"
                         disabled={loading || !hasApiKey || !selectedSlug}
-                        className="cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed inline-flex items-center justify-center gap-2 px-5 py-2.5 bg-bt-red hover:bg-bt-red/90 font-condensed font-bold uppercase tracking-wider text-sm text-white transition-colors"
+                        className="cursor-pointer max-lg:min-h-11 disabled:opacity-50 disabled:cursor-not-allowed inline-flex items-center justify-center gap-2 px-5 py-2.5 bg-bt-red hover:bg-bt-red/90 font-condensed font-bold uppercase tracking-wider text-sm text-white transition-colors"
                       >
                         {loading ? (
                           <Loader2 className="h-4 w-4 animate-spin" />
@@ -789,7 +789,7 @@ export function WrappedStudio({ hasApiKey = true }: { hasApiKey?: boolean }) {
                               type="button"
                               onClick={() => handleRemoveSlot(idx)}
                               aria-label={`Remove seat ${idx + 1}`}
-                              className="cursor-pointer p-2 text-bt-dim hover:text-rose-400 transition-colors"
+                              className="cursor-pointer max-lg:min-h-11 p-2 text-bt-dim hover:text-rose-400 transition-colors"
                             >
                               <Trash2 className="h-4 w-4" />
                             </button>
@@ -802,7 +802,7 @@ export function WrappedStudio({ hasApiKey = true }: { hasApiKey?: boolean }) {
                           <button
                             type="button"
                             onClick={handleAddSlot}
-                            className="cursor-pointer inline-flex items-center gap-1.5 font-mono text-xs text-bt-muted hover:text-white transition-colors"
+                            className="cursor-pointer max-lg:min-h-11 inline-flex items-center gap-1.5 font-mono text-xs text-bt-muted hover:text-white transition-colors"
                           >
                             <Plus className="h-3.5 w-3.5 text-bt-red" />
                             <span>Add Seat ({memberSlots.length}/6)</span>
@@ -835,7 +835,7 @@ export function WrappedStudio({ hasApiKey = true }: { hasApiKey?: boolean }) {
                                   return prev;
                                 });
                               }}
-                              className="cursor-pointer font-mono text-[11px] text-bt-red hover:underline"
+                              className="cursor-pointer max-lg:min-h-11 font-mono text-[11px] text-bt-red hover:underline"
                             >
                               + Add my Steam ({steamUser.personaName})
                             </button>
@@ -848,7 +848,7 @@ export function WrappedStudio({ hasApiKey = true }: { hasApiKey?: boolean }) {
                       disabled={
                         loading || !hasApiKey || filledMemberCount < 2
                       }
-                      className="cursor-pointer w-full disabled:opacity-50 disabled:cursor-not-allowed inline-flex items-center justify-center gap-2 px-5 py-3 bg-bt-red hover:bg-bt-red/90 font-condensed font-bold uppercase tracking-wider text-sm text-white transition-colors"
+                      className="cursor-pointer max-lg:min-h-11 w-full disabled:opacity-50 disabled:cursor-not-allowed inline-flex items-center justify-center gap-2 px-5 py-3 bg-bt-red hover:bg-bt-red/90 font-condensed font-bold uppercase tracking-wider text-sm text-white transition-colors"
                     >
                       {loading ? (
                         <Loader2 className="h-4 w-4 animate-spin" />
@@ -903,7 +903,7 @@ export function WrappedStudio({ hasApiKey = true }: { hasApiKey?: boolean }) {
                   <button
                     type="button"
                     onClick={() => setMode("family")}
-                    className="cursor-pointer text-white underline hover:text-bt-red"
+                    className="cursor-pointer max-lg:min-h-11 text-white underline hover:text-bt-red"
                   >
                     Steam Family Wrapped
                   </button>{" "}
@@ -929,7 +929,7 @@ export function WrappedStudio({ hasApiKey = true }: { hasApiKey?: boolean }) {
                     <button
                       type="submit"
                       disabled={loading || !hasApiKey || !playerQuery.trim()}
-                      className="cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed inline-flex items-center justify-center gap-2 px-5 py-2.5 bg-bt-red hover:bg-bt-red/90 font-condensed font-bold uppercase tracking-wider text-sm text-white transition-colors"
+                      className="cursor-pointer max-lg:min-h-11 disabled:opacity-50 disabled:cursor-not-allowed inline-flex items-center justify-center gap-2 px-5 py-2.5 bg-bt-red hover:bg-bt-red/90 font-condensed font-bold uppercase tracking-wider text-sm text-white transition-colors"
                     >
                       {loading ? (
                         <Loader2 className="h-4 w-4 animate-spin" />

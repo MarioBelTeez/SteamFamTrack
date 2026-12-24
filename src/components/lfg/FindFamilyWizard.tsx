@@ -365,7 +365,7 @@ export function FindFamilyWizard() {
                 key={opt.value}
                 type="button"
                 onClick={() => setSeeking(opt.value)}
-                className={`cursor-pointer text-left border px-4 py-3 transition-colors ${
+                className={`cursor-pointer max-lg:min-h-11 text-left border px-4 py-3 transition-colors ${
                   seeking === opt.value ? "border-bt-red bg-bt-red/10" : "border-bt-border bg-bt-elevated hover:border-bt-red"
                 }`}
               >
@@ -398,7 +398,7 @@ export function FindFamilyWizard() {
             type="button"
             onClick={goBack}
             disabled={stepIndex === 0}
-            className="cursor-pointer inline-flex items-center gap-1 text-sm text-bt-muted hover:text-white disabled:invisible"
+            className="cursor-pointer max-lg:min-h-11 inline-flex items-center gap-1 text-sm text-bt-muted hover:text-white disabled:invisible"
           >
             <ArrowLeft className="h-4 w-4" /> Back
           </button>

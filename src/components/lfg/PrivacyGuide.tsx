@@ -90,7 +90,7 @@ export function PrivacyGuide({
         type="button"
         onClick={onRecheck}
         disabled={checking}
-        className="cursor-pointer inline-flex items-center gap-2 border border-bt-border bg-bt-elevated px-4 py-2 font-condensed text-sm font-bold uppercase tracking-wider text-white hover:border-bt-red transition-colors disabled:opacity-50"
+        className="cursor-pointer max-lg:min-h-11 inline-flex items-center gap-2 border border-bt-border bg-bt-elevated px-4 py-2 font-condensed text-sm font-bold uppercase tracking-wider text-white hover:border-bt-red transition-colors disabled:opacity-50"
       >
         {checking ? <Loader2 className="h-4 w-4 animate-spin" /> : <RefreshCw className="h-4 w-4" />}
         Re-check

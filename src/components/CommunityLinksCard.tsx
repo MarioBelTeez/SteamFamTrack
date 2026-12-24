@@ -71,7 +71,7 @@ export function CommunityLinksCard() {
           href={DISCORD_BOT_INSTALL_URL}
           target="_blank"
           rel="noopener noreferrer"
-          className="group flex items-center justify-between gap-3 bg-bt-bg/75 hover:bg-bt-elevated border border-bt-border/80 hover:border-bt-red/70 px-3 py-2.5 transition-colors"
+          className="group flex items-center justify-between gap-3 bg-bt-bg/75 hover:bg-bt-elevated border border-bt-border/80 hover:border-bt-red/70 px-3 py-2.5 max-lg:min-h-12 transition-colors"
         >
           <span className="flex items-center gap-2 min-w-0">
             <DiscordIcon className="h-3.5 w-3.5 text-[#5865F2] shrink-0" />
@@ -86,7 +86,7 @@ export function CommunityLinksCard() {
           href={GITHUB_REPO_URL}
           target="_blank"
           rel="noopener noreferrer"
-          className="group flex items-center justify-between gap-3 bg-bt-bg/75 hover:bg-bt-elevated border border-bt-border/80 hover:border-bt-red/70 px-3 py-2.5 transition-colors"
+          className="group flex items-center justify-between gap-3 bg-bt-bg/75 hover:bg-bt-elevated border border-bt-border/80 hover:border-bt-red/70 px-3 py-2.5 max-lg:min-h-12 transition-colors"
         >
           <span className="flex items-center gap-2 min-w-0">
             <GitHubIcon className="h-3.5 w-3.5 text-white shrink-0" />
@@ -102,7 +102,7 @@ export function CommunityLinksCard() {
             href={DISCORD_SERVER_URL}
             target="_blank"
             rel="noopener noreferrer"
-            className="group flex items-center justify-between gap-3 bg-bt-bg/75 hover:bg-bt-elevated border border-bt-border/80 hover:border-bt-red/70 px-3 py-2.5 transition-colors"
+            className="group flex items-center justify-between gap-3 bg-bt-bg/75 hover:bg-bt-elevated border border-bt-border/80 hover:border-bt-red/70 px-3 py-2.5 max-lg:min-h-12 transition-colors"
           >
             <span className="flex items-center gap-2 min-w-0">
               <DiscordIcon className="h-3.5 w-3.5 text-bt-red shrink-0" />
@@ -131,7 +131,7 @@ export function CommunityLinksCard() {
             href={STEAM_GROUP_URL}
             target="_blank"
             rel="noopener noreferrer"
-            className="group flex items-center justify-between gap-3 bg-bt-bg/75 hover:bg-bt-elevated border border-bt-border/80 hover:border-bt-red/70 px-3 py-2.5 transition-colors"
+            className="group flex items-center justify-between gap-3 bg-bt-bg/75 hover:bg-bt-elevated border border-bt-border/80 hover:border-bt-red/70 px-3 py-2.5 max-lg:min-h-12 transition-colors"
           >
             <span className="flex items-center gap-2 min-w-0">
               <SteamIcon className="h-3.5 w-3.5 text-sky-400 shrink-0" />
@@ -159,7 +159,7 @@ export function CommunityLinksCard() {
           href={BELTEEZ_STUDIO_URL}
           target="_blank"
           rel="noopener noreferrer"
-          className="group flex items-center justify-between gap-3 bg-bt-bg/75 hover:bg-bt-elevated border border-bt-border/80 hover:border-bt-red/70 px-3 py-2.5 transition-colors"
+          className="group flex items-center justify-between gap-3 bg-bt-bg/75 hover:bg-bt-elevated border border-bt-border/80 hover:border-bt-red/70 px-3 py-2.5 max-lg:min-h-12 transition-colors"
         >
           <span className="flex items-center gap-2 min-w-0">
             <Globe className="h-3.5 w-3.5 text-bt-red shrink-0" />
@@ -175,7 +175,7 @@ export function CommunityLinksCard() {
             href={TIP_JAR_URL}
             target="_blank"
             rel="noopener noreferrer"
-            className="group flex items-center justify-between gap-3 bg-bt-bg/75 hover:bg-bt-elevated border border-bt-border/80 hover:border-bt-red/70 px-3 py-2.5 transition-colors"
+            className="group flex items-center justify-between gap-3 bg-bt-bg/75 hover:bg-bt-elevated border border-bt-border/80 hover:border-bt-red/70 px-3 py-2.5 max-lg:min-h-12 transition-colors"
           >
             <span className="flex items-center gap-2 min-w-0">
               <Heart className="h-3.5 w-3.5 text-bt-red shrink-0" />

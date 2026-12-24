@@ -435,7 +435,7 @@ export function StartScreen({
               )}
               <Link
                 href="/wrapped"
-                className="group inline-flex items-center gap-1.5 text-sm font-semibold text-white underline-offset-2 hover:underline"
+                className="group inline-flex items-center gap-1.5 max-lg:min-h-11 text-sm font-semibold text-white underline-offset-2 hover:underline"
               >
                 <Sparkles className="h-4 w-4 text-amber-400" />
                 Or make your family&apos;s 2026 Wrapped
@@ -470,7 +470,7 @@ export function StartScreen({
             {href && cta ? (
               <Link
                 href={href}
-                className="relative inline-flex items-center gap-1.5 text-sm font-semibold text-white underline-offset-2 hover:underline"
+                className="relative inline-flex items-center gap-1.5 max-lg:min-h-11 text-sm font-semibold text-white underline-offset-2 hover:underline"
               >
                 {cta}
                 <ArrowRight className="h-4 w-4 text-bt-red" />

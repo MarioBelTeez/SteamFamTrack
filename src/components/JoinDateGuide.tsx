@@ -21,7 +21,7 @@ export function JoinDateGuide() {
         type="button"
         onClick={() => setOpen((v) => !v)}
         aria-expanded={open}
-        className="cursor-pointer flex w-full items-center justify-between gap-2 px-3 py-2 text-left"
+        className="cursor-pointer max-lg:min-h-11 flex w-full items-center justify-between gap-2 px-3 py-2 text-left"
       >
         <span className="flex items-center gap-2 font-condensed text-xs font-bold uppercase tracking-[0.18em] text-white">
           <HelpCircle className="h-3.5 w-3.5 text-bt-red" />

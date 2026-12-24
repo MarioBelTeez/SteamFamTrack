@@ -26,7 +26,7 @@ export function SiteFooter() {
 
         <nav
           aria-label="Legal and project links"
-          className="flex flex-wrap items-center gap-4 shrink-0 font-sans text-[11px] text-bt-muted font-medium"
+          className="sft-footer-links flex flex-wrap items-center gap-4 max-lg:gap-x-3 max-lg:gap-y-0 shrink-0 font-sans text-[11px] text-bt-muted font-medium"
         >
           <Link
             href="/wrapped"

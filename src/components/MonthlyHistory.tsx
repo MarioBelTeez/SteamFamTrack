@@ -241,7 +241,7 @@ export function MonthlyHistory({
                   <button
                     type="button"
                     onClick={() => handleModeSwitch("monthly")}
-                    className={`cursor-pointer px-2.5 py-1 font-sans text-[10px] transition-colors ${
+                    className={`cursor-pointer max-lg:min-h-11 px-2.5 py-1 font-sans text-[10px] transition-colors ${
                       mode === "monthly"
                         ? "bg-bt-red text-white font-semibold"
                         : "text-bt-muted hover:text-white"
@@ -252,7 +252,7 @@ export function MonthlyHistory({
                   <button
                     type="button"
                     onClick={() => handleModeSwitch("weekly")}
-                    className={`cursor-pointer px-2.5 py-1 font-sans text-[10px] transition-colors ${
+                    className={`cursor-pointer max-lg:min-h-11 px-2.5 py-1 font-sans text-[10px] transition-colors ${
                       mode === "weekly"
                         ? "bg-bt-red text-white font-semibold"
                         : "text-bt-muted hover:text-white"
@@ -300,7 +300,7 @@ export function MonthlyHistory({
                 type="button"
                 onClick={handleRecord}
                 disabled={saving || !isValidPeriod || !onSaveSnapshot}
-                className="p5-btn cursor-pointer inline-flex items-center gap-2 bg-bt-red px-5 py-2.5 font-condensed text-xs font-bold uppercase tracking-widest text-white hover:bg-bt-red-hover transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
+                className="p5-btn cursor-pointer max-lg:min-h-11 inline-flex items-center gap-2 bg-bt-red px-5 py-2.5 font-condensed text-xs font-bold uppercase tracking-widest text-white hover:bg-bt-red-hover transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
               >
                 {saving ? (
                   <Loader2 className="h-3.5 w-3.5 animate-spin" />
@@ -313,7 +313,7 @@ export function MonthlyHistory({
               <button
                 type="button"
                 onClick={onOpenSaveModal}
-                className="p5-btn cursor-pointer inline-flex items-center gap-2 bg-bt-red px-5 py-2.5 font-condensed text-xs font-bold uppercase tracking-widest text-white hover:bg-bt-red-hover transition-colors"
+                className="p5-btn cursor-pointer max-lg:min-h-11 inline-flex items-center gap-2 bg-bt-red px-5 py-2.5 font-condensed text-xs font-bold uppercase tracking-widest text-white hover:bg-bt-red-hover transition-colors"
               >
                 <Save className="h-3.5 w-3.5" />
                 Save Group First
@@ -347,7 +347,7 @@ export function MonthlyHistory({
                 <button
                   type="button"
                   onClick={onOpenSaveModal}
-                  className="p5-btn cursor-pointer inline-flex items-center gap-2 bg-bt-red px-6 py-2.5 font-condensed text-xs font-bold uppercase tracking-widest text-white hover:bg-bt-red-hover transition-colors"
+                  className="p5-btn cursor-pointer max-lg:min-h-11 inline-flex items-center gap-2 bg-bt-red px-6 py-2.5 font-condensed text-xs font-bold uppercase tracking-widest text-white hover:bg-bt-red-hover transition-colors"
                 >
                   Save &amp; Share Family Group
                 </button>
@@ -680,7 +680,7 @@ export function MonthlyHistory({
                         key={snap.id}
                         type="button"
                         onClick={() => setSelectedToId(snap.id)}
-                        className={`cursor-pointer text-left border p-4 space-y-2 transition-colors ${
+                        className={`cursor-pointer max-lg:min-h-11 text-left border p-4 space-y-2 transition-colors ${
                           isTo
                             ? "border-bt-red bg-bt-red/10"
                             : isFrom

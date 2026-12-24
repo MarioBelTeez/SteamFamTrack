@@ -188,7 +188,7 @@ export function SeatListingCard({
   return (
     <div className="sft-panel bg-bt-border" data-family-id={familyId}>
       <div className="bg-bt-surface p-4 space-y-3">
-        <button type="button" onClick={toggle} className="cursor-pointer flex w-full items-center justify-between gap-2 text-left">
+        <button type="button" onClick={toggle} className="cursor-pointer max-lg:min-h-11 flex w-full items-center justify-between gap-2 text-left">
           <span className="flex items-center gap-2">
             <UserPlus className="h-4 w-4 text-bt-red" />
             <span className="font-condensed text-sm font-bold uppercase tracking-[0.18em] text-white">{title}</span>
@@ -382,7 +382,7 @@ export function SeatListingCard({
                           />
                         )}
                         {seats.length > 1 && (
-                          <button type="button" className="cursor-pointer text-bt-dim hover:text-white" aria-label={`Remove seat ${i + 1}`} onClick={() => setSeats((prev) => prev.filter((_, j) => j !== i))}>
+                          <button type="button" className="cursor-pointer max-lg:min-h-11 text-bt-dim hover:text-white" aria-label={`Remove seat ${i + 1}`} onClick={() => setSeats((prev) => prev.filter((_, j) => j !== i))}>
                             <X className="h-3.5 w-3.5" />
                           </button>
                         )}

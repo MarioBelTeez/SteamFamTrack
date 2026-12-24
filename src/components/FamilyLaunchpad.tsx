@@ -1095,7 +1095,7 @@ export function FamilyLaunchpad({
                             type="button"
                             onClick={onUnlinkDiscord}
                             disabled={unlinkingDiscord}
-                            className="cursor-pointer inline-flex items-center gap-1 border border-bt-border bg-bt-bg px-2 py-1 font-sans text-[11px] text-bt-muted hover:border-bt-red hover:text-bt-red transition-colors disabled:opacity-50 disabled:cursor-not-allowed shrink-0 font-medium"
+                            className="cursor-pointer max-lg:min-h-11 inline-flex items-center gap-1 border border-bt-border bg-bt-bg px-2 py-1 font-sans text-[11px] text-bt-muted hover:border-bt-red hover:text-bt-red transition-colors disabled:opacity-50 disabled:cursor-not-allowed shrink-0 font-medium"
                           >
                             {unlinkingDiscord ? (
                               <Loader2 className="h-3 w-3 animate-spin" />
@@ -1119,7 +1119,7 @@ export function FamilyLaunchpad({
                         <a
                           href="/api/auth/discord"
                           data-keep-white="true"
-                          className="cursor-pointer inline-flex items-center gap-1.5 bg-[#5865F2] hover:bg-[#4752C4] px-2.5 py-1.5 font-condensed text-[11px] font-bold uppercase tracking-wider text-white transition-colors shrink-0"
+                          className="cursor-pointer max-lg:min-h-11 inline-flex items-center gap-1.5 bg-[#5865F2] hover:bg-[#4752C4] px-2.5 py-1.5 font-condensed text-[11px] font-bold uppercase tracking-wider text-white transition-colors shrink-0"
                         >
                           <DiscordMark className="h-3.5 w-3.5 shrink-0" />
                           <span>Link</span>
@@ -1136,7 +1136,7 @@ export function FamilyLaunchpad({
                           key={fam.slug}
                           type="button"
                           onClick={() => onSelectSavedFamily(fam.slug)}
-                          className={`cursor-pointer w-full flex items-center justify-between gap-2 px-3.5 py-2.5 text-left transition-colors ${
+                          className={`cursor-pointer max-lg:min-h-11 w-full flex items-center justify-between gap-2 px-3.5 py-2.5 text-left transition-colors ${
                             fam.role === "active"
                               ? "p5-btn bg-bt-red hover:bg-bt-red-hover text-white"
                               : "bg-bt-elevated border border-bt-border hover:border-bt-red text-white"
@@ -1170,7 +1170,7 @@ export function FamilyLaunchpad({
                   <a
                     href="/api/auth/steam"
                     onClick={onSteamSignIn}
-                    className="p5-btn cursor-pointer inline-flex w-full items-center justify-center gap-2 bg-bt-red px-4 py-2 font-condensed text-xs font-bold uppercase tracking-[0.16em] text-white hover:bg-bt-red-hover transition-colors"
+                    className="p5-btn cursor-pointer max-lg:min-h-11 inline-flex w-full items-center justify-center gap-2 bg-bt-red px-4 py-2 font-condensed text-xs font-bold uppercase tracking-[0.16em] text-white hover:bg-bt-red-hover transition-colors"
                   >
                     <LogIn className="h-3.5 w-3.5" />
                     <span>Sign in with Steam</span>
@@ -1179,7 +1179,7 @@ export function FamilyLaunchpad({
                     <a
                       href="/api/auth/discord"
                       data-keep-white="true"
-                      className="p5-btn cursor-pointer inline-flex w-full items-center justify-center gap-2 bg-[#5865F2] px-4 py-2 font-condensed text-xs font-bold uppercase tracking-[0.16em] text-white hover:bg-[#4752C4] transition-colors"
+                      className="p5-btn cursor-pointer max-lg:min-h-11 inline-flex w-full items-center justify-center gap-2 bg-[#5865F2] px-4 py-2 font-condensed text-xs font-bold uppercase tracking-[0.16em] text-white hover:bg-[#4752C4] transition-colors"
                     >
                       <DiscordMark className="h-3.5 w-3.5" />
                       <span>Sign in with Discord</span>
@@ -1244,7 +1244,7 @@ export function FamilyLaunchpad({
                   <button
                     type="button"
                     onClick={() => setBulkOpen((prev) => !prev)}
-                    className={`cursor-pointer inline-flex items-center gap-1.5 border px-3 py-1.5 font-condensed text-xs font-bold uppercase tracking-wider transition-colors ${
+                    className={`cursor-pointer max-lg:min-h-11 inline-flex items-center gap-1.5 border px-3 py-1.5 font-condensed text-xs font-bold uppercase tracking-wider transition-colors ${
                       bulkOpen
                         ? "border-bt-red bg-bt-red/15 text-white"
                         : "border-bt-border bg-bt-elevated text-white hover:border-bt-red"
@@ -1264,7 +1264,7 @@ export function FamilyLaunchpad({
                       type="button"
                       onClick={handleVerifyAllActive}
                       disabled={bulkBusy || verifiableActiveCount === 0}
-                      className="cursor-pointer inline-flex items-center gap-1.5 border border-emerald-500/40 bg-emerald-950/40 px-3 py-1.5 font-condensed text-xs font-bold uppercase tracking-wider text-emerald-200 hover:border-emerald-400 hover:bg-emerald-950/70 transition-colors disabled:opacity-40 disabled:cursor-not-allowed"
+                      className="cursor-pointer max-lg:min-h-11 inline-flex items-center gap-1.5 border border-emerald-500/40 bg-emerald-950/40 px-3 py-1.5 font-condensed text-xs font-bold uppercase tracking-wider text-emerald-200 hover:border-emerald-400 hover:bg-emerald-950/70 transition-colors disabled:opacity-40 disabled:cursor-not-allowed"
                     >
                       {bulkBusy ? (
                         <Loader2 className="h-3.5 w-3.5 animate-spin" />
@@ -1285,7 +1285,7 @@ export function FamilyLaunchpad({
                   <button
                     type="button"
                     onClick={() => addMember(false)}
-                    className="cursor-pointer inline-flex items-center gap-1 border border-bt-red/50 bg-bt-red/10 px-3 py-1.5 font-condensed text-xs font-bold uppercase tracking-wider text-white hover:bg-bt-red transition-colors"
+                    className="cursor-pointer max-lg:min-h-11 inline-flex items-center gap-1 border border-bt-red/50 bg-bt-red/10 px-3 py-1.5 font-condensed text-xs font-bold uppercase tracking-wider text-white hover:bg-bt-red transition-colors"
                   >
                     <Plus className="h-3.5 w-3.5" />
                     <span>Add Slot</span>
@@ -1335,7 +1335,7 @@ export function FamilyLaunchpad({
                       <a
                         href="/api/auth/steam"
                         onClick={onSteamSignIn}
-                        className="p5-btn cursor-pointer inline-flex items-center gap-2 bg-bt-red px-4 py-2 font-condensed text-xs font-bold uppercase tracking-[0.16em] text-white hover:bg-bt-red-hover transition-colors shrink-0"
+                        className="p5-btn cursor-pointer max-lg:min-h-11 inline-flex items-center gap-2 bg-bt-red px-4 py-2 font-condensed text-xs font-bold uppercase tracking-[0.16em] text-white hover:bg-bt-red-hover transition-colors shrink-0"
                       >
                         <LogIn className="h-3.5 w-3.5" />
                         <span>Sign in with Steam</span>
@@ -1344,7 +1344,7 @@ export function FamilyLaunchpad({
                         <a
                           href="/api/auth/discord"
                           data-keep-white="true"
-                          className="p5-btn cursor-pointer inline-flex items-center gap-1.5 bg-[#5865F2] px-3.5 py-2 font-condensed text-xs font-bold uppercase tracking-[0.16em] text-white hover:bg-[#4752C4] transition-colors shrink-0"
+                          className="p5-btn cursor-pointer max-lg:min-h-11 inline-flex items-center gap-1.5 bg-[#5865F2] px-3.5 py-2 font-condensed text-xs font-bold uppercase tracking-[0.16em] text-white hover:bg-[#4752C4] transition-colors shrink-0"
                         >
                           <DiscordMark className="h-3.5 w-3.5" />
                           <span>Discord</span>
@@ -1373,7 +1373,7 @@ export function FamilyLaunchpad({
                       <button
                         type="submit"
                         disabled={!friendsLookupInput.trim() || friendsLoading}
-                        className="cursor-pointer inline-flex items-center gap-1.5 border border-bt-red/55 bg-bt-bg px-3 py-1.5 font-condensed text-xs font-bold uppercase tracking-wider text-white hover:bg-bt-red hover:border-bt-red transition-colors disabled:opacity-40 disabled:cursor-not-allowed shrink-0"
+                        className="cursor-pointer max-lg:min-h-11 inline-flex items-center gap-1.5 border border-bt-red/55 bg-bt-bg px-3 py-1.5 font-condensed text-xs font-bold uppercase tracking-wider text-white hover:bg-bt-red hover:border-bt-red transition-colors disabled:opacity-40 disabled:cursor-not-allowed shrink-0"
                       >
                         {friendsLoading ? (
                           <Loader2 className="h-3.5 w-3.5 animate-spin text-bt-red" />
@@ -1422,7 +1422,7 @@ export function FamilyLaunchpad({
                         disabled={friendsLoading}
                         title="Refresh Steam friends list"
                         aria-label="Refresh Steam friends list"
-                        className="cursor-pointer inline-flex items-center gap-1 border border-bt-border bg-bt-bg px-2.5 py-1 font-condensed text-[11px] font-bold uppercase tracking-wider text-bt-muted hover:border-bt-red hover:text-white transition-colors disabled:opacity-40 disabled:cursor-not-allowed"
+                        className="cursor-pointer max-lg:min-h-11 inline-flex items-center gap-1 border border-bt-border bg-bt-bg px-2.5 py-1 font-condensed text-[11px] font-bold uppercase tracking-wider text-bt-muted hover:border-bt-red hover:text-white transition-colors disabled:opacity-40 disabled:cursor-not-allowed"
                       >
                         <RefreshCw
                           className={`h-3 w-3 ${friendsLoading ? "animate-spin text-bt-red" : ""}`}
@@ -1433,7 +1433,7 @@ export function FamilyLaunchpad({
                         <button
                           type="button"
                           onClick={() => setFriendsCollapsed((prev) => !prev)}
-                          className="cursor-pointer inline-flex items-center gap-1 border border-bt-border bg-bt-bg px-2.5 py-1 font-condensed text-[11px] font-bold uppercase tracking-wider text-bt-muted hover:border-bt-red hover:text-white transition-colors"
+                          className="cursor-pointer max-lg:min-h-11 inline-flex items-center gap-1 border border-bt-border bg-bt-bg px-2.5 py-1 font-condensed text-[11px] font-bold uppercase tracking-wider text-bt-muted hover:border-bt-red hover:text-white transition-colors"
                         >
                           <span>{friendsCollapsed ? "Show" : "Hide"}</span>
                           {friendsCollapsed ? (
@@ -1518,7 +1518,7 @@ export function FamilyLaunchpad({
                             setPickerNotice(null);
                           }}
                           aria-pressed={pickerMode === "active"}
-                          className={`cursor-pointer px-2.5 py-1 font-condensed text-[11px] font-bold uppercase tracking-wider transition-colors ${
+                          className={`cursor-pointer max-lg:min-h-11 px-2.5 py-1 font-condensed text-[11px] font-bold uppercase tracking-wider transition-colors ${
                             pickerMode === "active"
                               ? "bg-bt-red text-white"
                               : "text-bt-muted hover:text-white"
@@ -1533,7 +1533,7 @@ export function FamilyLaunchpad({
                             setPickerNotice(null);
                           }}
                           aria-pressed={pickerMode === "waitlist"}
-                          className={`cursor-pointer px-2.5 py-1 font-condensed text-[11px] font-bold uppercase tracking-wider transition-colors ${
+                          className={`cursor-pointer max-lg:min-h-11 px-2.5 py-1 font-condensed text-[11px] font-bold uppercase tracking-wider transition-colors ${
                             pickerMode === "waitlist"
                               ? "bg-bt-red text-white"
                               : "text-bt-muted hover:text-white"
@@ -1578,7 +1578,7 @@ export function FamilyLaunchpad({
                               type="button"
                               onClick={() => toggleFriendSelection(friend)}
                               aria-pressed={placement !== null}
-                              className={`cursor-pointer group flex items-center gap-2 border p-2 text-left transition-colors ${
+                              className={`cursor-pointer max-lg:min-h-11 group flex items-center gap-2 border p-2 text-left transition-colors ${
                                 placement
                                   ? "border-bt-red bg-bt-red/15 text-white"
                                   : "border-bt-border bg-bt-bg/85 text-white hover:border-bt-red/60 hover:bg-bt-bg"
@@ -1672,7 +1672,7 @@ export function FamilyLaunchpad({
                       type="button"
                       onClick={() => setBulkText("")}
                       disabled={!bulkText}
-                      className="cursor-pointer border border-bt-border px-3 py-1.5 font-condensed text-xs font-bold uppercase tracking-wider text-bt-muted hover:border-white/40 hover:text-white transition-colors disabled:opacity-40 disabled:cursor-not-allowed"
+                      className="cursor-pointer max-lg:min-h-11 border border-bt-border px-3 py-1.5 font-condensed text-xs font-bold uppercase tracking-wider text-bt-muted hover:border-white/40 hover:text-white transition-colors disabled:opacity-40 disabled:cursor-not-allowed"
                     >
                       Clear
                     </button>
@@ -1680,7 +1680,7 @@ export function FamilyLaunchpad({
                       type="button"
                       onClick={handleBulkImport}
                       disabled={parsedBulkLines.length === 0 || bulkBusy}
-                      className="p5-btn cursor-pointer inline-flex items-center gap-1.5 bg-bt-red px-4 py-1.5 font-condensed text-xs font-bold uppercase tracking-widest text-white hover:bg-bt-red-hover transition-colors disabled:opacity-40 disabled:cursor-not-allowed"
+                      className="p5-btn cursor-pointer max-lg:min-h-11 inline-flex items-center gap-1.5 bg-bt-red px-4 py-1.5 font-condensed text-xs font-bold uppercase tracking-widest text-white hover:bg-bt-red-hover transition-colors disabled:opacity-40 disabled:cursor-not-allowed"
                     >
                       {bulkBusy ? (
                         <Loader2 className="h-3.5 w-3.5 animate-spin" />
@@ -1796,7 +1796,7 @@ export function FamilyLaunchpad({
                             disabled={!m.steamUrlOrId.trim() || isVerifying}
                             title="Verify Steam profile & public game count"
                             aria-label={`Verify ${m.name || `slot ${idx + 1}`}`}
-                            className="cursor-pointer inline-flex items-center gap-1 border border-bt-border bg-bt-bg px-2.5 py-2 font-condensed text-[11px] font-bold uppercase tracking-wider text-white hover:border-emerald-400 hover:text-emerald-300 transition-colors disabled:opacity-35 disabled:cursor-not-allowed"
+                            className="cursor-pointer max-lg:min-h-11 inline-flex items-center gap-1 border border-bt-border bg-bt-bg px-2.5 py-2 font-condensed text-[11px] font-bold uppercase tracking-wider text-white hover:border-emerald-400 hover:text-emerald-300 transition-colors disabled:opacity-35 disabled:cursor-not-allowed"
                           >
                             {isVerifying ? (
                               <Loader2 className="h-3.5 w-3.5 animate-spin text-bt-red" />
@@ -1820,7 +1820,7 @@ export function FamilyLaunchpad({
                             });
                           }}
                           disabled={draftMembers.length <= 1}
-                          className="cursor-pointer flex items-center justify-center p-1.5 text-bt-muted hover:text-bt-red transition-colors disabled:opacity-30 disabled:cursor-not-allowed"
+                          className="cursor-pointer max-lg:min-h-11 max-lg:min-w-11 max-lg:inline-flex max-lg:items-center max-lg:justify-center flex items-center justify-center p-1.5 text-bt-muted hover:text-bt-red transition-colors disabled:opacity-30 disabled:cursor-not-allowed"
                           title="Remove slot"
                           aria-label={`Remove ${m.name || `slot ${idx + 1}`}`}
                         >
@@ -1841,7 +1841,7 @@ export function FamilyLaunchpad({
                 <button
                   type="button"
                   onClick={() => setWaitlistOpen((prev) => !prev)}
-                  className="cursor-pointer inline-flex items-center gap-2 text-left"
+                  className="cursor-pointer max-lg:min-h-11 inline-flex items-center gap-2 text-left"
                 >
                   <span className="h-3.5 w-1 bg-bt-muted" />
                   <span className="font-condensed text-xs font-bold uppercase tracking-[0.18em] text-bt-muted hover:text-white transition-colors">
@@ -1858,7 +1858,7 @@ export function FamilyLaunchpad({
                   <button
                     type="button"
                     onClick={() => addMember(true)}
-                    className="cursor-pointer inline-flex items-center gap-1 border border-bt-border bg-bt-elevated px-2.5 py-1 font-condensed text-xs font-bold uppercase tracking-wider text-white hover:border-bt-red transition-colors"
+                    className="cursor-pointer max-lg:min-h-11 inline-flex items-center gap-1 border border-bt-border bg-bt-elevated px-2.5 py-1 font-condensed text-xs font-bold uppercase tracking-wider text-white hover:border-bt-red transition-colors"
                   >
                     <Plus className="h-3.5 w-3.5" />
                     <span>Add Waitlist</span>
@@ -1958,7 +1958,7 @@ export function FamilyLaunchpad({
                                     }
                                     title="Verify Steam profile & public game count"
                                     aria-label={`Verify ${w.name || `waitlist challenger ${idx + 1}`}`}
-                                    className="cursor-pointer inline-flex items-center gap-1 border border-bt-border bg-bt-bg px-2 py-1.5 font-condensed text-[11px] font-bold uppercase tracking-wider text-white hover:border-emerald-400 hover:text-emerald-300 transition-colors disabled:opacity-35 disabled:cursor-not-allowed"
+                                    className="cursor-pointer max-lg:min-h-11 inline-flex items-center gap-1 border border-bt-border bg-bt-bg px-2 py-1.5 font-condensed text-[11px] font-bold uppercase tracking-wider text-white hover:border-emerald-400 hover:text-emerald-300 transition-colors disabled:opacity-35 disabled:cursor-not-allowed"
                                   >
                                     {isVerifying ? (
                                       <Loader2 className="h-3.5 w-3.5 animate-spin text-bt-red" />
@@ -1981,7 +1981,7 @@ export function FamilyLaunchpad({
                                       return next;
                                     });
                                   }}
-                                  className="cursor-pointer flex items-center justify-center p-1.5 text-bt-muted hover:text-bt-red transition-colors"
+                                  className="cursor-pointer max-lg:min-h-11 max-lg:min-w-11 max-lg:inline-flex max-lg:items-center max-lg:justify-center flex items-center justify-center p-1.5 text-bt-muted hover:text-bt-red transition-colors"
                                   title="Remove waitlisted challenger"
                                   aria-label={`Remove ${w.name || `waitlist challenger ${idx + 1}`}`}
                                 >
@@ -2033,7 +2033,7 @@ export function FamilyLaunchpad({
                   loading ||
                   bulkBusy
                 }
-                className="p5-btn cursor-pointer inline-flex items-center gap-2 bg-bt-red px-6 py-3 font-condensed text-sm font-bold uppercase tracking-[0.18em] text-white hover:bg-bt-red-hover transition-colors disabled:opacity-45 disabled:cursor-not-allowed"
+                className="p5-btn cursor-pointer max-lg:min-h-11 inline-flex items-center gap-2 bg-bt-red px-6 py-3 font-condensed text-sm font-bold uppercase tracking-[0.18em] text-white hover:bg-bt-red-hover transition-colors disabled:opacity-45 disabled:cursor-not-allowed"
               >
                 {loading ? (
                   <Loader2 className="h-4 w-4 animate-spin" />

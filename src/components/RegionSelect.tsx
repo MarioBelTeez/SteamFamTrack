@@ -191,7 +191,7 @@ export function RegionSelect({
             setOpen(true);
           }
         }}
-        className={`cursor-pointer inline-flex items-center justify-between gap-2 bg-bt-bg border border-bt-border font-mono text-xs text-white hover:border-bt-red transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-bt-red ${
+        className={`cursor-pointer max-lg:min-h-11 inline-flex items-center justify-between gap-2 bg-bt-bg border border-bt-border font-mono text-xs text-white hover:border-bt-red transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-bt-red ${
           compact ? "px-2.5 py-1.5" : "px-3 py-1.5"
         }`}
       >
@@ -232,7 +232,7 @@ export function RegionSelect({
                     onChange(r.code);
                   }
                 }}
-                className={`cursor-pointer w-full flex items-center justify-between gap-2.5 px-3 py-2 text-left font-mono text-xs transition-colors focus-visible:outline-none focus-visible:bg-bt-elevated focus-visible:text-white ${
+                className={`cursor-pointer max-lg:min-h-11 w-full flex items-center justify-between gap-2.5 px-3 py-2 text-left font-mono text-xs transition-colors focus-visible:outline-none focus-visible:bg-bt-elevated focus-visible:text-white ${
                   selected
                     ? "bg-bt-red/20 text-white border-l-2 border-l-bt-red"
                     : "text-bt-muted hover:bg-bt-elevated hover:text-white"
