@@ -785,18 +785,19 @@ export function MemberEditorModal({
       role="dialog"
       aria-modal="true"
       aria-labelledby="member-editor-title"
-      className="fixed inset-0 z-50 flex items-center justify-center bg-black/80 backdrop-blur-sm p-3 sm:p-4"
+      className="sft-sheet-overlay fixed inset-0 z-50 flex items-center justify-center bg-black/80 backdrop-blur-sm p-3 sm:p-4"
     >
       {/* Outer modal shell ONLY uses .p5-frame */}
-      <div className="p5-frame w-full max-w-3xl bg-bt-red/70 shadow-[0_24px_80px_rgba(0,0,0,0.85)]">
-        <div className="bg-bt-surface flex flex-col max-h-[85vh] overflow-hidden">
+      <div className="sft-sheet p5-frame w-full max-w-3xl bg-bt-red/70 shadow-[0_24px_80px_rgba(0,0,0,0.85)]">
+        {/* Phones: the whole sheet scrolls as one and the save footer stays pinned */}
+        <div className="bg-bt-surface flex flex-col max-h-[85vh] overflow-hidden max-lg:overflow-y-auto max-lg:overscroll-contain">
           <div className="h-[2px] w-full bg-bt-red shrink-0" />
 
           {/* Modal Header */}
-          <div className="shrink-0 border-b border-bt-border px-5 sm:px-6 py-4 space-y-3">
+          <div className="shrink-0 border-b border-bt-border px-5 sm:px-6 py-4 space-y-3 max-lg:px-4">
             <div className="flex items-start justify-between gap-4">
               <div className="flex items-start gap-3 min-w-0">
-                <div className="mt-0.5 flex h-9 w-9 shrink-0 items-center justify-center border border-bt-red/40 bg-bt-red/10 text-bt-red">
+                <div className="mt-0.5 flex h-9 w-9 shrink-0 items-center justify-center border border-bt-red/40 bg-bt-red/10 text-bt-red max-sm:hidden">
                   <Users className="h-4 w-4" />
                 </div>
                 <div className="min-w-0">
@@ -805,7 +806,8 @@ export function MemberEditorModal({
                       id="member-editor-title"
                       className="font-display text-2xl tracking-wider uppercase text-white leading-none"
                     >
-                      Steam Family Roster Builder
+                      <span className="max-sm:hidden">Steam Family Roster Builder</span>
+                      <span className="sm:hidden">Edit roster</span>
                     </h2>
                     {hasApiKey && (
                       <span className="p5-tag bg-emerald-950/80 border border-emerald-500/45 px-2 py-0.5">
@@ -828,7 +830,7 @@ export function MemberEditorModal({
                 type="button"
                 onClick={onClose}
                 aria-label="Close modal"
-                className="cursor-pointer shrink-0 border border-bt-border bg-bt-elevated p-1.5 text-bt-muted hover:border-bt-red hover:text-white transition-colors"
+                className="cursor-pointer max-lg:min-h-11 max-lg:min-w-11 max-lg:inline-flex max-lg:items-center max-lg:justify-center shrink-0 border border-bt-border bg-bt-elevated p-1.5 text-bt-muted hover:border-bt-red hover:text-white transition-colors"
               >
                 <X className="h-4 w-4" />
               </button>
@@ -841,7 +843,7 @@ export function MemberEditorModal({
                   <button
                     type="button"
                     onClick={handleToggleFriendsDrawer}
-                    className={`cursor-pointer inline-flex items-center gap-1.5 border px-3 py-1.5 font-condensed text-xs font-bold uppercase tracking-wider transition-colors ${
+                    className={`cursor-pointer max-lg:min-h-11 inline-flex items-center gap-1.5 border px-3 py-1.5 font-condensed text-xs font-bold uppercase tracking-wider transition-colors ${
                       friendsOpen
                         ? "border-bt-red bg-bt-red/15 text-white"
                         : "border-bt-border bg-bt-elevated text-white hover:border-bt-red"
@@ -865,7 +867,7 @@ export function MemberEditorModal({
                 <button
                   type="button"
                   onClick={() => setBulkOpen((prev) => !prev)}
-                  className={`cursor-pointer inline-flex items-center gap-1.5 border px-3 py-1.5 font-condensed text-xs font-bold uppercase tracking-wider transition-colors ${
+                  className={`cursor-pointer max-lg:min-h-11 inline-flex items-center gap-1.5 border px-3 py-1.5 font-condensed text-xs font-bold uppercase tracking-wider transition-colors ${
                     bulkOpen
                       ? "border-bt-red bg-bt-red/15 text-white"
                       : "border-bt-border bg-bt-elevated text-white hover:border-bt-red"
@@ -885,7 +887,7 @@ export function MemberEditorModal({
                     type="button"
                     onClick={handleVerifyAllActive}
                     disabled={bulkBusy}
-                    className="cursor-pointer inline-flex items-center gap-1.5 border border-emerald-500/40 bg-emerald-950/40 px-3 py-1.5 font-condensed text-xs font-bold uppercase tracking-wider text-emerald-200 hover:border-emerald-400 hover:bg-emerald-950/70 transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
+                    className="cursor-pointer max-lg:min-h-11 inline-flex items-center gap-1.5 border border-emerald-500/40 bg-emerald-950/40 px-3 py-1.5 font-condensed text-xs font-bold uppercase tracking-wider text-emerald-200 hover:border-emerald-400 hover:bg-emerald-950/70 transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
                   >
                     {bulkBusy ? (
                       <Loader2 className="h-3.5 w-3.5 animate-spin" />
@@ -900,7 +902,7 @@ export function MemberEditorModal({
               <button
                 type="button"
                 onClick={handleStartFresh}
-                className="cursor-pointer inline-flex items-center gap-1.5 border border-bt-red/45 bg-bt-bg px-3 py-1.5 font-condensed text-xs font-bold uppercase tracking-wider text-bt-red hover:bg-bt-red hover:text-white transition-colors"
+                className="cursor-pointer max-lg:min-h-11 inline-flex items-center gap-1.5 border border-bt-red/45 bg-bt-bg px-3 py-1.5 font-condensed text-xs font-bold uppercase tracking-wider text-bt-red hover:bg-bt-red hover:text-white transition-colors"
               >
                 <RotateCcw className="h-3.5 w-3.5" />
                 <span>Start Fresh (Clear All)</span>
@@ -909,7 +911,7 @@ export function MemberEditorModal({
           </div>
 
           {/* Scrollable Body */}
-          <div className="min-h-0 flex-1 overflow-y-auto tier-rail p-5 sm:p-6 space-y-5">
+          <div className="min-h-0 flex-1 overflow-y-auto tier-rail p-5 sm:p-6 space-y-5 max-lg:flex-none max-lg:overflow-visible max-lg:p-4">
             {/* Start Fresh Guidance Banner */}
             {showFreshBanner && (
               <div className="flex items-start gap-2.5 border border-bt-red/35 border-l-4 border-l-bt-red bg-bt-red/10 px-3.5 py-2.5">
@@ -957,7 +959,7 @@ export function MemberEditorModal({
                     onClick={fetchSignedInFriends}
                     disabled={friendsLoading}
                     title="Refresh Steam friends list"
-                    className="cursor-pointer inline-flex items-center gap-1 border border-bt-border bg-bt-bg px-2.5 py-1 font-condensed text-[11px] font-bold uppercase tracking-wider text-bt-muted hover:border-bt-red hover:text-white transition-colors disabled:opacity-40 disabled:cursor-not-allowed"
+                    className="cursor-pointer max-lg:min-h-11 inline-flex items-center gap-1 border border-bt-border bg-bt-bg px-2.5 py-1 font-condensed text-[11px] font-bold uppercase tracking-wider text-bt-muted hover:border-bt-red hover:text-white transition-colors disabled:opacity-40 disabled:cursor-not-allowed"
                   >
                     <RefreshCw
                       className={`h-3 w-3 ${friendsLoading ? "animate-spin text-bt-red" : ""}`}
@@ -1031,7 +1033,7 @@ export function MemberEditorModal({
                             setPickerNotice(null);
                           }}
                           aria-pressed={pickerMode === "active"}
-                          className={`cursor-pointer px-2.5 py-1 font-condensed text-[11px] font-bold uppercase tracking-wider transition-colors ${
+                          className={`cursor-pointer max-lg:min-h-11 px-2.5 py-1 font-condensed text-[11px] font-bold uppercase tracking-wider transition-colors ${
                             pickerMode === "active"
                               ? "bg-bt-red text-white"
                               : "text-bt-muted hover:text-white"
@@ -1046,7 +1048,7 @@ export function MemberEditorModal({
                             setPickerNotice(null);
                           }}
                           aria-pressed={pickerMode === "waitlist"}
-                          className={`cursor-pointer px-2.5 py-1 font-condensed text-[11px] font-bold uppercase tracking-wider transition-colors ${
+                          className={`cursor-pointer max-lg:min-h-11 px-2.5 py-1 font-condensed text-[11px] font-bold uppercase tracking-wider transition-colors ${
                             pickerMode === "waitlist"
                               ? "bg-bt-red text-white"
                               : "text-bt-muted hover:text-white"
@@ -1090,7 +1092,7 @@ export function MemberEditorModal({
                               type="button"
                               onClick={() => toggleFriendSelection(friend)}
                               aria-pressed={placement !== null}
-                              className={`cursor-pointer group flex items-center gap-2 border p-2 text-left transition-colors ${
+                              className={`cursor-pointer max-lg:min-h-11 group flex items-center gap-2 border p-2 text-left transition-colors ${
                                 placement
                                   ? "border-bt-red bg-bt-red/15 text-white"
                                   : "border-bt-border bg-bt-bg/85 text-white hover:border-bt-red/60 hover:bg-bt-bg"
@@ -1184,7 +1186,7 @@ export function MemberEditorModal({
                       type="button"
                       onClick={() => setBulkText("")}
                       disabled={!bulkText}
-                      className="cursor-pointer border border-bt-border px-3 py-1.5 font-condensed text-xs font-bold uppercase tracking-wider text-bt-muted hover:border-white/40 hover:text-white transition-colors disabled:opacity-40 disabled:cursor-not-allowed"
+                      className="cursor-pointer max-lg:min-h-11 border border-bt-border px-3 py-1.5 font-condensed text-xs font-bold uppercase tracking-wider text-bt-muted hover:border-white/40 hover:text-white transition-colors disabled:opacity-40 disabled:cursor-not-allowed"
                     >
                       Clear
                     </button>
@@ -1192,7 +1194,7 @@ export function MemberEditorModal({
                       type="button"
                       onClick={handleBulkImport}
                       disabled={parsedBulkLines.length === 0 || bulkBusy}
-                      className="p5-btn cursor-pointer inline-flex items-center gap-1.5 bg-bt-red px-4 py-1.5 font-condensed text-xs font-bold uppercase tracking-widest text-white hover:bg-bt-red-hover transition-colors disabled:opacity-40 disabled:cursor-not-allowed"
+                      className="p5-btn cursor-pointer max-lg:min-h-11 inline-flex items-center gap-1.5 bg-bt-red px-4 py-1.5 font-condensed text-xs font-bold uppercase tracking-widest text-white hover:bg-bt-red-hover transition-colors disabled:opacity-40 disabled:cursor-not-allowed"
                     >
                       {bulkBusy ? (
                         <Loader2 className="h-3.5 w-3.5 animate-spin" />
@@ -1221,7 +1223,7 @@ export function MemberEditorModal({
                   <button
                     type="button"
                     onClick={() => addMember(false)}
-                    className="cursor-pointer inline-flex items-center gap-1 border border-bt-red/50 bg-bt-red/10 px-2.5 py-1 font-condensed text-xs font-bold uppercase tracking-wider text-white hover:bg-bt-red transition-colors"
+                    className="cursor-pointer max-lg:min-h-11 inline-flex items-center gap-1 border border-bt-red/50 bg-bt-red/10 px-2.5 py-1 font-condensed text-xs font-bold uppercase tracking-wider text-white hover:bg-bt-red transition-colors"
                   >
                     <Plus className="h-3.5 w-3.5" /> Add Slot
                   </button>
@@ -1329,7 +1331,7 @@ export function MemberEditorModal({
                               disabled={!m.steamUrlOrId.trim() || isVerifying}
                               title="Verify Steam profile & public game count"
                               aria-label={`Verify ${m.name || `member ${idx + 1}`}`}
-                              className="cursor-pointer inline-flex items-center gap-1 border border-bt-border bg-bt-bg px-2 py-1.5 font-condensed text-[11px] font-bold uppercase tracking-wider text-white hover:border-emerald-400 hover:text-emerald-300 transition-colors disabled:opacity-35 disabled:cursor-not-allowed"
+                              className="cursor-pointer max-lg:min-h-11 inline-flex items-center gap-1 border border-bt-border bg-bt-bg px-2 py-1.5 font-condensed text-[11px] font-bold uppercase tracking-wider text-white hover:border-emerald-400 hover:text-emerald-300 transition-colors disabled:opacity-35 disabled:cursor-not-allowed"
                             >
                               {isVerifying ? (
                                 <Loader2 className="h-3.5 w-3.5 animate-spin text-bt-red" />
@@ -1364,7 +1366,7 @@ export function MemberEditorModal({
                                   ]);
                                 }}
                                 disabled={draftMembers.length <= 1}
-                                className="cursor-pointer inline-flex items-center gap-1 border border-amber-500/45 bg-amber-500/10 px-2 py-1.5 font-condensed text-[10px] font-bold uppercase tracking-wider text-amber-300 hover:border-amber-400 hover:bg-amber-500/20 transition-colors disabled:opacity-30 disabled:cursor-not-allowed"
+                                className="cursor-pointer max-lg:min-h-11 inline-flex items-center gap-1 border border-amber-500/45 bg-amber-500/10 px-2 py-1.5 font-condensed text-[10px] font-bold uppercase tracking-wider text-amber-300 hover:border-amber-400 hover:bg-amber-500/20 transition-colors disabled:opacity-30 disabled:cursor-not-allowed"
                                 title={`Kick ${m.name || "member"} and keep their seat locked until ${pendingLock.unlocksAt} (1 year from join date)`}
                                 aria-label={`Kick ${m.name || `member ${idx + 1}`} and keep seat lock`}
                               >
@@ -1387,7 +1389,7 @@ export function MemberEditorModal({
                               });
                             }}
                             disabled={draftMembers.length <= 1}
-                            className="cursor-pointer flex items-center justify-center p-1.5 text-bt-muted hover:text-bt-red transition-colors disabled:opacity-30 disabled:cursor-not-allowed"
+                            className="cursor-pointer max-lg:min-h-11 max-lg:min-w-11 max-lg:inline-flex max-lg:items-center max-lg:justify-center flex items-center justify-center p-1.5 text-bt-muted hover:text-bt-red transition-colors disabled:opacity-30 disabled:cursor-not-allowed"
                             title="Remove member (no seat lock)"
                             aria-label={`Remove ${m.name || `member ${idx + 1}`}`}
                           >
@@ -1438,7 +1440,7 @@ export function MemberEditorModal({
                           }
                           title="Remove locked seat"
                           aria-label={`Remove locked seat for ${slot.formerName}`}
-                          className="cursor-pointer p-1 text-bt-muted hover:text-bt-red transition-colors"
+                          className="cursor-pointer max-lg:min-h-11 max-lg:min-w-11 max-lg:inline-flex max-lg:items-center max-lg:justify-center p-1 text-bt-muted hover:text-bt-red transition-colors"
                         >
                           <X className="h-3.5 w-3.5" />
                         </button>
@@ -1462,7 +1464,7 @@ export function MemberEditorModal({
                   <button
                     type="button"
                     onClick={() => addMember(true)}
-                    className="cursor-pointer inline-flex items-center gap-1 border border-bt-border bg-bt-elevated px-2.5 py-1 font-condensed text-xs font-bold uppercase tracking-wider text-white hover:border-bt-red transition-colors"
+                    className="cursor-pointer max-lg:min-h-11 inline-flex items-center gap-1 border border-bt-border bg-bt-elevated px-2.5 py-1 font-condensed text-xs font-bold uppercase tracking-wider text-white hover:border-bt-red transition-colors"
                   >
                     <Plus className="h-3.5 w-3.5" /> Add Waitlist
                   </button>
@@ -1555,7 +1557,7 @@ export function MemberEditorModal({
                                   }
                                   title="Verify Steam profile & public game count"
                                   aria-label={`Verify ${w.name || `waitlist member ${idx + 1}`}`}
-                                  className="cursor-pointer inline-flex items-center gap-1 border border-bt-border bg-bt-bg px-2 py-1.5 font-condensed text-[11px] font-bold uppercase tracking-wider text-white hover:border-emerald-400 hover:text-emerald-300 transition-colors disabled:opacity-35 disabled:cursor-not-allowed"
+                                  className="cursor-pointer max-lg:min-h-11 inline-flex items-center gap-1 border border-bt-border bg-bt-bg px-2 py-1.5 font-condensed text-[11px] font-bold uppercase tracking-wider text-white hover:border-emerald-400 hover:text-emerald-300 transition-colors disabled:opacity-35 disabled:cursor-not-allowed"
                                 >
                                   {isVerifying ? (
                                     <Loader2 className="h-3.5 w-3.5 animate-spin text-bt-red" />
@@ -1578,7 +1580,7 @@ export function MemberEditorModal({
                                     return next;
                                   });
                                 }}
-                                className="cursor-pointer flex items-center justify-center p-1.5 text-bt-muted hover:text-bt-red transition-colors"
+                                className="cursor-pointer max-lg:min-h-11 max-lg:min-w-11 max-lg:inline-flex max-lg:items-center max-lg:justify-center flex items-center justify-center p-1.5 text-bt-muted hover:text-bt-red transition-colors"
                                 title="Remove waitlisted member"
                                 aria-label={`Remove ${w.name || `waitlist member ${idx + 1}`}`}
                               >
@@ -1598,7 +1600,7 @@ export function MemberEditorModal({
           </div>
 
           {/* Modal Footer */}
-          <div className="shrink-0 flex flex-wrap items-center justify-between gap-3 border-t border-bt-border bg-bt-bg/95 px-5 sm:px-6 py-4">
+          <div className="shrink-0 flex flex-wrap items-center justify-between gap-3 border-t border-bt-border bg-bt-bg/95 max-lg:bg-bt-bg px-5 sm:px-6 py-4 max-lg:sticky max-lg:bottom-0 max-lg:z-10 max-lg:px-4 max-lg:py-3">
             <div className="font-sans text-[11px] text-bt-muted">
               {cleanActivePreview.length > 0 ? (
                 <span>
@@ -1616,11 +1618,11 @@ export function MemberEditorModal({
               )}
             </div>
 
-            <div className="flex items-center gap-3">
+            <div className="flex items-center gap-3 max-sm:w-full">
               <button
                 type="button"
                 onClick={onClose}
-                className="cursor-pointer border border-bt-border px-4 py-2 font-condensed text-xs font-bold uppercase tracking-widest text-bt-muted hover:border-white/40 hover:text-white transition-colors"
+                className="cursor-pointer max-lg:min-h-11 border border-bt-border px-4 py-2 font-condensed text-xs font-bold uppercase tracking-widest text-bt-muted hover:border-white/40 hover:text-white transition-colors"
               >
                 Cancel
               </button>
@@ -1628,7 +1630,7 @@ export function MemberEditorModal({
                 type="button"
                 onClick={handleSubmit}
                 disabled={cleanActivePreview.length === 0 || bulkBusy || joinDatesBlocking}
-                className="p5-btn cursor-pointer inline-flex items-center gap-1.5 bg-bt-red px-5 py-2 font-condensed text-xs font-bold uppercase tracking-widest text-white hover:bg-bt-red-hover transition-colors disabled:opacity-45 disabled:cursor-not-allowed"
+                className="p5-btn cursor-pointer max-lg:min-h-11 max-sm:flex-1 max-sm:justify-center inline-flex items-center gap-1.5 bg-bt-red px-5 py-2 font-condensed text-xs font-bold uppercase tracking-widest text-white hover:bg-bt-red-hover transition-colors disabled:opacity-45 disabled:cursor-not-allowed"
               >
                 <span>Save &amp; Re-Analyze</span>
               </button>

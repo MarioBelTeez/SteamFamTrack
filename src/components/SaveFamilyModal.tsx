@@ -89,10 +89,10 @@ export function SaveFamilyModal({
       role="dialog"
       aria-modal="true"
       aria-labelledby="save-family-title"
-      className="fixed inset-0 z-50 flex items-center justify-center bg-black/80 backdrop-blur-sm p-4"
+      className="sft-sheet-overlay fixed inset-0 z-50 flex items-center justify-center bg-black/80 backdrop-blur-sm p-4"
     >
-      <div className="p5-frame w-full max-w-md bg-bt-red/70 shadow-[0_24px_80px_rgba(0,0,0,0.85)]">
-        <div className="bg-bt-surface overflow-hidden">
+      <div className="sft-sheet p5-frame w-full max-w-md bg-bt-red/70 shadow-[0_24px_80px_rgba(0,0,0,0.85)]">
+        <div className="bg-bt-surface overflow-hidden max-lg:overflow-y-auto max-lg:overscroll-contain">
           <div className="h-[2px] w-full bg-bt-red" />
 
           {/* Modal Header */}
@@ -114,7 +114,7 @@ export function SaveFamilyModal({
               type="button"
               onClick={handleClose}
               aria-label="Close modal"
-              className="cursor-pointer border border-bt-border bg-bt-elevated p-1.5 text-bt-muted hover:border-bt-red hover:text-white transition-colors"
+              className="cursor-pointer max-lg:min-h-11 max-lg:min-w-11 max-lg:inline-flex max-lg:items-center max-lg:justify-center border border-bt-border bg-bt-elevated p-1.5 text-bt-muted hover:border-bt-red hover:text-white transition-colors"
             >
               <X className="h-4 w-4" />
             </button>
@@ -132,7 +132,7 @@ export function SaveFamilyModal({
                 <button
                   type="button"
                   onClick={handleClose}
-                  className="cursor-pointer border border-bt-border px-4 py-2 font-condensed text-xs font-bold uppercase tracking-widest text-bt-muted hover:border-white/40 hover:text-white transition-colors"
+                  className="cursor-pointer max-lg:min-h-11 border border-bt-border px-4 py-2 font-condensed text-xs font-bold uppercase tracking-widest text-bt-muted hover:border-white/40 hover:text-white transition-colors"
                 >
                   Cancel
                 </button>
@@ -140,7 +140,7 @@ export function SaveFamilyModal({
                   <a
                     href="/api/auth/discord"
                     data-keep-white="true"
-                    className="p5-btn cursor-pointer inline-flex items-center gap-2 bg-[#5865F2] px-4 py-2 font-condensed text-xs font-bold uppercase tracking-widest text-white hover:bg-[#4752C4] transition-colors"
+                    className="p5-btn cursor-pointer max-lg:min-h-11 inline-flex items-center gap-2 bg-[#5865F2] px-4 py-2 font-condensed text-xs font-bold uppercase tracking-widest text-white hover:bg-[#4752C4] transition-colors"
                   >
                     <DiscordMark className="h-3.5 w-3.5" />
                     <span>Sign in with Discord</span>
@@ -149,7 +149,7 @@ export function SaveFamilyModal({
                 <a
                   href="/api/auth/steam"
                   onClick={onSteamSignIn}
-                  className="p5-btn cursor-pointer inline-flex items-center gap-2 bg-bt-red px-5 py-2 font-condensed text-xs font-bold uppercase tracking-widest text-white hover:bg-bt-red-hover transition-colors"
+                  className="p5-btn cursor-pointer max-lg:min-h-11 inline-flex items-center gap-2 bg-bt-red px-5 py-2 font-condensed text-xs font-bold uppercase tracking-widest text-white hover:bg-bt-red-hover transition-colors"
                 >
                   <LogIn className="h-3.5 w-3.5" />
                   <span>Sign in with Steam to Save</span>
@@ -179,7 +179,7 @@ export function SaveFamilyModal({
                 <button
                   type="button"
                   onClick={handleClose}
-                  className="p5-btn cursor-pointer inline-flex items-center gap-1.5 bg-bt-red px-5 py-2 font-condensed text-xs font-bold uppercase tracking-widest text-white hover:bg-bt-red-hover transition-colors"
+                  className="p5-btn cursor-pointer max-lg:min-h-11 inline-flex items-center gap-1.5 bg-bt-red px-5 py-2 font-condensed text-xs font-bold uppercase tracking-widest text-white hover:bg-bt-red-hover transition-colors"
                 >
                   Done
                 </button>
@@ -225,14 +225,14 @@ export function SaveFamilyModal({
                 <button
                   type="button"
                   onClick={handleClose}
-                  className="cursor-pointer border border-bt-border px-4 py-2 font-condensed text-xs font-bold uppercase tracking-widest text-bt-muted hover:border-white/40 hover:text-white transition-colors"
+                  className="cursor-pointer max-lg:min-h-11 border border-bt-border px-4 py-2 font-condensed text-xs font-bold uppercase tracking-widest text-bt-muted hover:border-white/40 hover:text-white transition-colors"
                 >
                   Cancel
                 </button>
                 <button
                   type="submit"
                   disabled={saving || !name.trim()}
-                  className="p5-btn cursor-pointer inline-flex items-center gap-1.5 bg-bt-red px-5 py-2 font-condensed text-xs font-bold uppercase tracking-widest text-white hover:bg-bt-red-hover transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
+                  className="p5-btn cursor-pointer max-lg:min-h-11 inline-flex items-center gap-1.5 bg-bt-red px-5 py-2 font-condensed text-xs font-bold uppercase tracking-widest text-white hover:bg-bt-red-hover transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
                 >
                   {saving && <Loader2 className="h-3.5 w-3.5 animate-spin" />}
                   Save Family
