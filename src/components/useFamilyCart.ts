@@ -19,6 +19,7 @@ import {
   type FamilyCartItem,
 } from "@/lib/family-cart";
 import type { EnrichedStoreGame } from "@/lib/steam-check";
+import { BUDGET_SAVE_DELAY_MS, decideServerCart } from "@/lib/cart-sync";
 
 const LOCAL_CART_KEY = "steamft-cart-v1";
 const LOCAL_BUDGETS_KEY = "steamft-cart-budgets-v1";
@@ -137,6 +138,10 @@ export function useFamilyCart(opts: {
   const budgetsRef = useRef<CartBudgetsMap>({});
   // Bumped on every local change so a slower poll cannot overwrite a newer cart.
   const versionRef = useRef(0);
+  // Cart requests still waiting for a reply, and budget saves waiting for the
+  // user to stop clicking: while either is non-zero, no reply may overwrite the screen.
+  const inflightRef = useRef(0);
+  const budgetTimersRef = useRef(new Map<string, number>());
 
   const url = familySlug
     ? `/api/families/${encodeURIComponent(familySlug)}/cart`
@@ -183,7 +188,15 @@ export function useFamilyCart(opts: {
         }
         if (!res.ok) return;
         const data = (await res.json()) as { items?: unknown; budgets?: unknown };
-        if (!cancelled && versionRef.current === startedAt) {
+        if (
+          !cancelled &&
+          decideServerCart({
+            inflight: inflightRef.current,
+            pendingSaves: budgetTimersRef.current.size,
+            versionNow: versionRef.current,
+            versionAtStart: startedAt,
+          }) === "apply"
+        ) {
           commit(parseCartItems(data.items));
           if (data.budgets !== undefined) {
             commitBudgets(parseCartBudgets(data.budgets));
@@ -208,16 +221,47 @@ export function useFamilyCart(opts: {
     };
   }, [shared, url, commit, commitBudgets, fallBackToLocal]);
 
+  // A stale reply arrived last: read the cart once more, unless something newer started meanwhile.
+  const reconcile = useCallback(async () => {
+    if (!url) return;
+    const startedAt = versionRef.current;
+    try {
+      const res = await fetch(url, { cache: "no-store" });
+      if (!res.ok) return;
+      const fresh = (await res.json()) as { items?: unknown; budgets?: unknown };
+      const decision = decideServerCart({
+        inflight: inflightRef.current,
+        pendingSaves: budgetTimersRef.current.size,
+        versionNow: versionRef.current,
+        versionAtStart: startedAt,
+      });
+      if (decision !== "apply") return;
+      commit(parseCartItems(fresh.items));
+      if (fresh.budgets !== undefined) commitBudgets(parseCartBudgets(fresh.budgets));
+    } catch {
+      // Keep the screen as it is; the next poll catches up.
+    }
+  }, [url, commit, commitBudgets]);
+
   const send = useCallback(
     async (init: RequestInit) => {
       if (!url) return;
       versionRef.current += 1;
+      const mine = versionRef.current;
+      inflightRef.current += 1;
+      let settled = false;
+      const settle = () => {
+        if (settled) return;
+        settled = true;
+        inflightRef.current = Math.max(0, inflightRef.current - 1);
+      };
       try {
         const res = await fetch(url, {
           ...init,
           headers: { "Content-Type": "application/json" },
         });
         if (FALLBACK_STATUSES.has(res.status)) {
+          settle();
           fallBackToLocal();
           return;
         }
@@ -227,10 +271,23 @@ export function useFamilyCart(opts: {
           error?: string;
           rejected?: string;
         };
+        settle();
         if (res.ok) {
-          commit(parseCartItems(data.items));
-          if (data.budgets !== undefined) {
-            commitBudgets(parseCartBudgets(data.budgets));
+          // Only the reply to the newest change may touch the screen; an older one would
+          // make a budget jump back to a value the user already clicked past.
+          const decision = decideServerCart({
+            inflight: inflightRef.current,
+            pendingSaves: budgetTimersRef.current.size,
+            versionNow: versionRef.current,
+            versionAtStart: mine,
+          });
+          if (decision === "apply") {
+            commit(parseCartItems(data.items));
+            if (data.budgets !== undefined) {
+              commitBudgets(parseCartBudgets(data.budgets));
+            }
+          } else if (decision === "reconcile") {
+            void reconcile();
           }
         } else {
           if (
@@ -243,7 +300,7 @@ export function useFamilyCart(opts: {
           setError(data.error ?? "Could not update the cart.");
           // Put the server's view back so the screen matches what is saved.
           const again = await fetch(url, { cache: "no-store" }).catch(() => null);
-          if (again?.ok) {
+          if (again?.ok && inflightRef.current === 0 && budgetTimersRef.current.size === 0) {
             const fresh = (await again.json()) as {
               items?: unknown;
               budgets?: unknown;
@@ -255,10 +312,11 @@ export function useFamilyCart(opts: {
           }
         }
       } catch {
+        settle();
         setError("Could not reach the server. Your change may not be saved.");
       }
     },
-    [url, commit, commitBudgets, fallBackToLocal]
+    [url, commit, commitBudgets, fallBackToLocal, reconcile]
   );
 
   const toggle = useCallback(
@@ -380,10 +438,24 @@ export function useFamilyCart(opts: {
       versionRef.current += 1;
       commitBudgets(next);
       if (shared) {
-        void send({
-          method: "PATCH",
-          body: JSON.stringify({ steamId64: memberKey, budgetCents: clean }),
-        });
+        // The screen already shows the new amount. Save once the clicks stop, so five
+        // quick taps send one request instead of five racing ones.
+        const timers = budgetTimersRef.current;
+        const waiting = timers.get(memberKey);
+        if (waiting !== undefined) window.clearTimeout(waiting);
+        timers.set(
+          memberKey,
+          window.setTimeout(() => {
+            timers.delete(memberKey);
+            void send({
+              method: "PATCH",
+              body: JSON.stringify({
+                steamId64: memberKey,
+                budgetCents: budgetsRef.current[memberKey] ?? 0,
+              }),
+            });
+          }, BUDGET_SAVE_DELAY_MS)
+        );
       } else {
         saveLocalBudgets(next);
       }
@@ -391,8 +463,38 @@ export function useFamilyCart(opts: {
     [shared, commitBudgets, send]
   );
 
+  // Leaving the page (or the tab going away) must not drop a budget still waiting to be saved.
+  const sendRef = useRef(send);
+  useEffect(() => {
+    sendRef.current = send;
+  }, [send]);
+  useEffect(() => {
+    const timers = budgetTimersRef.current;
+    const flush = () => {
+      for (const [memberKey, timer] of timers) {
+        window.clearTimeout(timer);
+        timers.delete(memberKey);
+        void sendRef.current({
+          method: "PATCH",
+          keepalive: true,
+          body: JSON.stringify({
+            steamId64: memberKey,
+            budgetCents: budgetsRef.current[memberKey] ?? 0,
+          }),
+        });
+      }
+    };
+    window.addEventListener("pagehide", flush);
+    return () => {
+      window.removeEventListener("pagehide", flush);
+      flush();
+    };
+  }, []);
+
   const clearBudgets = useCallback(() => {
     setError(null);
+    for (const timer of budgetTimersRef.current.values()) window.clearTimeout(timer);
+    budgetTimersRef.current.clear();
     versionRef.current += 1;
     commitBudgets({});
     if (shared) {
