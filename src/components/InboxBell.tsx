@@ -6,10 +6,10 @@ import type { InboxItemView } from "@/lib/inbox";
 import { countryName } from "@/lib/lfg";
 
 const btn =
-  "cursor-pointer inline-flex items-center gap-2 border border-bt-border bg-bt-elevated px-3 py-1.5 font-condensed text-xs font-bold uppercase tracking-wider text-white hover:border-bt-red transition-colors disabled:opacity-40 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-bt-red";
+  "cursor-pointer inline-flex items-center gap-2 border border-bt-border bg-bt-elevated px-3 py-1.5 max-lg:min-h-11 font-condensed text-xs font-bold uppercase tracking-wider text-white hover:border-bt-red transition-colors disabled:opacity-40 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-bt-red";
 
 const primaryBtn =
-  "cursor-pointer inline-flex items-center gap-2 bg-bt-red px-3 py-1.5 font-condensed text-xs font-bold uppercase tracking-wider text-[#FFFFFF] hover:opacity-90 transition-opacity disabled:opacity-40 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-bt-red";
+  "cursor-pointer inline-flex items-center gap-2 bg-bt-red px-3 py-1.5 max-lg:min-h-11 font-condensed text-xs font-bold uppercase tracking-wider text-[#FFFFFF] hover:opacity-90 transition-opacity disabled:opacity-40 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-bt-red";
 
 /**
  * The inbox bell: one small header element with an unread badge and a panel of
@@ -19,9 +19,12 @@ const primaryBtn =
 export function InboxBell({
   className = "",
   onChanged,
+  phone = false,
 }: {
   className?: string;
   onChanged?: () => void;
+  /** Phone top bar: a 44px trigger and a panel pinned under the bar that scrolls. */
+  phone?: boolean;
 }) {
   const [items, setItems] = useState<InboxItemView[]>([]);
   const [open, setOpen] = useState(false);
@@ -212,7 +215,7 @@ export function InboxBell({
   };
 
   return (
-    <div ref={rootRef} className={`sm:relative inline-flex ${className}`}>
+    <div ref={rootRef} className={`${phone ? "" : "sm:relative "}inline-flex ${className}`}>
       <button
         type="button"
         onClick={toggle}
@@ -220,11 +223,13 @@ export function InboxBell({
         aria-haspopup="dialog"
         aria-label={unread > 0 ? `Inbox, ${unread} unread` : "Inbox"}
         title="Inbox"
-        className="cursor-pointer relative inline-flex items-center text-bt-muted hover:text-bt-red transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-bt-red"
+        className={`cursor-pointer max-lg:min-h-11 relative inline-flex items-center text-bt-muted hover:text-bt-red transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-bt-red ${
+          phone ? "h-11 w-11 justify-center" : ""
+        }`}
       >
-        <Bell className="h-4 w-4" />
+        <Bell className={phone ? "h-5 w-5" : "h-4 w-4"} />
         {unread > 0 && (
-          <span className="absolute -right-2 -top-2 min-w-4 bg-bt-red px-1 text-center font-sans text-[11px] font-bold leading-4 text-[#FFFFFF]">
+          <span className={`absolute ${phone ? "right-1.5 top-1.5" : "-right-2 -top-2"} min-w-4 bg-bt-red px-1 text-center font-sans text-[11px] font-bold leading-4 text-[#FFFFFF]`}>
             {unread > 9 ? "9+" : unread}
           </span>
         )}
@@ -234,7 +239,11 @@ export function InboxBell({
         <div
           role="dialog"
           aria-label="Inbox"
-          className="absolute inset-x-4 top-full z-40 space-y-3 border border-bt-border bg-bt-surface p-3 text-sm text-white shadow-lg sm:inset-x-auto sm:right-0 sm:mt-3 sm:w-80"
+          className={
+            phone
+              ? "fixed inset-x-3 top-[calc(env(safe-area-inset-top)+4.25rem)] z-40 max-h-[70dvh] overflow-y-auto overscroll-contain space-y-3 border border-bt-border bg-bt-surface p-4 text-sm text-white shadow-[0_18px_60px_rgba(0,0,0,0.7)]"
+              : "absolute inset-x-4 top-full z-40 space-y-3 border border-bt-border bg-bt-surface p-3 text-sm text-white shadow-lg sm:inset-x-auto sm:right-0 sm:mt-3 sm:w-80"
+          }
         >
           {items.length === 0 ? (
             <p className="text-bt-muted">Nothing new.</p>

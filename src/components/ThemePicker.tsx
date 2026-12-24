@@ -287,7 +287,7 @@ export function ThemeGalleryTab({ onThemeApplied }: ThemeGalleryTabProps) {
                       key={tab.id}
                       type="button"
                       onClick={() => setModeFilter(tab.id)}
-                      className={`cursor-pointer px-3 py-1 font-condensed text-xs font-bold uppercase tracking-wider transition-colors ${
+                      className={`cursor-pointer max-lg:min-h-11 px-3 py-1 font-condensed text-xs font-bold uppercase tracking-wider transition-colors ${
                         active
                           ? "bg-bt-red text-white"
                           : "text-bt-muted hover:text-white"
@@ -303,7 +303,7 @@ export function ThemeGalleryTab({ onThemeApplied }: ThemeGalleryTabProps) {
                 <button
                   type="button"
                   onClick={() => handleSelect(getThemeById(DEFAULT_THEME_ID))}
-                  className="cursor-pointer inline-flex items-center gap-1.5 border border-bt-border bg-bt-elevated hover:border-bt-red px-3 py-1.5 font-sans text-[11px] text-bt-muted hover:text-white transition-colors font-medium"
+                  className="cursor-pointer max-lg:min-h-11 inline-flex items-center gap-1.5 border border-bt-border bg-bt-elevated hover:border-bt-red px-3 py-1.5 font-sans text-[11px] text-bt-muted hover:text-white transition-colors font-medium"
                 >
                   <RotateCcw className="h-3 w-3 text-bt-red" />
                   Reset Default
@@ -355,7 +355,7 @@ export function ThemeGalleryTab({ onThemeApplied }: ThemeGalleryTabProps) {
               onFocus={() => startPreview(theme.id)}
               onBlur={endPreview}
               aria-pressed={isSelected}
-              className={`sft-panel p5-frame-interactive cursor-pointer text-left focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-bt-red ${
+              className={`sft-panel p5-frame-interactive cursor-pointer max-lg:min-h-11 text-left focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-bt-red ${
                 isSelected || isPreviewing
                   ? "bg-bt-red"
                   : "bg-bt-border hover:bg-bt-red/70"
@@ -485,7 +485,7 @@ export function HeaderThemeSwitcher({
           if (open) endPreview();
           setOpen((prev) => !prev);
         }}
-        className="cursor-pointer inline-flex items-center gap-2 border border-bt-border bg-bt-surface hover:border-bt-red px-2.5 py-1.5 font-sans text-xs text-white transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-bt-red"
+        className="cursor-pointer max-lg:min-h-11 inline-flex items-center gap-2 border border-bt-border bg-bt-surface hover:border-bt-red px-2.5 py-1.5 font-sans text-xs text-white transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-bt-red"
       >
         <span
           className="h-3 w-3 border border-bt-border shrink-0"
@@ -532,7 +532,7 @@ export function HeaderThemeSwitcher({
                     setOpen(false);
                     triggerRef.current?.focus();
                   }}
-                  className={`cursor-pointer w-full flex items-center justify-between gap-2.5 px-3 py-2 text-left font-sans text-xs transition-colors ${
+                  className={`cursor-pointer max-lg:min-h-11 w-full flex items-center justify-between gap-2.5 px-3 py-2 text-left font-sans text-xs transition-colors ${
                     selected
                       ? "bg-bt-red/20 text-white border-l-2 border-l-bt-red"
                       : "text-bt-muted hover:bg-bt-elevated hover:text-white"
@@ -573,7 +573,7 @@ export function HeaderThemeSwitcher({
                   setOpen(false);
                   onOpenThemesTab();
                 }}
-                className="cursor-pointer w-full px-2.5 py-1.5 bg-bt-elevated hover:bg-bt-red text-white font-condensed text-xs font-bold uppercase tracking-wider text-center transition-colors"
+                className="cursor-pointer max-lg:min-h-11 w-full px-2.5 py-1.5 bg-bt-elevated hover:bg-bt-red text-white font-condensed text-xs font-bold uppercase tracking-wider text-center transition-colors"
               >
                 Open Full Themes Studio
               </button>
@@ -581,6 +581,59 @@ export function HeaderThemeSwitcher({
           )}
         </div>
       )}
+    </div>
+  );
+}
+
+/** Phone menu sheet: every palette as a full-width, thumb-sized row. */
+export function ThemeSwatchList({
+  onSelected,
+}: {
+  onSelected?: (theme: AppTheme) => void;
+}) {
+  const { themeId, selectTheme } = useAppTheme();
+
+  return (
+    <div role="radiogroup" aria-label="Color theme" className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+      {APP_THEMES.map((theme) => {
+        const selected = theme.id === themeId;
+        return (
+          <button
+            key={theme.id}
+            type="button"
+            role="radio"
+            aria-checked={selected}
+            onClick={() => {
+              selectTheme(theme.id);
+              onSelected?.(theme);
+            }}
+            className={`cursor-pointer flex min-h-12 items-center gap-2.5 border px-3 py-2 text-left font-sans text-sm transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-bt-red ${
+              selected
+                ? "border-bt-red bg-bt-red/15 text-white"
+                : "border-bt-border bg-bt-bg/60 text-bt-muted"
+            }`}
+          >
+            <span className="inline-flex shrink-0 items-center" aria-hidden="true">
+              <span
+                className="h-6 w-3.5 border border-bt-border"
+                style={{ backgroundColor: theme.tokens.bg }}
+              />
+              <span
+                className="h-6 w-3.5 border-y border-r border-bt-border"
+                style={{ backgroundColor: theme.tokens.accent }}
+              />
+            </span>
+            <span className="min-w-0 flex-1 truncate">{theme.name}</span>
+            {selected ? (
+              <Check className="h-4 w-4 shrink-0 text-bt-red" aria-hidden="true" />
+            ) : theme.mode === "light" ? (
+              <Sun className="h-3.5 w-3.5 shrink-0 text-bt-dim" aria-hidden="true" />
+            ) : (
+              <Moon className="h-3.5 w-3.5 shrink-0 text-bt-dim" aria-hidden="true" />
+            )}
+          </button>
+        );
+      })}
     </div>
   );
 }

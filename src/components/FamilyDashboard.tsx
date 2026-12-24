@@ -40,9 +40,12 @@ import { MemberConfirmationsCard } from "@/components/MemberConfirmationsCard";
 import { InboxBell } from "@/components/InboxBell";
 import { UnconfirmedSeatsNotice } from "@/components/UnconfirmedSeatsNotice";
 import { SwapSimulator } from "@/components/SwapSimulator";
+import { PhoneSheet } from "@/components/PhoneSheet";
+import { useIsPhone } from "@/components/useIsPhone";
 import {
   HeaderThemeSwitcher,
   ThemeGalleryTab,
+  ThemeSwatchList,
   syncThemeAcrossApp,
 } from "@/components/ThemePicker";
 import { isValidThemeId, type ThemeId } from "@/lib/themes";
@@ -76,16 +79,21 @@ import {
   Lock,
   LogIn,
   LogOut,
+  Menu,
+  MoreHorizontal,
   Palette,
   RefreshCw,
   RotateCcw,
   Save,
   Search,
+  ShoppingCart,
   Sparkles,
   Trash2,
   Trophy,
   Unlink,
   Users,
+  Check,
+  Globe,
 } from "lucide-react";
 
 type TabId =
@@ -101,6 +109,8 @@ interface NavItem {
   id: TabId;
   index: string;
   label: string;
+  /** Phone tab bar / More sheet label. */
+  short: string;
   sectionTitle: string;
   icon: typeof BarChart3;
 }
@@ -108,6 +118,7 @@ interface NavItem {
 const NAV_ITEMS: NavItem[] = [
   {
     id: "board",
+    short: "Board",
     index: "01",
     label: "Contribution Board",
     sectionTitle: "CONTRIBUTION BOARD",
@@ -115,6 +126,7 @@ const NAV_ITEMS: NavItem[] = [
   },
   {
     id: "overlap",
+    short: "Library",
     index: "02",
     label: "Overlap & Catalog",
     sectionTitle: "OVERLAP & CATALOG",
@@ -122,6 +134,7 @@ const NAV_ITEMS: NavItem[] = [
   },
   {
     id: "simulator",
+    short: "Swap sim",
     index: "03",
     label: "Waitlist & Swap Simulator",
     sectionTitle: "WAITLIST & SWAP SIMULATOR",
@@ -129,6 +142,7 @@ const NAV_ITEMS: NavItem[] = [
   },
   {
     id: "history",
+    short: "History",
     index: "04",
     label: "Monthly Deltas",
     sectionTitle: "MONTHLY DELTAS",
@@ -136,6 +150,7 @@ const NAV_ITEMS: NavItem[] = [
   },
   {
     id: "checker",
+    short: "Cart",
     index: "05",
     label: "Game & Discount Checker",
     sectionTitle: "GAME & DISCOUNT CHECKER",
@@ -143,6 +158,7 @@ const NAV_ITEMS: NavItem[] = [
   },
   {
     id: "leaderboard",
+    short: "Awards",
     index: "06",
     label: "Family Leaderboard",
     sectionTitle: "FAMILY LEADERBOARD & AWARDS",
@@ -150,6 +166,7 @@ const NAV_ITEMS: NavItem[] = [
   },
   {
     id: "themes",
+    short: "Themes",
     index: "07",
     label: "Themes",
     sectionTitle: "THEMES & APPEARANCE",
@@ -177,6 +194,9 @@ type AccountSavedFamily = SavedFamilyData & {
   ownerSteamId64?: string | null;
   userRole?: "owner" | "active" | "waitlist";
 };
+
+/** Phone bottom tab bar; the rest of NAV_ITEMS live in the More sheet. */
+const PHONE_TAB_IDS: TabId[] = ["board", "overlap", "checker", "leaderboard"];
 
 const REGION_STORAGE_KEY = "steamfam_preferred_region";
 const PUBLIC_SITE_URL =
@@ -284,6 +304,11 @@ export function FamilyDashboard({
   const [startChoice, setStartChoice] = useState<"track" | null>(null);
   const [meLoaded, setMeLoaded] = useState(false);
   const [discordActivityLoading, setDiscordActivityLoading] = useState(false);
+  const isPhone = useIsPhone();
+  // Phone-only sheets: account & settings, the More tools/family panel, the region picker.
+  const [phoneSheet, setPhoneSheet] = useState<"menu" | "more" | "region" | null>(
+    null
+  );
   const [discordUnlinked, setDiscordUnlinked] = useState<{
     username: string;
     linkToken: string;
@@ -916,10 +941,13 @@ export function FamilyDashboard({
       <span className="font-sans text-xs font-semibold text-white max-w-[120px] sm:max-w-[140px] truncate">
         {steamUser.personaName}
       </span>
-      <InboxBell
-        className="border-l border-bt-border pl-2 ml-0.5"
-        onChanged={() => window.location.reload()}
-      />
+      {/* Phones mount their own bell in the phone top bar. */}
+      {!isPhone && (
+        <InboxBell
+          className="border-l border-bt-border pl-2 ml-0.5"
+          onChanged={() => window.location.reload()}
+        />
+      )}
       {canUseDiscordAuth &&
         (discordLink ? (
           <div className="inline-flex items-center gap-1.5 border-l border-bt-border pl-2 ml-0.5">
@@ -946,7 +974,7 @@ export function FamilyDashboard({
               disabled={unlinkingDiscord}
               title="Unlink Discord account"
               aria-label="Unlink Discord account"
-              className="cursor-pointer inline-flex items-center gap-0.5 font-sans text-[11px] text-bt-muted hover:text-bt-red transition-colors disabled:opacity-50 disabled:cursor-not-allowed focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-bt-red font-medium"
+              className="cursor-pointer max-lg:min-h-11 inline-flex items-center gap-0.5 font-sans text-[11px] text-bt-muted hover:text-bt-red transition-colors disabled:opacity-50 disabled:cursor-not-allowed focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-bt-red font-medium"
             >
               {unlinkingDiscord ? (
                 <Loader2 className="h-3 w-3 animate-spin" />
@@ -960,7 +988,7 @@ export function FamilyDashboard({
           <a
             href="/api/auth/discord"
             title="Link Discord so Web, Bot & Activity share your account"
-            className="cursor-pointer inline-flex items-center gap-1 border-l border-bt-border pl-2 ml-0.5 font-sans text-[11px] text-[#7289DA] hover:text-white transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-bt-red font-medium"
+            className="cursor-pointer max-lg:min-h-11 inline-flex items-center gap-1 border-l border-bt-border pl-2 ml-0.5 font-sans text-[11px] text-[#7289DA] hover:text-white transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-bt-red font-medium"
           >
             <DiscordMark className="h-3.5 w-3.5 shrink-0 text-[#5865F2]" />
             <span className="hidden sm:inline">Link Discord</span>
@@ -972,7 +1000,7 @@ export function FamilyDashboard({
         disabled={signingOut}
         title="Sign out"
         aria-label="Sign out"
-        className="cursor-pointer inline-flex items-center gap-1 border-l border-bt-border pl-2 ml-0.5 font-sans text-[11px] text-bt-muted hover:text-bt-red transition-colors disabled:opacity-50 disabled:cursor-not-allowed focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-bt-red font-medium"
+        className="cursor-pointer max-lg:min-h-11 inline-flex items-center gap-1 border-l border-bt-border pl-2 ml-0.5 font-sans text-[11px] text-bt-muted hover:text-bt-red transition-colors disabled:opacity-50 disabled:cursor-not-allowed focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-bt-red font-medium"
       >
         {signingOut ? (
           <Loader2 className="h-3.5 w-3.5 animate-spin" />
@@ -989,7 +1017,7 @@ export function FamilyDashboard({
         onClick={(e) => {
           void handleDiscordSteamSignIn(e);
         }}
-        className="inline-flex items-center gap-1.5 border border-bt-border bg-bt-surface hover:border-bt-red text-white font-condensed font-bold uppercase tracking-wider text-xs px-2.5 sm:px-3 py-1.5 cursor-pointer transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-bt-red"
+        className="inline-flex items-center gap-1.5 border border-bt-border bg-bt-surface hover:border-bt-red text-white font-condensed font-bold uppercase tracking-wider text-xs px-2.5 sm:px-3 py-1.5 cursor-pointer max-lg:min-h-11 transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-bt-red"
       >
         <LogIn className="h-3.5 w-3.5 text-bt-red shrink-0" />
         <span className="hidden sm:inline">Sign in with Steam</span>
@@ -1000,7 +1028,7 @@ export function FamilyDashboard({
           href="/api/auth/discord"
           data-keep-white="true"
           title="Sign in with Discord (or link Discord & Steam together)"
-          className="inline-flex items-center gap-1.5 border border-[#5865F2]/70 bg-[#5865F2] hover:bg-[#4752C4] text-white font-condensed font-bold uppercase tracking-wider text-xs px-2.5 sm:px-3 py-1.5 cursor-pointer transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#5865F2]"
+          className="inline-flex items-center gap-1.5 border border-[#5865F2]/70 bg-[#5865F2] hover:bg-[#4752C4] text-white font-condensed font-bold uppercase tracking-wider text-xs px-2.5 sm:px-3 py-1.5 cursor-pointer max-lg:min-h-11 transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#5865F2]"
         >
           <DiscordMark className="h-3.5 w-3.5 shrink-0" />
           <span className="hidden md:inline">Sign in with Discord</span>
@@ -1010,8 +1038,416 @@ export function FamilyDashboard({
     </div>
   ) : null;
 
+  const brandAriaLabel = initialFamily
+    ? "SteamFT Home"
+    : activeSavedFamily
+      ? `Open ${activeSavedFamily.name} Contribution Board`
+      : myActiveFamily || waitlistedFamilies.length > 0
+        ? "Return to your saved Steam Family"
+        : hasActiveRoster
+          ? "Return to SteamFT Launchpad"
+          : "SteamFT Home";
+
+  const handleRegionChange = (nextRegion: SteamRegion) => {
+    setLoading(true);
+    setRegion(nextRegion);
+    persistRegionPreference(nextRegion, { syncFamily: true });
+  };
+
+  const showDashboard = !showStartScreen && hasActiveRoster;
+  const closePhoneSheet = () => setPhoneSheet(null);
+  const goToTab = (id: TabId) => {
+    setActiveTab(id);
+    setPhoneSheet(null);
+    window.scrollTo({ top: 0 });
+  };
+  const moreTabActive = !PHONE_TAB_IDS.includes(activeTab);
+
+  /** The SteamFT mark. Each copy needs its own gradient id: a hidden header's gradient would not paint. */
+  const renderBrandMark = (gradientId: string, className = "h-9 w-9 shrink-0") => (
+    <svg
+      xmlns="http://www.w3.org/2000/svg"
+      viewBox="0 0 64 64"
+      fill="none"
+      aria-hidden="true"
+      className={className}
+    >
+      <defs>
+        <linearGradient
+          id={gradientId}
+          x1="8"
+          y1="8"
+          x2="56"
+          y2="56"
+          gradientUnits="userSpaceOnUse"
+        >
+          <stop offset="0%" stopColor="#2AA8FF" />
+          <stop offset="52%" stopColor="#2AA8FF" />
+          <stop offset="100%" stopColor="#E5002D" />
+        </linearGradient>
+      </defs>
+      <circle cx="32" cy="32" r="30.5" fill="#0B1320" />
+      <circle
+        cx="32"
+        cy="32"
+        r="29"
+        stroke={`url(#${gradientId})`}
+        strokeWidth="2.6"
+      />
+      <circle
+        cx="38.5"
+        cy="23.5"
+        r="6"
+        fill="#0B1320"
+        stroke="#1E9EFF"
+        strokeWidth="3.2"
+      />
+      <path
+        d="M29.5 39.5C30.8 35 34.2 32.5 38.5 32.5C43.6 32.5 47.5 36.2 47.5 41.2V42.5H33.5"
+        fill="#0B1320"
+        stroke="#1E9EFF"
+        strokeWidth="3.2"
+        strokeLinecap="round"
+        strokeLinejoin="round"
+      />
+      <circle
+        cx="26"
+        cy="26.5"
+        r="6.5"
+        fill="#0B1320"
+        stroke="#FFFFFF"
+        strokeWidth="3.4"
+      />
+      <path
+        d="M16 44.5V42.8C16 37.2 20.4 33.8 26 33.8C31.6 33.8 36 37.2 36 42.8V44.5H16Z"
+        fill="#0B1320"
+        stroke="#FFFFFF"
+        strokeWidth="3.4"
+        strokeLinejoin="round"
+      />
+      <line
+        x1="21"
+        y1="50.5"
+        x2="43"
+        y2="50.5"
+        stroke="#E5002D"
+        strokeWidth="3.4"
+        strokeLinecap="round"
+      />
+    </svg>
+  );
+
+  /** The family status cards: the desktop rail shows them beside the stage, phones in the More sheet. */
+  const renderFamilyRail = (after: () => void = () => {}) => (
+    <>
+      {/* 2. Family Status & 6-Slot Meter Card */}
+      <div className="sft-panel bg-bt-border">
+        <div className="bg-bt-surface p-4 space-y-4">
+          <div className="flex items-center justify-between gap-2">
+            <span className="font-sans text-[11px] text-bt-muted font-medium">
+              Active slots
+            </span>
+            <span className="font-sans text-xs font-medium text-white">
+              <span className="text-bt-red">{members.length}</span> / 6
+            </span>
+          </div>
+
+          {/* 6-Segment Visual Slot Bar */}
+          <div
+            className="grid grid-cols-6 gap-1.5"
+            role="img"
+            aria-label={`${members.length} of 6 active Steam Family slots occupied`}
+          >
+            {Array.from({ length: 6 }, (_, idx) => {
+              const filled = idx < members.length;
+              return (
+                <div
+                  key={idx}
+                  className={`h-2.5 transition-colors ${
+                    filled ? "bg-bt-red" : "bg-bt-border/60"
+                  }`}
+                />
+              );
+            })}
+          </div>
+
+          {/* Waitlist & Catalog Count */}
+          <div className="flex items-center justify-between gap-2 pt-0.5">
+            <div className="inline-flex items-center gap-2 bg-bt-elevated border border-bt-border px-2.5 py-1">
+              <span className="font-sans text-[11px] text-bt-muted font-medium">
+                Waitlist
+              </span>
+              <span className="font-sans text-xs font-medium text-white">
+                {waitlist.length}
+              </span>
+            </div>
+
+            {analysis && (
+              <span className="font-sans text-[11px] text-bt-dim">
+                {analysis.uniqueGamesCount} unique
+              </span>
+            )}
+          </div>
+
+          {/* Include Excluded Titles Toggle */}
+          <div className="border-t border-bt-border pt-3.5 flex items-center justify-between gap-3">
+            <div className="min-w-0">
+              <span
+                id="include-excluded-label"
+                className="block font-condensed text-xs font-bold uppercase tracking-wider text-white"
+              >
+                Include excluded titles
+              </span>
+              <span className="block font-sans text-[11px] text-bt-dim mt-0.5">
+                {analysis
+                  ? `${analysis.excludedGamesCount} non-shareable in catalog`
+                  : "Non-Family-Sharing games"}
+              </span>
+            </div>
+            <button
+              type="button"
+              role="switch"
+              aria-checked={includeExcluded}
+              aria-labelledby="include-excluded-label"
+              onClick={() => {
+                setLoading(true);
+                setIncludeExcluded((prev) => !prev);
+              }}
+              className={`sft-hit cursor-pointer relative inline-flex h-5 w-10 shrink-0 items-center border p-0.5 transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-bt-red ${
+                includeExcluded
+                  ? "bg-bt-red border-bt-red"
+                  : "bg-bt-bg border-bt-border hover:border-bt-muted"
+              }`}
+            >
+              <span
+                className={`h-3.5 w-3.5 transition-transform ${
+                  includeExcluded
+                    ? "translate-x-[18px] bg-bt-on-accent"
+                    : "translate-x-0 bg-bt-muted"
+                }`}
+              />
+            </button>
+          </div>
+        </div>
+      </div>
+
+      {/* 3. Quick Fairness Spotlight */}
+      {analysis?.fairness?.upNextMemberName && (
+        <div className="p5-frame bg-bt-red/70">
+          <div className="bg-bt-surface bg-gradient-to-br from-bt-red/10 via-bt-surface to-bt-surface p-4 space-y-3">
+            <div className="p5-tag bg-bt-red px-2 py-0.5">
+              <span className="p5-unskew font-sans text-[11px] font-medium text-white">
+                Up next to contribute
+              </span>
+            </div>
+
+            <div className="font-condensed text-2xl leading-none text-white truncate font-bold">
+              {analysis.fairness.upNextMemberName}
+            </div>
+
+            <div className="grid grid-cols-2 gap-2 bg-bt-bg/85 border border-bt-border p-2.5">
+              <div>
+                <span className="block font-sans text-[11px] text-bt-dim font-medium">
+                  Current
+                </span>
+                <span className="font-mono text-sm font-medium text-bt-red">
+                  {upNextMember
+                    ? `${upNextMember.sharePercent.toFixed(1)}%`
+                    : "—"}
+                </span>
+              </div>
+              <div className="border-l border-bt-border pl-2.5">
+                <span className="block font-sans text-[11px] text-bt-dim font-medium">
+                  Equal target
+                </span>
+                <span className="font-mono text-sm font-medium text-white">
+                  {analysis.fairness.expectedSharePercent.toFixed(1)}%
+                </span>
+              </div>
+            </div>
+
+            {activeTab !== "board" && (
+              <button
+                type="button"
+                onClick={() => {
+                    setActiveTab("board");
+                    after();
+                  }}
+                className="cursor-pointer max-lg:min-h-11 w-full flex items-center justify-between gap-2 bg-bt-elevated border border-bt-border hover:border-bt-red px-3 py-1.5 max-lg:min-h-11 font-condensed text-xs font-bold uppercase tracking-wider text-white transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-bt-red"
+              >
+                <span>Open Contribution Board</span>
+                <ArrowUpRight className="h-3.5 w-3.5 text-bt-red" />
+              </button>
+            )}
+          </div>
+        </div>
+      )}
+
+      {/* 4. Your Families & Preview Sandbox Switcher */}
+      {steamUser &&
+        (myActiveFamily || waitlistedFamilies.length > 0) && (
+          <div className="bg-bt-surface border border-bt-border p-3.5 space-y-2.5">
+            <div className="flex items-center justify-between gap-2 pb-2 border-b border-bt-border/80">
+              <span className="inline-flex items-center gap-1.5 font-sans text-[11px] text-bt-muted font-medium">
+                <Bookmark className="h-3 w-3 text-bt-red" />
+                Your families
+              </span>
+              <span className="font-sans text-[11px] text-bt-dim">
+                {(myActiveFamily ? 1 : 0) + waitlistedFamilies.length}
+              </span>
+            </div>
+
+            <div className="space-y-1.5">
+              {myActiveFamily && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    loadSavedFamily(myActiveFamily);
+                    after();
+                  }}
+                  aria-current={
+                    !isPreviewMode &&
+                    activeSavedFamily?.slug === myActiveFamily.slug
+                      ? "page"
+                      : undefined
+                  }
+                  className={`cursor-pointer max-lg:min-h-11 w-full text-left group flex items-center justify-between gap-2 px-2.5 py-2 max-lg:min-h-12 transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-bt-red ${
+                    !isPreviewMode &&
+                    activeSavedFamily?.slug === myActiveFamily.slug
+                      ? "bg-bt-elevated border-l-[3px] border-l-bt-red border-y border-r border-y-bt-border border-r-bt-border text-white"
+                      : "bg-bt-bg/70 hover:bg-bt-elevated border border-bt-border/80 hover:border-bt-red/60 text-bt-muted hover:text-white"
+                  }`}
+                >
+                  <span className="min-w-0">
+                    <span className="block font-condensed text-xs font-bold uppercase tracking-wider text-white truncate">
+                      {myActiveFamily.name}
+                    </span>
+                    <span className="block font-sans text-[11px] text-bt-dim truncate">
+                      /f/{myActiveFamily.slug}
+                    </span>
+                  </span>
+                  <span className="shrink-0 bg-bt-red/15 border border-bt-red/50 px-1.5 py-0.5 font-sans text-[11px] text-bt-red font-medium">
+                    Active
+                  </span>
+                </button>
+              )}
+
+              {waitlistedFamilies.map((fam) => {
+                const isCurrent =
+                  !isPreviewMode &&
+                  activeSavedFamily?.slug === fam.slug;
+                return (
+                  <button
+                    key={fam.slug}
+                    type="button"
+                    onClick={() => {
+                      loadSavedFamily(fam);
+                      after();
+                    }}
+                    aria-current={isCurrent ? "page" : undefined}
+                    className={`cursor-pointer max-lg:min-h-11 w-full text-left group flex items-center justify-between gap-2 px-2.5 py-2 max-lg:min-h-12 transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-bt-red ${
+                      isCurrent
+                        ? "bg-bt-elevated border-l-[3px] border-l-bt-red border-y border-r border-y-bt-border border-r-bt-border text-white"
+                        : "bg-bt-bg/70 hover:bg-bt-elevated border border-bt-border/80 hover:border-bt-red/60 text-bt-muted hover:text-white"
+                    }`}
+                  >
+                    <span className="min-w-0">
+                      <span className="block font-condensed text-xs font-bold uppercase tracking-wider text-white truncate">
+                        {fam.name}
+                      </span>
+                      <span className="block font-sans text-[11px] text-bt-dim truncate">
+                        /f/{fam.slug}
+                      </span>
+                    </span>
+                    <span className="shrink-0 bg-bt-bg border border-bt-border px-1.5 py-0.5 font-sans text-[11px] text-bt-muted font-medium">
+                      Waitlist
+                    </span>
+                  </button>
+                );
+              })}
+
+              <button
+                type="button"
+                onClick={() => {
+                    enterPreviewSandbox();
+                    after();
+                  }}
+                className={`cursor-pointer max-lg:min-h-11 w-full text-left group flex items-center justify-between gap-2 px-2.5 py-2 max-lg:min-h-12 transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-bt-red ${
+                  !activeSavedFamily
+                    ? "bg-bt-elevated border-l-[3px] border-l-amber-400 border-y border-r border-y-bt-border border-r-bt-border text-white"
+                    : "bg-bt-bg/70 hover:bg-bt-elevated border border-bt-border/80 hover:border-amber-400/60 text-bt-muted hover:text-white"
+                }`}
+              >
+                <span className="flex items-center gap-2 min-w-0">
+                  <FlaskConical className="h-3.5 w-3.5 shrink-0 text-amber-400" />
+                  <span className="font-condensed text-xs font-bold uppercase tracking-wider truncate">
+                    Preview Sandbox
+                  </span>
+                </span>
+                <ArrowUpRight className="h-3.5 w-3.5 shrink-0 text-bt-dim group-hover:text-amber-400 transition-colors" />
+              </button>
+            </div>
+          </div>
+        )}
+
+      {/* 5. Owner Delete Family / Preview Reset */}
+      {activeSavedFamily && isOwner && (
+        <button
+          type="button"
+          onClick={handleDeleteFamily}
+          disabled={deletingFamily}
+          className="cursor-pointer max-lg:min-h-11 w-full inline-flex items-center justify-center gap-2 bg-bt-surface border border-bt-border hover:border-bt-red/70 hover:bg-bt-red/10 px-3.5 py-2 max-lg:min-h-11 font-condensed text-xs font-bold uppercase tracking-wider text-bt-muted hover:text-bt-red transition-colors disabled:opacity-50 disabled:cursor-not-allowed focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-bt-red"
+        >
+          {deletingFamily ? (
+            <Loader2 className="h-3.5 w-3.5 animate-spin text-bt-red" />
+          ) : (
+            <Trash2 className="h-3.5 w-3.5 text-bt-red" />
+          )}
+          <span>Delete Family</span>
+        </button>
+      )}
+
+      {!activeSavedFamily && (
+        <button
+          type="button"
+          onClick={() => {
+            handleResetToLaunchpad();
+            after();
+          }}
+          className="cursor-pointer max-lg:min-h-11 w-full inline-flex items-center justify-center gap-2 bg-bt-surface border border-bt-border hover:border-bt-red/70 hover:bg-bt-elevated px-3.5 py-2.5 max-lg:min-h-11 font-condensed text-xs font-bold uppercase tracking-wider text-bt-muted hover:text-white transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-bt-red"
+        >
+          <RotateCcw className="h-3.5 w-3.5 text-bt-red" />
+          <span>Start New Family</span>
+        </button>
+      )}
+
+      {/* LFG: owners can list open seats, or (full family) list to replace a member */}
+      {activeSavedFamily && isOwner && (
+        <SeatListingCard
+          familyId={activeSavedFamily.id}
+          slug={activeSavedFamily.slug}
+          memberCount={members.length}
+        />
+      )}
+
+      {/* Owner-only: who confirmed through the invite link (needed only for LFG) */}
+      {activeSavedFamily && isOwner && members.length > 1 && (
+        <MemberConfirmationsCard
+          slug={activeSavedFamily.slug}
+          rosterKey={members.map((m) => m.steamUrlOrId).join("|")}
+        />
+      )}
+    </>
+  );
+
   return (
-    <div className="min-h-screen flex flex-col relative bg-bt-bg text-white overflow-x-clip">
+    <div
+      className={`min-h-screen flex flex-col relative bg-bt-bg text-white overflow-x-clip ${
+        showDashboard
+          ? "sft-tabbar-host max-lg:pb-[calc(var(--sft-tabbar-h)+env(safe-area-inset-bottom))]"
+          : ""
+      }`}
+    >
       {/* Subtle ambient crimson micro-dot top backdrop */}
       <div
         aria-hidden="true"
@@ -1019,7 +1455,7 @@ export function FamilyDashboard({
       />
 
       {/* Top Command Header */}
-      <header className="sticky top-0 z-30 bg-bt-bg/95 backdrop-blur-md border-b border-bt-border">
+      <header className="max-lg:hidden sticky top-0 z-30 bg-bt-bg/95 backdrop-blur-md border-b border-bt-border">
         {/* 2px solid crimson razor stripe */}
         <div className="h-[2px] w-full bg-bt-red" />
 
@@ -1029,89 +1465,10 @@ export function FamilyDashboard({
             <Link
               href="/"
               onClick={handleBrandClick}
-              aria-label={
-                initialFamily
-                  ? "SteamFT Home"
-                  : activeSavedFamily
-                    ? `Open ${activeSavedFamily.name} Contribution Board`
-                    : myActiveFamily || waitlistedFamilies.length > 0
-                      ? "Return to your saved Steam Family"
-                      : hasActiveRoster
-                        ? "Return to SteamFT Launchpad"
-                        : "SteamFT Home"
-              }
-              className="cursor-pointer shrink-0 flex items-center gap-2 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-bt-red"
+              aria-label={brandAriaLabel}
+              className="cursor-pointer max-lg:min-h-11 shrink-0 flex items-center gap-2 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-bt-red"
             >
-              <svg
-                xmlns="http://www.w3.org/2000/svg"
-                viewBox="0 0 64 64"
-                fill="none"
-                aria-hidden="true"
-                className="h-9 w-9 shrink-0"
-              >
-                <defs>
-                  <linearGradient
-                    id="sft-nav-ring"
-                    x1="8"
-                    y1="8"
-                    x2="56"
-                    y2="56"
-                    gradientUnits="userSpaceOnUse"
-                  >
-                    <stop offset="0%" stopColor="#2AA8FF" />
-                    <stop offset="52%" stopColor="#2AA8FF" />
-                    <stop offset="100%" stopColor="#E5002D" />
-                  </linearGradient>
-                </defs>
-                <circle cx="32" cy="32" r="30.5" fill="#0B1320" />
-                <circle
-                  cx="32"
-                  cy="32"
-                  r="29"
-                  stroke="url(#sft-nav-ring)"
-                  strokeWidth="2.6"
-                />
-                <circle
-                  cx="38.5"
-                  cy="23.5"
-                  r="6"
-                  fill="#0B1320"
-                  stroke="#1E9EFF"
-                  strokeWidth="3.2"
-                />
-                <path
-                  d="M29.5 39.5C30.8 35 34.2 32.5 38.5 32.5C43.6 32.5 47.5 36.2 47.5 41.2V42.5H33.5"
-                  fill="#0B1320"
-                  stroke="#1E9EFF"
-                  strokeWidth="3.2"
-                  strokeLinecap="round"
-                  strokeLinejoin="round"
-                />
-                <circle
-                  cx="26"
-                  cy="26.5"
-                  r="6.5"
-                  fill="#0B1320"
-                  stroke="#FFFFFF"
-                  strokeWidth="3.4"
-                />
-                <path
-                  d="M16 44.5V42.8C16 37.2 20.4 33.8 26 33.8C31.6 33.8 36 37.2 36 42.8V44.5H16Z"
-                  fill="#0B1320"
-                  stroke="#FFFFFF"
-                  strokeWidth="3.4"
-                  strokeLinejoin="round"
-                />
-                <line
-                  x1="21"
-                  y1="50.5"
-                  x2="43"
-                  y2="50.5"
-                  stroke="#E5002D"
-                  strokeWidth="3.4"
-                  strokeLinecap="round"
-                />
-              </svg>
+              {renderBrandMark("sft-nav-ring")}
             </Link>
 
             <div className="min-w-0">
@@ -1119,7 +1476,7 @@ export function FamilyDashboard({
                 <Link
                   href="/"
                   onClick={handleBrandClick}
-                  className="cursor-pointer min-w-0 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-bt-red"
+                  className="cursor-pointer max-lg:min-h-11 min-w-0 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-bt-red"
                 >
                   {/* The start screen has its own <h1>; keep one per page. */}
                   <BrandHeading className="font-display text-2xl sm:text-3xl leading-none tracking-wider uppercase text-white hover:text-white/90 transition-colors truncate">
@@ -1168,11 +1525,7 @@ export function FamilyDashboard({
                 {/* Region Picker */}
                 <RegionSelect
                   value={region}
-                  onChange={(nextRegion) => {
-                    setLoading(true);
-                    setRegion(nextRegion);
-                    persistRegionPreference(nextRegion, { syncFamily: true });
-                  }}
+                  onChange={handleRegionChange}
                   ariaLabel="Pricing region"
                   compact
                 />
@@ -1182,7 +1535,7 @@ export function FamilyDashboard({
                   <button
                     type="button"
                     onClick={() => setEditorOpen(true)}
-                    className="cursor-pointer inline-flex items-center gap-1.5 bg-bt-elevated border border-bt-border px-3 py-1.5 font-condensed text-xs font-bold uppercase tracking-wider text-white hover:border-bt-red transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-bt-red"
+                    className="cursor-pointer max-lg:min-h-11 inline-flex items-center gap-1.5 bg-bt-elevated border border-bt-border px-3 py-1.5 font-condensed text-xs font-bold uppercase tracking-wider text-white hover:border-bt-red transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-bt-red"
                   >
                     <Users className="h-3.5 w-3.5 text-bt-red" />
                     <span>Edit Roster</span>
@@ -1197,7 +1550,7 @@ export function FamilyDashboard({
                   <button
                     type="button"
                     onClick={() => setSaveModalOpen(true)}
-                    className="cursor-pointer inline-flex items-center gap-1.5 bg-bt-bg border border-bt-red/50 px-3 py-1.5 font-condensed text-xs font-bold uppercase tracking-wider text-white hover:bg-bt-red/15 hover:border-bt-red transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-bt-red"
+                    className="cursor-pointer max-lg:min-h-11 inline-flex items-center gap-1.5 bg-bt-bg border border-bt-red/50 px-3 py-1.5 font-condensed text-xs font-bold uppercase tracking-wider text-white hover:bg-bt-red/15 hover:border-bt-red transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-bt-red"
                   >
                     <Save className="h-3.5 w-3.5 text-bt-red" />
                     Save to Steam Account
@@ -1209,7 +1562,7 @@ export function FamilyDashboard({
                   type="button"
                   onClick={triggerRefresh}
                   disabled={loading}
-                  className="cursor-pointer p5-btn inline-flex items-center gap-1.5 bg-bt-red hover:bg-bt-red-hover px-4 py-1.5 font-condensed text-xs font-extrabold uppercase tracking-widest text-white disabled:opacity-50 disabled:cursor-not-allowed focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-bt-red"
+                  className="cursor-pointer max-lg:min-h-11 p5-btn inline-flex items-center gap-1.5 bg-bt-red hover:bg-bt-red-hover px-4 py-1.5 font-condensed text-xs font-extrabold uppercase tracking-widest text-white disabled:opacity-50 disabled:cursor-not-allowed focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-bt-red"
                 >
                   <RefreshCw
                     className={`h-3.5 w-3.5 ${loading ? "animate-spin" : ""}`}
@@ -1241,6 +1594,91 @@ export function FamilyDashboard({
 
             {steamAuthControl}
           </div>
+        </div>
+      </header>
+
+      {/* Phone top bar: brand, inbox and one menu button. Everything else lives in sheets. */}
+      <header className="lg:hidden sticky top-0 z-30 bg-bt-bg/95 backdrop-blur-md border-b border-bt-border pt-[env(safe-area-inset-top)]">
+        <div className="h-[2px] w-full bg-bt-red" />
+        <div className="flex h-14 items-center gap-1 pl-3 pr-1.5">
+          <Link
+            href="/"
+            onClick={handleBrandClick}
+            aria-label={brandAriaLabel}
+            className="cursor-pointer max-lg:min-h-11 flex min-w-0 flex-1 items-center gap-2.5 self-stretch focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-bt-red"
+          >
+            {renderBrandMark("sft-phone-ring", "h-8 w-8 shrink-0")}
+            <span className="min-w-0">
+              <span className="block truncate font-display text-[22px] leading-none tracking-wider uppercase text-white">
+                {activeSavedFamily ? activeSavedFamily.name : "STEAMFAMTRACK"}
+              </span>
+              <span className="mt-0.5 flex min-w-0 items-center gap-1.5 font-sans text-xs text-bt-muted">
+                {isDiscordActivity ? (
+                  <>
+                    <span className="h-1.5 w-1.5 shrink-0 rounded-full bg-[#5865F2]" />
+                    <span className="truncate">Discord Activity</span>
+                  </>
+                ) : hasActiveRoster && !activeSavedFamily ? (
+                  <>
+                    <FlaskConical className="h-3 w-3 shrink-0 text-amber-400" />
+                    <span className="truncate text-amber-300">Preview sandbox</span>
+                  </>
+                ) : activeSavedFamily && !isOwner ? (
+                  <>
+                    <Eye className="h-3 w-3 shrink-0 text-bt-red" />
+                    <span className="truncate">
+                      {activeSavedFamily.userRole === "waitlist" ? "Waitlisted" : "View only"}
+                    </span>
+                  </>
+                ) : (
+                  <span className="truncate">
+                    {activeSavedFamily
+                      ? `/f/${activeSavedFamily.slug}`
+                      : "Steam Family tracker by BelTeez"}
+                  </span>
+                )}
+              </span>
+            </span>
+          </Link>
+
+          {steamUser && isPhone && (
+            <InboxBell phone onChanged={() => window.location.reload()} />
+          )}
+
+          {!steamUser && hasApiKey && (
+            <a
+              href="/api/auth/steam"
+              onClick={(e) => {
+                void handleDiscordSteamSignIn(e);
+              }}
+              className="inline-flex h-11 shrink-0 items-center gap-1.5 border border-bt-border bg-bt-surface px-3 font-condensed text-sm font-bold uppercase tracking-wider text-white focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-bt-red"
+            >
+              <LogIn className="h-4 w-4 text-bt-red shrink-0" />
+              Sign in
+            </a>
+          )}
+
+          <button
+            type="button"
+            data-mobile-menu
+            onClick={() => setPhoneSheet("menu")}
+            aria-label="Menu: account, theme and settings"
+            aria-haspopup="dialog"
+            className="cursor-pointer inline-flex h-11 w-11 shrink-0 items-center justify-center text-white focus-visible:outline-2 focus-visible:outline-offset-[-4px] focus-visible:outline-bt-red"
+          >
+            {steamUser?.avatarUrl ? (
+              // eslint-disable-next-line @next/next/no-img-element
+              <img
+                src={steamUser.avatarUrl}
+                alt=""
+                width={30}
+                height={30}
+                className="h-[30px] w-[30px] object-cover border border-bt-border"
+              />
+            ) : (
+              <Menu className="h-6 w-6" />
+            )}
+          </button>
         </div>
       </header>
 
@@ -1276,7 +1714,7 @@ export function FamilyDashboard({
                     discordSdkRef.current
                   );
                 }}
-                className="p5-btn cursor-pointer inline-flex items-center gap-1.5 bg-[#5865F2] hover:bg-[#4752C4] text-white font-condensed font-bold uppercase tracking-wider text-xs px-3.5 py-2 transition-colors"
+                className="p5-btn cursor-pointer max-lg:min-h-11 inline-flex items-center gap-1.5 bg-[#5865F2] hover:bg-[#4752C4] text-white font-condensed font-bold uppercase tracking-wider text-xs px-3.5 py-2 transition-colors"
               >
                 <LogIn className="h-3.5 w-3.5 shrink-0" />
                 <span>Verify &amp; Link Steam</span>
@@ -1286,7 +1724,7 @@ export function FamilyDashboard({
                 type="button"
                 disabled={discordActivityLoading}
                 onClick={() => void syncDiscordActivitySession()}
-                className="cursor-pointer inline-flex items-center gap-1.5 border border-bt-border bg-bt-bg hover:border-bt-red text-white font-condensed font-bold uppercase tracking-wider text-xs px-3 py-2 transition-colors disabled:opacity-50"
+                className="cursor-pointer max-lg:min-h-11 inline-flex items-center gap-1.5 border border-bt-border bg-bt-bg hover:border-bt-red text-white font-condensed font-bold uppercase tracking-wider text-xs px-3 py-2 transition-colors disabled:opacity-50"
               >
                 <RefreshCw
                   className={`h-3.5 w-3.5 ${
@@ -1375,8 +1813,9 @@ export function FamilyDashboard({
           />
         ) : (
           <div className="grid grid-cols-1 xl:grid-cols-[310px_minmax(0,1fr)] 2xl:grid-cols-[340px_minmax(0,1fr)] gap-6 lg:gap-8">
-            {/* Left Sticky Command Rail */}
-            <aside className="xl:sticky xl:top-24 xl:self-start space-y-5">
+            {/* Left Sticky Command Rail (desktop; phones get the tab bar + More sheet) */}
+            {!isPhone && (
+            <aside className="max-lg:hidden xl:sticky xl:top-24 xl:self-start space-y-5">
               {/* 1. Tactical Navigation Stack */}
               <nav
                 aria-label="Dashboard sections"
@@ -1401,7 +1840,7 @@ export function FamilyDashboard({
                         type="button"
                         onClick={() => setActiveTab(item.id)}
                         aria-current={isActive ? "page" : undefined}
-                        className={`cursor-pointer shrink-0 xl:shrink group flex items-center justify-between gap-3 px-3 py-2.5 text-left transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-bt-red ${
+                        className={`cursor-pointer max-lg:min-h-11 shrink-0 xl:shrink group flex items-center justify-between gap-3 px-3 py-2.5 text-left transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-bt-red ${
                           isActive
                             ? "bg-bt-elevated text-white border-l-[3px] border-l-bt-red border-y border-r border-y-bt-border border-r-bt-border"
                             : "bg-transparent text-bt-muted hover:text-white hover:bg-bt-elevated/60 border-l-[3px] border-l-transparent border-y border-r border-y-transparent border-r-transparent"
@@ -1445,305 +1884,74 @@ export function FamilyDashboard({
                 </div>
               </nav>
 
-              {/* 2. Family Status & 6-Slot Meter Card */}
-              <div className="sft-panel bg-bt-border">
-                <div className="bg-bt-surface p-4 space-y-4">
-                  <div className="flex items-center justify-between gap-2">
-                    <span className="font-sans text-[11px] text-bt-muted font-medium">
-                      Active slots
-                    </span>
-                    <span className="font-sans text-xs font-medium text-white">
-                      <span className="text-bt-red">{members.length}</span> / 6
-                    </span>
-                  </div>
-
-                  {/* 6-Segment Visual Slot Bar */}
-                  <div
-                    className="grid grid-cols-6 gap-1.5"
-                    role="img"
-                    aria-label={`${members.length} of 6 active Steam Family slots occupied`}
-                  >
-                    {Array.from({ length: 6 }, (_, idx) => {
-                      const filled = idx < members.length;
-                      return (
-                        <div
-                          key={idx}
-                          className={`h-2.5 transition-colors ${
-                            filled ? "bg-bt-red" : "bg-bt-border/60"
-                          }`}
-                        />
-                      );
-                    })}
-                  </div>
-
-                  {/* Waitlist & Catalog Count */}
-                  <div className="flex items-center justify-between gap-2 pt-0.5">
-                    <div className="inline-flex items-center gap-2 bg-bt-elevated border border-bt-border px-2.5 py-1">
-                      <span className="font-sans text-[11px] text-bt-muted font-medium">
-                        Waitlist
-                      </span>
-                      <span className="font-sans text-xs font-medium text-white">
-                        {waitlist.length}
-                      </span>
-                    </div>
-
-                    {analysis && (
-                      <span className="font-sans text-[11px] text-bt-dim">
-                        {analysis.uniqueGamesCount} unique
-                      </span>
-                    )}
-                  </div>
-
-                  {/* Include Excluded Titles Toggle */}
-                  <div className="border-t border-bt-border pt-3.5 flex items-center justify-between gap-3">
-                    <div className="min-w-0">
-                      <span
-                        id="include-excluded-label"
-                        className="block font-condensed text-xs font-bold uppercase tracking-wider text-white"
-                      >
-                        Include excluded titles
-                      </span>
-                      <span className="block font-sans text-[11px] text-bt-dim mt-0.5">
-                        {analysis
-                          ? `${analysis.excludedGamesCount} non-shareable in catalog`
-                          : "Non-Family-Sharing games"}
-                      </span>
-                    </div>
-                    <button
-                      type="button"
-                      role="switch"
-                      aria-checked={includeExcluded}
-                      aria-labelledby="include-excluded-label"
-                      onClick={() => {
-                        setLoading(true);
-                        setIncludeExcluded((prev) => !prev);
-                      }}
-                      className={`cursor-pointer relative inline-flex h-5 w-10 shrink-0 items-center border p-0.5 transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-bt-red ${
-                        includeExcluded
-                          ? "bg-bt-red border-bt-red"
-                          : "bg-bt-bg border-bt-border hover:border-bt-muted"
-                      }`}
-                    >
-                      <span
-                        className={`h-3.5 w-3.5 transition-transform ${
-                          includeExcluded
-                            ? "translate-x-[18px] bg-bt-on-accent"
-                            : "translate-x-0 bg-bt-muted"
-                        }`}
-                      />
-                    </button>
-                  </div>
-                </div>
-              </div>
-
-              {/* 3. Quick Fairness Spotlight */}
-              {analysis?.fairness?.upNextMemberName && (
-                <div className="p5-frame bg-bt-red/70">
-                  <div className="bg-bt-surface bg-gradient-to-br from-bt-red/10 via-bt-surface to-bt-surface p-4 space-y-3">
-                    <div className="p5-tag bg-bt-red px-2 py-0.5">
-                      <span className="p5-unskew font-sans text-[11px] font-medium text-white">
-                        Up next to contribute
-                      </span>
-                    </div>
-
-                    <div className="font-condensed text-2xl leading-none text-white truncate font-bold">
-                      {analysis.fairness.upNextMemberName}
-                    </div>
-
-                    <div className="grid grid-cols-2 gap-2 bg-bt-bg/85 border border-bt-border p-2.5">
-                      <div>
-                        <span className="block font-sans text-[11px] text-bt-dim font-medium">
-                          Current
-                        </span>
-                        <span className="font-mono text-sm font-medium text-bt-red">
-                          {upNextMember
-                            ? `${upNextMember.sharePercent.toFixed(1)}%`
-                            : "—"}
-                        </span>
-                      </div>
-                      <div className="border-l border-bt-border pl-2.5">
-                        <span className="block font-sans text-[11px] text-bt-dim font-medium">
-                          Equal target
-                        </span>
-                        <span className="font-mono text-sm font-medium text-white">
-                          {analysis.fairness.expectedSharePercent.toFixed(1)}%
-                        </span>
-                      </div>
-                    </div>
-
-                    {activeTab !== "board" && (
-                      <button
-                        type="button"
-                        onClick={() => setActiveTab("board")}
-                        className="cursor-pointer w-full flex items-center justify-between gap-2 bg-bt-elevated border border-bt-border hover:border-bt-red px-3 py-1.5 font-condensed text-xs font-bold uppercase tracking-wider text-white transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-bt-red"
-                      >
-                        <span>Open Contribution Board</span>
-                        <ArrowUpRight className="h-3.5 w-3.5 text-bt-red" />
-                      </button>
-                    )}
-                  </div>
-                </div>
-              )}
-
-              {/* 4. Your Families & Preview Sandbox Switcher */}
-              {steamUser &&
-                (myActiveFamily || waitlistedFamilies.length > 0) && (
-                  <div className="bg-bt-surface border border-bt-border p-3.5 space-y-2.5">
-                    <div className="flex items-center justify-between gap-2 pb-2 border-b border-bt-border/80">
-                      <span className="inline-flex items-center gap-1.5 font-sans text-[11px] text-bt-muted font-medium">
-                        <Bookmark className="h-3 w-3 text-bt-red" />
-                        Your families
-                      </span>
-                      <span className="font-sans text-[11px] text-bt-dim">
-                        {(myActiveFamily ? 1 : 0) + waitlistedFamilies.length}
-                      </span>
-                    </div>
-
-                    <div className="space-y-1.5">
-                      {myActiveFamily && (
-                        <button
-                          type="button"
-                          onClick={() => loadSavedFamily(myActiveFamily)}
-                          aria-current={
-                            !isPreviewMode &&
-                            activeSavedFamily?.slug === myActiveFamily.slug
-                              ? "page"
-                              : undefined
-                          }
-                          className={`cursor-pointer w-full text-left group flex items-center justify-between gap-2 px-2.5 py-2 transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-bt-red ${
-                            !isPreviewMode &&
-                            activeSavedFamily?.slug === myActiveFamily.slug
-                              ? "bg-bt-elevated border-l-[3px] border-l-bt-red border-y border-r border-y-bt-border border-r-bt-border text-white"
-                              : "bg-bt-bg/70 hover:bg-bt-elevated border border-bt-border/80 hover:border-bt-red/60 text-bt-muted hover:text-white"
-                          }`}
-                        >
-                          <span className="min-w-0">
-                            <span className="block font-condensed text-xs font-bold uppercase tracking-wider text-white truncate">
-                              {myActiveFamily.name}
-                            </span>
-                            <span className="block font-sans text-[11px] text-bt-dim truncate">
-                              /f/{myActiveFamily.slug}
-                            </span>
-                          </span>
-                          <span className="shrink-0 bg-bt-red/15 border border-bt-red/50 px-1.5 py-0.5 font-sans text-[11px] text-bt-red font-medium">
-                            Active
-                          </span>
-                        </button>
-                      )}
-
-                      {waitlistedFamilies.map((fam) => {
-                        const isCurrent =
-                          !isPreviewMode &&
-                          activeSavedFamily?.slug === fam.slug;
-                        return (
-                          <button
-                            key={fam.slug}
-                            type="button"
-                            onClick={() => loadSavedFamily(fam)}
-                            aria-current={isCurrent ? "page" : undefined}
-                            className={`cursor-pointer w-full text-left group flex items-center justify-between gap-2 px-2.5 py-2 transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-bt-red ${
-                              isCurrent
-                                ? "bg-bt-elevated border-l-[3px] border-l-bt-red border-y border-r border-y-bt-border border-r-bt-border text-white"
-                                : "bg-bt-bg/70 hover:bg-bt-elevated border border-bt-border/80 hover:border-bt-red/60 text-bt-muted hover:text-white"
-                            }`}
-                          >
-                            <span className="min-w-0">
-                              <span className="block font-condensed text-xs font-bold uppercase tracking-wider text-white truncate">
-                                {fam.name}
-                              </span>
-                              <span className="block font-sans text-[11px] text-bt-dim truncate">
-                                /f/{fam.slug}
-                              </span>
-                            </span>
-                            <span className="shrink-0 bg-bt-bg border border-bt-border px-1.5 py-0.5 font-sans text-[11px] text-bt-muted font-medium">
-                              Waitlist
-                            </span>
-                          </button>
-                        );
-                      })}
-
-                      <button
-                        type="button"
-                        onClick={enterPreviewSandbox}
-                        className={`cursor-pointer w-full text-left group flex items-center justify-between gap-2 px-2.5 py-2 transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-bt-red ${
-                          !activeSavedFamily
-                            ? "bg-bt-elevated border-l-[3px] border-l-amber-400 border-y border-r border-y-bt-border border-r-bt-border text-white"
-                            : "bg-bt-bg/70 hover:bg-bt-elevated border border-bt-border/80 hover:border-amber-400/60 text-bt-muted hover:text-white"
-                        }`}
-                      >
-                        <span className="flex items-center gap-2 min-w-0">
-                          <FlaskConical className="h-3.5 w-3.5 shrink-0 text-amber-400" />
-                          <span className="font-condensed text-xs font-bold uppercase tracking-wider truncate">
-                            Preview Sandbox
-                          </span>
-                        </span>
-                        <ArrowUpRight className="h-3.5 w-3.5 shrink-0 text-bt-dim group-hover:text-amber-400 transition-colors" />
-                      </button>
-                    </div>
-                  </div>
-                )}
-
-              {/* 5. Owner Delete Family / Preview Reset */}
-              {activeSavedFamily && isOwner && (
-                <button
-                  type="button"
-                  onClick={handleDeleteFamily}
-                  disabled={deletingFamily}
-                  className="cursor-pointer w-full inline-flex items-center justify-center gap-2 bg-bt-surface border border-bt-border hover:border-bt-red/70 hover:bg-bt-red/10 px-3.5 py-2 font-condensed text-xs font-bold uppercase tracking-wider text-bt-muted hover:text-bt-red transition-colors disabled:opacity-50 disabled:cursor-not-allowed focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-bt-red"
-                >
-                  {deletingFamily ? (
-                    <Loader2 className="h-3.5 w-3.5 animate-spin text-bt-red" />
-                  ) : (
-                    <Trash2 className="h-3.5 w-3.5 text-bt-red" />
-                  )}
-                  <span>Delete Family</span>
-                </button>
-              )}
-
-              {!activeSavedFamily && (
-                <button
-                  type="button"
-                  onClick={handleResetToLaunchpad}
-                  className="cursor-pointer w-full inline-flex items-center justify-center gap-2 bg-bt-surface border border-bt-border hover:border-bt-red/70 hover:bg-bt-elevated px-3.5 py-2.5 font-condensed text-xs font-bold uppercase tracking-wider text-bt-muted hover:text-white transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-bt-red"
-                >
-                  <RotateCcw className="h-3.5 w-3.5 text-bt-red" />
-                  <span>Start New Family</span>
-                </button>
-              )}
-
-              {/* LFG: owners can list open seats, or (full family) list to replace a member */}
-              {activeSavedFamily && isOwner && (
-                <SeatListingCard
-                  familyId={activeSavedFamily.id}
-                  slug={activeSavedFamily.slug}
-                  memberCount={members.length}
-                />
-              )}
-
-              {/* Owner-only: who confirmed through the invite link (needed only for LFG) */}
-              {activeSavedFamily && isOwner && members.length > 1 && (
-                <MemberConfirmationsCard
-                  slug={activeSavedFamily.slug}
-                  rosterKey={members.map((m) => m.steamUrlOrId).join("|")}
-                />
-              )}
-
+              {renderFamilyRail()}
             </aside>
+            )}
 
             {/* Right Main Stage */}
             <section className="min-w-0 space-y-6">
+              {/* Phone command strip: region, roster and refresh in thumb reach */}
+              <div className="lg:hidden space-y-2">
+                <div className="flex items-stretch gap-2">
+                  <button
+                    type="button"
+                    onClick={() => setPhoneSheet("region")}
+                    aria-label={`Pricing region: ${activeRegion.label}. Change`}
+                    className="cursor-pointer inline-flex min-h-11 min-w-0 flex-1 items-center gap-2 border border-bt-border bg-bt-surface px-3 text-left focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-bt-red"
+                  >
+                    <Globe className="h-4 w-4 shrink-0 text-bt-red" />
+                    <span className="min-w-0 truncate font-sans text-sm text-white">
+                      <span className="font-semibold">{activeRegion.currency}</span>
+                      <span className="text-bt-muted"> · {activeRegion.label}</span>
+                    </span>
+                  </button>
+                  {isOwner && (
+                    <button
+                      type="button"
+                      data-mobile-edit-roster
+                      onClick={() => setEditorOpen(true)}
+                      className="cursor-pointer inline-flex min-h-11 shrink-0 items-center gap-1.5 border border-bt-border bg-bt-elevated px-3 font-condensed text-sm font-bold uppercase tracking-wider text-white focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-bt-red"
+                    >
+                      <Users className="h-4 w-4 text-bt-red" />
+                      Roster
+                      <span className="font-sans text-xs font-medium text-bt-muted">
+                        {members.length}/6
+                      </span>
+                    </button>
+                  )}
+                  <button
+                    type="button"
+                    onClick={triggerRefresh}
+                    disabled={loading}
+                    aria-label="Refresh Steam data"
+                    className="cursor-pointer inline-flex h-11 w-11 shrink-0 items-center justify-center bg-bt-red text-white disabled:opacity-50 disabled:cursor-not-allowed focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-bt-red"
+                  >
+                    <RefreshCw className={`h-4 w-4 ${loading ? "animate-spin" : ""}`} />
+                  </button>
+                </div>
+                {!activeSavedFamily && hasDatabase && (
+                  <button
+                    type="button"
+                    onClick={() => setSaveModalOpen(true)}
+                    className="cursor-pointer w-full inline-flex min-h-11 items-center justify-center gap-2 border border-bt-red/60 bg-bt-red/10 px-3 font-condensed text-sm font-bold uppercase tracking-wider text-white focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-bt-red"
+                  >
+                    <Save className="h-4 w-4 text-bt-red" />
+                    Save to Steam account
+                  </button>
+                )}
+              </div>
               {/* Active View Section Header Bar */}
-              <div className="flex flex-wrap items-end justify-between gap-4 border-b border-bt-border pb-4">
+              <div className="flex flex-wrap items-end justify-between gap-4 border-b border-bt-border pb-4 max-lg:pb-3">
                 <div className="flex items-baseline gap-3 min-w-0">
                   <span className="font-mono text-sm sm:text-base font-medium text-bt-red tracking-wider shrink-0">
                     {`${activeNav.index} //`}
                   </span>
-                  <h2 className="font-display text-3xl sm:text-4xl leading-none tracking-wider uppercase text-white truncate">
+                  <h2 className="font-display text-3xl sm:text-4xl leading-none tracking-wider uppercase text-white truncate max-lg:whitespace-normal">
                     {activeNav.sectionTitle}
                   </h2>
                 </div>
 
-                <div className="inline-flex items-center gap-2 bg-bt-surface border border-bt-border px-3 py-1.5 font-sans text-xs shrink-0">
+                <div className="max-lg:hidden inline-flex items-center gap-2 bg-bt-surface border border-bt-border px-3 py-1.5 font-sans text-xs shrink-0">
                   <span className="h-1.5 w-1.5 bg-bt-red" />
                   <span className="text-white font-medium">
                     {activeRegion.currency} ({activeRegion.symbol})
@@ -1774,7 +1982,7 @@ export function FamilyDashboard({
                     <button
                       type="button"
                       onClick={() => setEditorOpen(true)}
-                      className="cursor-pointer shrink-0 inline-flex items-center gap-1.5 bg-bt-elevated border border-bt-red/60 hover:bg-bt-red px-3 py-1.5 font-condensed text-xs font-bold uppercase tracking-wider text-white transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-bt-red"
+                      className="cursor-pointer max-lg:min-h-11 shrink-0 inline-flex items-center gap-1.5 bg-bt-elevated border border-bt-red/60 hover:bg-bt-red px-3 py-1.5 font-condensed text-xs font-bold uppercase tracking-wider text-white transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-bt-red"
                     >
                       <Users className="h-3.5 w-3.5" />
                       Edit Roster
@@ -1809,7 +2017,7 @@ export function FamilyDashboard({
                       <button
                         type="button"
                         onClick={() => setEditorOpen(true)}
-                        className="cursor-pointer shrink-0 inline-flex items-center gap-1.5 bg-bt-elevated border border-amber-400/50 hover:border-amber-300 px-3 py-1.5 font-condensed text-xs font-bold uppercase tracking-wider text-amber-100 transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-amber-400"
+                        className="cursor-pointer max-lg:min-h-11 shrink-0 inline-flex items-center gap-1.5 bg-bt-elevated border border-amber-400/50 hover:border-amber-300 px-3 py-1.5 font-condensed text-xs font-bold uppercase tracking-wider text-amber-100 transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-amber-400"
                       >
                         <Users className="h-3.5 w-3.5 text-amber-400" />
                         Edit Roster
@@ -1885,7 +2093,7 @@ export function FamilyDashboard({
                               <button
                                 type="button"
                                 onClick={() => setEditorOpen(true)}
-                                className="font-mono text-[10px] uppercase tracking-wider text-amber-300 hover:text-white underline cursor-pointer"
+                                className="font-mono text-[10px] uppercase tracking-wider text-amber-300 hover:text-white underline cursor-pointer max-lg:min-h-11 max-lg:inline-flex max-lg:min-h-11 max-lg:items-center"
                               >
                                 Manage seats
                               </button>
@@ -1960,6 +2168,296 @@ export function FamilyDashboard({
       </main>
 
       <SiteFooter />
+
+      {/* Phone bottom tab bar: the four most used sections + More */}
+      {showDashboard && (
+        <nav
+          aria-label="Dashboard sections"
+          className="lg:hidden fixed inset-x-0 bottom-0 z-40 border-t border-bt-border bg-bt-bg/95 backdrop-blur-md pb-[env(safe-area-inset-bottom)]"
+        >
+          <div className="grid h-[62px] grid-cols-5">
+            {PHONE_TAB_IDS.map((id) => {
+              const item = NAV_ITEMS.find((n) => n.id === id) ?? NAV_ITEMS[0];
+              const Icon = id === "checker" ? ShoppingCart : item.icon;
+              const isActive = activeTab === id;
+              return (
+                <button
+                  key={id}
+                  type="button"
+                  data-mobile-tab={id}
+                  onClick={() => goToTab(id)}
+                  aria-current={isActive ? "page" : undefined}
+                  aria-label={item.label}
+                  className={`cursor-pointer max-lg:min-h-11 relative flex flex-col items-center justify-center gap-1 transition-colors focus-visible:outline-2 focus-visible:outline-offset-[-4px] focus-visible:outline-bt-red ${
+                    isActive ? "text-white" : "text-bt-muted"
+                  }`}
+                >
+                  {isActive && (
+                    <span aria-hidden="true" className="absolute inset-x-3 top-0 h-[3px] bg-bt-red" />
+                  )}
+                  <Icon className={`h-5 w-5 ${isActive ? "text-bt-red" : ""}`} />
+                  <span className="font-condensed text-[13px] font-bold uppercase leading-none tracking-wider">
+                    {item.short}
+                  </span>
+                </button>
+              );
+            })}
+            <button
+              type="button"
+              data-mobile-more
+              onClick={() => setPhoneSheet("more")}
+              aria-haspopup="dialog"
+              aria-label="More sections and family tools"
+              className={`cursor-pointer max-lg:min-h-11 relative flex flex-col items-center justify-center gap-1 transition-colors focus-visible:outline-2 focus-visible:outline-offset-[-4px] focus-visible:outline-bt-red ${
+                moreTabActive ? "text-white" : "text-bt-muted"
+              }`}
+            >
+              {moreTabActive && (
+                <span aria-hidden="true" className="absolute inset-x-3 top-0 h-[3px] bg-bt-red" />
+              )}
+              <MoreHorizontal className={`h-5 w-5 ${moreTabActive ? "text-bt-red" : ""}`} />
+              <span className="font-condensed text-[13px] font-bold uppercase leading-none tracking-wider">
+                {moreTabActive ? activeNav.short : "More"}
+              </span>
+            </button>
+          </div>
+        </nav>
+      )}
+
+      {isPhone && phoneSheet === "more" && (
+        <PhoneSheet title="More" onClose={closePhoneSheet}>
+          <div className="space-y-5">
+            <div className="grid grid-cols-1 gap-2">
+              {NAV_ITEMS.filter((item) => !PHONE_TAB_IDS.includes(item.id)).map((item) => {
+                const Icon = item.icon;
+                const isActive = activeTab === item.id;
+                return (
+                  <button
+                    key={item.id}
+                    type="button"
+                    data-sheet-tab={item.id}
+                    onClick={() => goToTab(item.id)}
+                    aria-current={isActive ? "page" : undefined}
+                    className={`cursor-pointer flex min-h-12 items-center gap-3 border px-3.5 text-left transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-bt-red ${
+                      isActive
+                        ? "border-bt-red bg-bt-elevated text-white"
+                        : "border-bt-border bg-bt-bg/60 text-bt-muted"
+                    }`}
+                  >
+                    <Icon className={`h-5 w-5 shrink-0 ${isActive ? "text-bt-red" : ""}`} />
+                    <span className="flex-1 font-condensed text-base font-bold uppercase tracking-wider">
+                      {item.label}
+                    </span>
+                    {item.id === "history" && snapshots.length > 0 && (
+                      <span className="border border-bt-border bg-bt-bg px-1.5 py-0.5 font-sans text-xs text-white">
+                        {snapshots.length}
+                      </span>
+                    )}
+                    <ChevronRight className="h-4 w-4 shrink-0 text-bt-dim" />
+                  </button>
+                );
+              })}
+            </div>
+            <div className="space-y-1">
+              <p className="font-sans text-xs font-medium text-bt-muted">Your family</p>
+              <div className="space-y-4">{renderFamilyRail(closePhoneSheet)}</div>
+            </div>
+          </div>
+        </PhoneSheet>
+      )}
+
+      {isPhone && phoneSheet === "region" && (
+        <PhoneSheet title="Pricing region" onClose={closePhoneSheet}>
+          <div role="radiogroup" aria-label="Pricing region" className="grid grid-cols-1 gap-2">
+            {(Object.keys(STEAM_REGIONS) as SteamRegion[]).map((code) => {
+              const info = STEAM_REGIONS[code];
+              const selected = code === region;
+              return (
+                <button
+                  key={code}
+                  type="button"
+                  role="radio"
+                  aria-checked={selected}
+                  onClick={() => {
+                    if (!selected) handleRegionChange(code);
+                    closePhoneSheet();
+                  }}
+                  className={`cursor-pointer flex min-h-12 items-center gap-3 border px-3.5 text-left focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-bt-red ${
+                    selected
+                      ? "border-bt-red bg-bt-red/15 text-white"
+                      : "border-bt-border bg-bt-bg/60 text-bt-muted"
+                  }`}
+                >
+                  <span className="w-12 shrink-0 font-mono text-sm font-medium text-white">
+                    {info.symbol} {info.currency}
+                  </span>
+                  <span className="flex-1 font-sans text-sm">{info.label}</span>
+                  {selected && <Check className="h-4 w-4 shrink-0 text-bt-red" />}
+                </button>
+              );
+            })}
+          </div>
+        </PhoneSheet>
+      )}
+
+      {isPhone && phoneSheet === "menu" && (
+        <PhoneSheet title="Menu" onClose={closePhoneSheet}>
+          <div className="space-y-6">
+            <section className="space-y-2" aria-label="Account">
+              {steamUser ? (
+                <>
+                  <div className="flex items-center gap-3 border border-bt-border bg-bt-bg/60 p-3">
+                    {steamUser.avatarUrl ? (
+                      // eslint-disable-next-line @next/next/no-img-element
+                      <img
+                        src={steamUser.avatarUrl}
+                        alt=""
+                        width={40}
+                        height={40}
+                        className="h-10 w-10 shrink-0 object-cover border border-bt-border"
+                      />
+                    ) : (
+                      <span className="flex h-10 w-10 shrink-0 items-center justify-center border border-bt-border bg-bt-bg font-sans text-sm text-bt-muted">
+                        {(steamUser.personaName || "ST").slice(0, 2).toUpperCase()}
+                      </span>
+                    )}
+                    <div className="min-w-0 flex-1">
+                      <div className="truncate font-sans text-base font-semibold text-white">
+                        {steamUser.personaName}
+                      </div>
+                      <div className="font-sans text-xs text-bt-muted">Signed in with Steam</div>
+                    </div>
+                  </div>
+                  {canUseDiscordAuth &&
+                    (discordLink ? (
+                      <div className="flex min-h-12 items-center gap-3 border border-bt-border bg-bt-bg/60 pl-3">
+                        <DiscordMark className="h-5 w-5 shrink-0 text-[#5865F2]" />
+                        <span className="min-w-0 flex-1 truncate font-sans text-sm text-[#AAB4FF]">
+                          {discordLink.discordUsername
+                            ? `Linked to @${discordLink.discordUsername}`
+                            : "Discord linked"}
+                        </span>
+                        <button
+                          type="button"
+                          onClick={() => {
+                            void handleDiscordUnlink();
+                          }}
+                          disabled={unlinkingDiscord}
+                          className="cursor-pointer inline-flex min-h-12 items-center gap-1.5 border-l border-bt-border px-3.5 font-sans text-sm text-bt-muted disabled:opacity-50"
+                        >
+                          {unlinkingDiscord ? (
+                            <Loader2 className="h-4 w-4 animate-spin" />
+                          ) : (
+                            <Unlink className="h-4 w-4" />
+                          )}
+                          Unlink
+                        </button>
+                      </div>
+                    ) : (
+                      <a
+                        href="/api/auth/discord"
+                        data-keep-white="true"
+                        className="flex min-h-12 items-center justify-center gap-2 bg-[#5865F2] px-3.5 font-condensed text-sm font-bold uppercase tracking-wider text-white"
+                      >
+                        <DiscordMark className="h-5 w-5 shrink-0" />
+                        Link Discord
+                      </a>
+                    ))}
+                  <button
+                    type="button"
+                    onClick={() => {
+                      void handleSteamSignOut();
+                      closePhoneSheet();
+                    }}
+                    disabled={signingOut}
+                    className="cursor-pointer flex w-full min-h-12 items-center justify-center gap-2 border border-bt-border bg-bt-bg/60 px-3.5 font-condensed text-sm font-bold uppercase tracking-wider text-bt-muted disabled:opacity-50"
+                  >
+                    {signingOut ? (
+                      <Loader2 className="h-4 w-4 animate-spin" />
+                    ) : (
+                      <LogOut className="h-4 w-4" />
+                    )}
+                    Sign out
+                  </button>
+                </>
+              ) : hasApiKey ? (
+                <>
+                  <a
+                    href="/api/auth/steam"
+                    onClick={(e) => {
+                      void handleDiscordSteamSignIn(e);
+                    }}
+                    className="flex min-h-12 items-center justify-center gap-2 border border-bt-border bg-bt-elevated px-3.5 font-condensed text-base font-bold uppercase tracking-wider text-white"
+                  >
+                    <LogIn className="h-5 w-5 text-bt-red" />
+                    Sign in with Steam
+                  </a>
+                  {canUseDiscordAuth && (
+                    <a
+                      href="/api/auth/discord"
+                      data-keep-white="true"
+                      className="flex min-h-12 items-center justify-center gap-2 bg-[#5865F2] px-3.5 font-condensed text-base font-bold uppercase tracking-wider text-white"
+                    >
+                      <DiscordMark className="h-5 w-5 shrink-0" />
+                      Sign in with Discord
+                    </a>
+                  )}
+                  <p className="font-sans text-xs text-bt-muted">
+                    Signing in saves your family so everyone sees the same board.
+                  </p>
+                </>
+              ) : null}
+            </section>
+
+            <section className="grid grid-cols-1 gap-2" aria-label="Shortcuts">
+              <Link
+                href={
+                  activeSavedFamily
+                    ? `/wrapped?mode=family&slug=${encodeURIComponent(activeSavedFamily.slug)}`
+                    : "/wrapped"
+                }
+                className="flex min-h-12 items-center gap-3 border border-amber-500/50 bg-bt-bg/60 px-3.5 font-condensed text-base font-bold uppercase tracking-wider text-white"
+              >
+                <Sparkles className="h-5 w-5 text-amber-400" />
+                <span className="flex-1">2026 Wrapped</span>
+                <ChevronRight className="h-4 w-4 text-bt-dim" />
+              </Link>
+              {hasActiveRoster && !showStartScreen && (
+                <button
+                  type="button"
+                  onClick={() => setPhoneSheet("region")}
+                  className="cursor-pointer flex min-h-12 items-center gap-3 border border-bt-border bg-bt-bg/60 px-3.5 text-left"
+                >
+                  <Globe className="h-5 w-5 text-bt-red" />
+                  <span className="flex-1 font-condensed text-base font-bold uppercase tracking-wider text-white">
+                    Pricing region
+                  </span>
+                  <span className="font-sans text-sm text-bt-muted">{activeRegion.currency}</span>
+                  <ChevronRight className="h-4 w-4 text-bt-dim" />
+                </button>
+              )}
+            </section>
+
+            <section className="space-y-2" aria-label="Theme">
+              <div className="flex items-center justify-between gap-2">
+                <p className="inline-flex items-center gap-1.5 font-sans text-xs font-medium text-bt-muted">
+                  <Palette className="h-3.5 w-3.5 text-bt-red" /> Theme
+                </p>
+                {showDashboard && (
+                  <button
+                    type="button"
+                    onClick={() => goToTab("themes")}
+                    className="cursor-pointer inline-flex min-h-11 items-center gap-1 font-sans text-sm text-bt-red"
+                  >
+                    Themes studio <ChevronRight className="h-4 w-4" />
+                  </button>
+                )}
+              </div>
+              <ThemeSwatchList />
+            </section>
+          </div>
+        </PhoneSheet>
+      )}
 
       <MemberEditorModal
         key={`${editorOpen}-${members.length}-${waitlist.length}-${lockedSlots.length}`}
