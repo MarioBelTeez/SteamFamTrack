@@ -29,6 +29,33 @@ export function canRemoveCartItem(
   return Boolean(viewer.steamId64) && item.addedBySteamId64 === viewer.steamId64;
 }
 
+/** One copy of a game in the cart. Without an adder it means every copy of that game. */
+export interface CartCopy {
+  appid: number;
+  addedBySteamId64?: string;
+}
+
+/** Several members can each have a copy of the same game, so a copy is the game plus its adder. */
+export function cartItemKey(item: FamilyCartItem): string {
+  return `${item.game.appid}:${item.addedBySteamId64 ?? ""}`;
+}
+
+/**
+ * Whether the item is this person's own copy. Items saved without an account match by name,
+ * or always when the person has no account either (a signed-out cart has a single user).
+ */
+export function isAddedBy(
+  item: Pick<FamilyCartItem, "addedBySteamId64" | "addedByName">,
+  actorKey?: string,
+  actorName?: string
+): boolean {
+  const itemKey = item.addedBySteamId64?.trim();
+  if (itemKey) return itemKey === actorKey;
+  if (!actorKey) return true;
+  const name = actorName?.trim().toLowerCase();
+  return Boolean(name) && item.addedByName.trim().toLowerCase() === name;
+}
+
 const STEAM_IMAGE_HOSTS = ["steamstatic.com", "steampowered.com", "akamaihd.net"];
 
 function hostOf(value: string): string | null {
@@ -107,13 +134,53 @@ export function parseCartMutation(
   return game ? { game, inCart: body.inCart } : null;
 }
 
-/** Drops only the listed games, so ones added by someone else meanwhile stay. */
-export function removeCartAppids(
+/** Drops only the listed copies, so ones added by someone else meanwhile stay. */
+export function removeCartCopies(
   items: FamilyCartItem[],
-  appids: number[]
+  copies: readonly CartCopy[]
 ): FamilyCartItem[] {
-  const drop = new Set(appids);
-  return items.filter((item) => !drop.has(item.game.appid));
+  return items.filter(
+    (item) =>
+      !copies.some(
+        (copy) =>
+          copy.appid === item.game.appid &&
+          (!copy.addedBySteamId64 || copy.addedBySteamId64 === item.addedBySteamId64)
+      )
+  );
+}
+
+function isAppid(value: unknown): value is number {
+  return typeof value === "number" && Number.isInteger(value) && value > 0;
+}
+
+/**
+ * Reads which copies to remove: `copies` (game plus adder), or a plain `appids` list, which
+ * means every copy of those games. Null when the request is malformed.
+ */
+export function parseCartCopies(raw: unknown): CartCopy[] | null {
+  if (!raw || typeof raw !== "object") return null;
+  const body = raw as { copies?: unknown; appids?: unknown };
+  const list = body.copies ?? body.appids;
+  if (!Array.isArray(list) || list.length > CART_MAX_ITEMS) return null;
+  const copies: CartCopy[] = [];
+  for (const value of list) {
+    if (body.copies === undefined) {
+      if (!isAppid(value)) return null;
+      copies.push({ appid: value });
+      continue;
+    }
+    if (!value || typeof value !== "object") return null;
+    const { appid, addedBySteamId64 } = value as Record<string, unknown>;
+    if (!isAppid(appid)) return null;
+    if (addedBySteamId64 === undefined) {
+      copies.push({ appid });
+    } else if (typeof addedBySteamId64 === "string" && /^\d{17}$/.test(addedBySteamId64)) {
+      copies.push({ appid, addedBySteamId64 });
+    } else {
+      return null;
+    }
+  }
+  return copies;
 }
 
 function toCartItem(value: unknown): FamilyCartItem | null {
@@ -141,21 +208,22 @@ function toCartItem(value: unknown): FamilyCartItem | null {
     : { game, addedByName: item.addedByName, addedAt: item.addedAt };
 }
 
-/** Keeps valid entries only, one per appid, capped at CART_MAX_ITEMS. */
+/** Keeps valid entries only, one copy of a game per adder, capped at CART_MAX_ITEMS. */
 export function parseCartItems(raw: unknown): FamilyCartItem[] {
   if (!Array.isArray(raw)) return [];
-  const seen = new Set<number>();
+  const seen = new Set<string>();
   const items: FamilyCartItem[] = [];
   for (const value of raw) {
     const entry = toCartItem(value);
-    if (!entry || seen.has(entry.game.appid)) continue;
-    seen.add(entry.game.appid);
+    if (!entry || seen.has(cartItemKey(entry))) continue;
+    seen.add(cartItemKey(entry));
     items.push(entry);
     if (items.length === CART_MAX_ITEMS) break;
   }
   return items;
 }
 
+/** Adds this person's copy of the game, or takes it out. Other people's copies never change. */
 export function toggleCartItem(
   items: FamilyCartItem[],
   game: EnrichedStoreGame,
@@ -163,12 +231,11 @@ export function toggleCartItem(
   now: string = new Date().toISOString(),
   addedBySteamId64?: string
 ): { items: FamilyCartItem[]; added: boolean; rejected?: "full" } {
-  if (items.some((item) => item.game.appid === game.appid)) {
-    return {
-      items: items.filter((item) => item.game.appid !== game.appid),
-      added: false,
-    };
-  }
+  const own = items.find(
+    (item) =>
+      item.game.appid === game.appid && isAddedBy(item, addedBySteamId64, addedByName)
+  );
+  if (own) return { items: items.filter((item) => item !== own), added: false };
   if (items.length >= CART_MAX_ITEMS) {
     return { items, added: false, rejected: "full" };
   }

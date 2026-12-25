@@ -1,4 +1,4 @@
-import type { FamilyCartItem } from "./family-cart";
+import { isAddedBy, type FamilyCartItem } from "./family-cart.ts";
 import type { EnrichedStoreGame } from "./steam-check";
 
 /**
@@ -308,16 +308,8 @@ export function memberUsedCents(
 ): { usedCents: number; itemCount: number } {
   let usedCents = 0;
   let itemCount = 0;
-  const normalizedFallback = fallbackName?.trim().toLowerCase();
   for (const item of items) {
-    const itemKey = item.addedBySteamId64?.trim();
-    const matched = itemKey
-      ? itemKey === actorKey
-      : Boolean(
-          normalizedFallback &&
-            item.addedByName.trim().toLowerCase() === normalizedFallback
-        );
-    if (!matched) continue;
+    if (!isAddedBy(item, actorKey, fallbackName)) continue;
     usedCents += itemPriceCents(item.game);
     itemCount += 1;
   }
@@ -336,8 +328,14 @@ export function canAddGameUnderBudget(
   fallbackName?: string
 ): BudgetCheckResult {
   if (!hasActiveBudgets(budgets)) return { allowed: true };
-  // Already in cart -> no additional cost.
-  if (items.some((item) => item.game.appid === game.appid)) {
+  // Their own copy is already in the cart -> no additional cost. Someone else's copy doesn't
+  // count: a second copy is charged to whoever adds it.
+  if (
+    items.some(
+      (item) =>
+        item.game.appid === game.appid && isAddedBy(item, actorKey, fallbackName)
+    )
+  ) {
     return { allowed: true };
   }
   const priceCents = itemPriceCents(game);
@@ -387,7 +385,7 @@ export interface GameBudgetBlock {
 
 /**
  * The browse lists' view of `canAddGameUnderBudget`: null when `actorKey` may pick `game`
- * (including games already in the cart, free games and carts without budgets), otherwise
+ * (including games they already have in the cart, free games and carts without budgets), otherwise
  * the reason. Same rule as the add itself, so a greyed-out game is exactly one whose add
  * would be refused.
  */

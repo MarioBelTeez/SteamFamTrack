@@ -10,9 +10,10 @@ import {
 } from "@/lib/family-access";
 import {
   canEditFamilyCart,
-  canRemoveCartItem,
   CART_MAX_ITEMS,
+  parseCartCopies,
   parseCartMutation,
+  type CartCopy,
 } from "@/lib/family-cart";
 import {
   clearCartBudgets,
@@ -154,7 +155,8 @@ export async function PUT(req: NextRequest, context: RouteContext) {
   }
 
   try {
-    // Who the pick is recorded as added by (and whose 50% cap it counts against).
+    // Whose copy this is: who an add is recorded as (and whose 50% cap it counts against),
+    // or whose copy to take out.
     let actor = { steamId64: access.steamId64, name: access.personaName };
     if (mutation.inCart) {
       const [currentItems, budgets, members] = await Promise.all([
@@ -181,23 +183,18 @@ export async function PUT(req: NextRequest, context: RouteContext) {
         );
       }
       actor = { steamId64: decision.steamId64, name: decision.name };
-    } else if (access.userRole !== "owner") {
-      const existing = (await listCartItems(access.db, access.familyId)).find(
-        (item) => item.game.appid === mutation.game.appid
-      );
-      if (
-        existing &&
-        !canRemoveCartItem(existing, { steamId64: access.steamId64, isOwner: false })
-      ) {
+    } else if (pickedFor.steamId64 && pickedFor.steamId64 !== access.steamId64) {
+      if (access.userRole !== "owner") {
         // 409, not 403: the cart screen reads 403 as "no access" and leaves the shared cart.
         return NextResponse.json(
           {
-            error: `${existing.addedByName} added this game. Only they or the family owner can remove it.`,
+            error: "Only the member who added this game or the family owner can remove it.",
             rejected: "not-yours",
           },
           { status: 409 }
         );
       }
+      actor = { steamId64: pickedFor.steamId64, name: "" };
     }
 
     const result = await setCartRow(
@@ -206,8 +203,7 @@ export async function PUT(req: NextRequest, context: RouteContext) {
       mutation.game,
       mutation.inCart,
       actor.steamId64,
-      actor.name,
-      access.userRole === "owner" ? undefined : access.steamId64
+      actor.name
     );
     if (result.rejected === "full") {
       return NextResponse.json(
@@ -302,37 +298,33 @@ export async function DELETE(req: NextRequest, context: RouteContext) {
   const limited = rateLimited(access.steamId64, slug);
   if (limited) return limited;
 
-  // No body clears the cart; a body with `appids` removes only those games. Either way members
+  // No body clears the cart; a body with `copies` removes only those. Either way members
   // only take out games they added, and the owner can take out any. The one exception is
   // `claimed`: saving a spin's result takes the claimed games out for whoever added them.
-  let appids: number[] | undefined;
+  let copies: CartCopy[] | undefined;
   let claimed = false;
   const text = await req.text().catch(() => "");
   if (text.trim()) {
-    let parsed: { appids?: unknown; claimed?: unknown } | null = null;
+    let parsed: { claimed?: unknown } | null = null;
     try {
-      parsed = JSON.parse(text) as { appids?: unknown; claimed?: unknown };
+      parsed = JSON.parse(text) as { claimed?: unknown };
     } catch {
       parsed = null;
     }
-    const list = parsed?.appids;
-    if (
-      !Array.isArray(list) ||
-      list.length > CART_MAX_ITEMS ||
-      !list.every((id) => typeof id === "number" && Number.isInteger(id) && id > 0)
-    ) {
+    const list = parseCartCopies(parsed);
+    if (!list) {
       return NextResponse.json(
         { error: "Send a list of game ids to remove." },
         { status: 400 }
       );
     }
-    appids = list as number[];
+    copies = list;
     claimed = parsed?.claimed === true;
   }
 
   try {
     await removeCartRows(access.db, access.familyId, {
-      appids,
+      copies,
       onlyAddedBy:
         access.userRole === "owner" || claimed ? undefined : access.steamId64,
     });

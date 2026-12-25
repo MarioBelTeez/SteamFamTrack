@@ -13,10 +13,13 @@ import {
 import {
   canEditFamilyCart,
   canRemoveCartItem,
+  cartItemKey,
   CART_MAX_ITEMS,
+  isAddedBy,
   parseCartItems,
-  removeCartAppids,
+  removeCartCopies,
   toggleCartItem,
+  type CartCopy,
   type FamilyCartItem,
 } from "@/lib/family-cart";
 import type { EnrichedStoreGame } from "@/lib/steam-check";
@@ -107,13 +110,14 @@ export function useFamilyCart(opts: {
   budgetRejectTick: number;
   clearError: () => void;
   /**
-   * Adds or removes a game. Shared carts charge the signed-in user; `actor` is only for a
+   * Adds or removes one person's own copy of a game; other members' copies stay. Shared carts charge the signed-in user; `actor` is only for a
    * local cart ("adding as") or the owner adding for a member who isn't signed in.
    */
   toggle: (game: EnrichedStoreGame, actor?: { key?: string; name?: string }) => void;
-  remove: (appid: number) => void;
-  /** Takes out a spin's claimed games, whoever added them, leaving anything added meanwhile. */
-  removeClaimed: (appids: number[]) => void;
+  /** Takes out exactly this copy. */
+  remove: (item: FamilyCartItem) => void;
+  /** Takes out a spin's claimed copies, whoever added them, leaving anything added meanwhile. */
+  removeClaimed: (copies: CartCopy[]) => void;
   /** Whether this viewer may take the game out (members: their own; owner and local: any). */
   canRemove: (item: FamilyCartItem) => boolean;
   /** Takes out every game this viewer may remove. */
@@ -329,20 +333,44 @@ export function useFamilyCart(opts: {
     [shared, userSteamId64, isOwner]
   );
 
-  const toggle = useCallback(
-    (game: EnrichedStoreGame, actor?: { key?: string; name?: string }) => {
-      const existing = itemsRef.current.find(
-        (item) => item.game.appid === game.appid
-      );
-      const alreadyInCart = Boolean(existing);
-      if (existing && !canRemove(existing)) {
+  const remove = useCallback(
+    (item: FamilyCartItem) => {
+      if (!canRemove(item)) {
         setError(
-          `${existing.addedByName} added this game. Only they or the family owner can remove it.`
+          `${item.addedByName} added this game. Only they or the family owner can remove it.`
         );
         return;
       }
+      setError(null);
+      versionRef.current += 1;
+      const key = cartItemKey(item);
+      commit(itemsRef.current.filter((entry) => cartItemKey(entry) !== key));
+      if (shared) {
+        void send({
+          method: "PUT",
+          body: JSON.stringify({
+            game: item.game,
+            inCart: false,
+            pickedForSteamId64: item.addedBySteamId64,
+          }),
+        });
+      } else saveLocal(itemsRef.current);
+    },
+    [shared, canRemove, commit, send]
+  );
+
+  const toggle = useCallback(
+    (game: EnrichedStoreGame, actor?: { key?: string; name?: string }) => {
       const effectiveKey = actor?.key ?? userSteamId64 ?? "";
       const effectiveName = actor?.name ?? userName ?? "Someone";
+      const own = itemsRef.current.find(
+        (item) =>
+          item.game.appid === game.appid && isAddedBy(item, effectiveKey, effectiveName)
+      );
+      if (own) {
+        remove(own);
+        return;
+      }
       const whose = actor ? `${effectiveName}'s` : "your";
 
       // Shared cart, picking as yourself: the pick follows the login, so there must be one
@@ -351,7 +379,6 @@ export function useFamilyCart(opts: {
         shared &&
         enforceBudgetCap &&
         !actor &&
-        !alreadyInCart &&
         hasActiveBudgets(budgetsRef.current) &&
         itemPriceCents(game) > 0
       ) {
@@ -368,7 +395,7 @@ export function useFamilyCart(opts: {
         }
       }
 
-      if (enforceBudgetCap && !alreadyInCart && effectiveKey) {
+      if (enforceBudgetCap && effectiveKey) {
         const check = canAddGameUnderBudget(
           itemsRef.current,
           budgetsRef.current,
@@ -408,11 +435,9 @@ export function useFamilyCart(opts: {
       versionRef.current += 1;
       commit(next.items);
       if (shared) {
-        // Say what we want (in or out), not "flip it": the server's copy may differ from ours.
         // The server charges the signed-in user; only the owner names someone else (a member
         // who isn't signed in), and the server refuses that from anyone else.
         const pickedForSteamId64 =
-          next.added &&
           actor?.key &&
           /^\d{17}$/.test(actor.key) &&
           actor.key !== userSteamId64
@@ -420,7 +445,7 @@ export function useFamilyCart(opts: {
             : undefined;
         void send({
           method: "PUT",
-          body: JSON.stringify({ game, inCart: next.added, pickedForSteamId64 }),
+          body: JSON.stringify({ game, inCart: true, pickedForSteamId64 }),
         });
       } else saveLocal(next.items);
     },
@@ -432,7 +457,7 @@ export function useFamilyCart(opts: {
       enforceBudgetCap,
       userOnRoster,
       isOwner,
-      canRemove,
+      remove,
       commit,
       send,
     ]
@@ -526,23 +551,15 @@ export function useFamilyCart(opts: {
   }, [shared, commitBudgets, send]);
 
   const removeClaimed = useCallback(
-    (appids: number[]) => {
-      if (appids.length === 0) return;
+    (copies: CartCopy[]) => {
+      if (copies.length === 0) return;
       setError(null);
       versionRef.current += 1;
-      commit(removeCartAppids(itemsRef.current, appids));
-      if (shared) void send({ method: "DELETE", body: JSON.stringify({ appids, claimed: true }) });
+      commit(removeCartCopies(itemsRef.current, copies));
+      if (shared) void send({ method: "DELETE", body: JSON.stringify({ copies, claimed: true }) });
       else saveLocal(itemsRef.current);
     },
     [shared, commit, send]
-  );
-
-  const remove = useCallback(
-    (appid: number) => {
-      const current = itemsRef.current.find((item) => item.game.appid === appid);
-      if (current) toggle(current.game);
-    },
-    [toggle]
   );
 
   const clear = useCallback(() => {

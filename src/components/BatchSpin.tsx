@@ -13,7 +13,7 @@ import {
   Trash2,
   X,
 } from "lucide-react";
-import type { EnrichedStoreGame } from "@/lib/steam-check";
+import { cartItemKey, type FamilyCartItem } from "@/lib/family-cart";
 import {
   summarizeBatch,
   type BatchAssignment,
@@ -95,7 +95,7 @@ function allowanceOf(a: CartBarAllowance, currency: string): string {
 }
 
 export function CartBar({
-  cart,
+  items,
   currency,
   canSpin,
   allowances,
@@ -108,12 +108,12 @@ export function CartBar({
   spinLabel = "Spin all",
   onClear,
   clearLabel = "Clear",
-  lockedAppids,
+  isLocked,
   onRemove,
   onSpin,
   onOpenCart,
 }: {
-  cart: EnrichedStoreGame[];
+  items: FamilyCartItem[];
   currency: string;
   canSpin: boolean;
   /** Each member's own remaining 50% allowance (no pooled cap: caps are per member). */
@@ -133,17 +133,17 @@ export function CartBar({
   onClear?: () => void;
   clearLabel?: string;
   /** Games someone else added, which this viewer may not remove. */
-  lockedAppids?: ReadonlySet<number>;
-  onRemove: (appid: number) => void;
+  isLocked: (item: FamilyCartItem) => boolean;
+  onRemove: (item: FamilyCartItem) => void;
   onSpin: () => void;
   /** Phones: tapping the count opens the full cart list (the thumbnail strip is hidden there). */
   onOpenCart?: () => void;
 }) {
-  const totalCents = cart.reduce(
-    (sum, g) => sum + (g.isFree ? 0 : g.finalPriceCents),
+  const totalCents = items.reduce(
+    (sum, { game: g }) => sum + (g.isFree ? 0 : g.finalPriceCents),
     0
   );
-  if (cart.length === 0) return null;
+  if (items.length === 0) return null;
 
   const self = allowances?.find((a) => a.key === selfKey);
   const others = allowances?.filter((a) => a.key !== selfKey) ?? [];
@@ -169,13 +169,13 @@ export function CartBar({
             type="button"
             onClick={onOpenCart}
             disabled={!onOpenCart}
-            aria-label={`${cart.length} ${cart.length === 1 ? "game" : "games"} in cart, ${formatMoney(totalCents, currency)} total. Open cart`}
+            aria-label={`${items.length} ${items.length === 1 ? "game" : "games"} in cart, ${formatMoney(totalCents, currency)} total. Open cart`}
             className="lg:hidden flex min-h-11 min-w-0 flex-1 items-center gap-2.5 text-left cursor-pointer disabled:cursor-default"
           >
             <ShoppingCart className="h-5 w-5 text-bt-red shrink-0" />
             <span className="min-w-0 leading-tight">
               <span className="block font-display text-lg text-white tracking-wide">
-                {cart.length} {cart.length === 1 ? "GAME" : "GAMES"}
+                {items.length} {items.length === 1 ? "GAME" : "GAMES"}
               </span>
               <span
                 key={budgetRejectTick > 0 ? `pbar-${budgetRejectTick}` : "pbar-0"}
@@ -191,7 +191,7 @@ export function CartBar({
             <ShoppingCart className="h-5 w-5 text-bt-red shrink-0" />
             <div className="leading-tight">
               <div className="font-display text-lg text-white tracking-wide">
-                {cart.length} {cart.length === 1 ? "GAME" : "GAMES"}
+                {items.length} {items.length === 1 ? "GAME" : "GAMES"}
               </div>
               <div
                 key={budgetRejectTick > 0 ? `bar-${budgetRejectTick}` : "bar-0"}
@@ -205,21 +205,20 @@ export function CartBar({
           </div>
 
           <ul className="max-lg:hidden flex flex-1 min-w-0 items-center gap-1.5 overflow-x-auto py-0.5">
-            {cart.map((g) => (
-              <li key={g.appid} className="relative shrink-0 group/chip">
+            {items.map((item) => {
+              const g = item.game;
+              const locked = isLocked(item);
+              return (
+              <li key={cartItemKey(item)} className="relative shrink-0 group/chip">
                 <button
                   type="button"
-                  onClick={() => onRemove(g.appid)}
-                  disabled={lockedAppids?.has(g.appid)}
-                  title={
-                    lockedAppids?.has(g.appid)
-                      ? `${g.name} (added by someone else)`
-                      : `Remove ${g.name}`
-                  }
+                  onClick={() => onRemove(item)}
+                  disabled={locked}
+                  title={`${locked ? "" : "Remove "}${g.name} (added by ${item.addedByName})`}
                   aria-label={
-                    lockedAppids?.has(g.appid)
-                      ? `${g.name}, added by someone else`
-                      : `Remove ${g.name} from cart`
+                    locked
+                      ? `${g.name}, added by ${item.addedByName}`
+                      : `Remove ${g.name} from cart, added by ${item.addedByName}`
                   }
                   className="block h-9 w-[77px] overflow-hidden border border-bt-border bg-bt-bg cursor-pointer disabled:cursor-default focus-visible:outline-2 focus-visible:outline-bt-red"
                 >
@@ -229,14 +228,15 @@ export function CartBar({
                   ) : (
                     <Gamepad2 className="m-auto h-4 w-4 text-bt-dim" />
                   )}
-                  {!lockedAppids?.has(g.appid) && (
+                  {!locked && (
                     <span className="absolute inset-0 hidden items-center justify-center bg-black/70 group-hover/chip:flex">
                       <X className="h-4 w-4 text-white" />
                     </span>
                   )}
                 </button>
               </li>
-            ))}
+              );
+            })}
           </ul>
 
           <div className="flex items-center gap-2 ml-auto">
@@ -655,7 +655,7 @@ export function BatchSpinModal({
           <div className="overflow-y-auto px-5 py-4 space-y-5">
             {!done && current?.memberId && (
               <WheelStage
-                key={current.appid}
+                key={`${spinKey ?? ""}-${stage}`}
                 assignment={current}
                 gameNumber={stage + 1}
                 gameCount={assignments.length}
@@ -676,12 +676,12 @@ export function BatchSpinModal({
 
             {done && (
             <ol className="space-y-2" aria-live="polite">
-              {assignments.map((a) => {
+              {assignments.map((a, i) => {
                 const winner = a.memberId ? people.get(a.memberId) : undefined;
                 const odds = a.memberId ? a.odds[a.memberId] : undefined;
                 return (
                   <li
-                    key={a.appid}
+                    key={`${a.appid}-${i}`}
                     className={`flex items-center gap-3 border px-2.5 py-2 transition-colors ${
                       winner
                         ? "border-bt-red/50 bg-bt-red/[0.07]"

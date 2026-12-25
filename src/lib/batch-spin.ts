@@ -13,6 +13,8 @@ export interface BatchGame {
   priceCents: number;
   /** Member IDs that already own the game. */
   ownerIds: string[];
+  /** Who put this copy in the cart; the same game can be in there once per member. */
+  addedBy?: string;
 }
 
 export interface BatchMember {
@@ -37,6 +39,7 @@ export interface BatchAssignment {
   /** Odds (0..1) each eligible member had for this game, by member ID. */
   odds: Record<string, number>;
   skipReason?: BatchSkipReason;
+  addedBy?: string;
 }
 
 export interface BatchPersonSummary {
@@ -100,15 +103,26 @@ export function spinBatch(
     .sort((x, y) => y.g.priceCents - x.g.priceCents || x.i - y.i)
     .map(({ g }) => g);
 
+  // Nobody can own a game twice, so each further copy goes to someone who hasn't won one.
+  const winnersByAppid = new Map<number, Set<string>>();
+
   return ordered.map((g) => {
-    const base = { appid: g.appid, name: g.name, priceCents: g.priceCents };
+    const base = {
+      appid: g.appid,
+      name: g.name,
+      priceCents: g.priceCents,
+      ...(g.addedBy ? { addedBy: g.addedBy } : {}),
+    };
     if (members.length === 0) {
       return { ...base, memberId: null, odds: {}, skipReason: "no-members" as const };
     }
     const owners = new Set(g.ownerIds);
-    const eligible = options.excludeOwners
-      ? members.filter((m) => !owners.has(m.memberId))
-      : members;
+    const winners = winnersByAppid.get(g.appid) ?? new Set<string>();
+    winnersByAppid.set(g.appid, winners);
+    const eligible = members.filter(
+      (m) =>
+        !winners.has(m.memberId) && !(options.excludeOwners && owners.has(m.memberId))
+    );
     if (eligible.length === 0) {
       return { ...base, memberId: null, odds: {}, skipReason: "everyone-owns" as const };
     }
@@ -124,6 +138,7 @@ export function spinBatch(
       }
     }
     deltas[winner.memberId] += g.priceCents / 100;
+    winners.add(winner.memberId);
     return { ...base, memberId: winner.memberId, odds };
   });
 }

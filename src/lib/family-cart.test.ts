@@ -6,9 +6,11 @@ const {
   canEditFamilyCart,
   canRemoveCartItem,
   normalizeGame,
+  isAddedBy,
+  parseCartCopies,
   parseCartItems,
   parseCartMutation,
-  removeCartAppids,
+  removeCartCopies,
   toggleCartItem,
 } = (await import(`./family-cart${".ts"}`)) as typeof import("./family-cart");
 
@@ -31,6 +33,18 @@ function game(appid: number): Game {
 
 function entry(appid: number) {
   return { game: game(appid), addedByName: "Mario", addedAt: "2026-12-18T10:00:00.000Z" };
+}
+
+const ALI = "76561198000000001";
+const MARIO = "76561198000000002";
+
+function copy(appid: number, addedBySteamId64: string) {
+  return {
+    game: game(appid),
+    addedBySteamId64,
+    addedByName: addedBySteamId64 === ALI ? "Ali" : "Mario",
+    addedAt: "2026-12-18T10:00:00.000Z",
+  };
 }
 
 describe("canEditFamilyCart", () => {
@@ -77,8 +91,10 @@ describe("parseCartItems", () => {
     assert.deepEqual(parseCartItems([bad, entry(2)]), [entry(2)]);
   });
 
-  it("keeps a duplicate appid once", () => {
+  it("keeps one copy of a game per adder", () => {
     assert.equal(parseCartItems([entry(5), entry(5)]).length, 1);
+    const both = [copy(5, ALI), copy(5, MARIO)];
+    assert.deepEqual(parseCartItems([...both, copy(5, ALI)]), both);
   });
 
   it("returns an empty list for non-array input", () => {
@@ -105,6 +121,20 @@ describe("toggleCartItem", () => {
     const out = toggleCartItem([entry(7), entry(8)], game(7), "Amo");
     assert.equal(out.added, false);
     assert.deepEqual(out.items, [entry(8)]);
+  });
+
+  it("adds a second copy when only someone else has the game", () => {
+    const at = "2026-12-18T10:00:00.000Z";
+    const out = toggleCartItem([copy(7, ALI)], game(7), "Mario", at, MARIO);
+    assert.equal(out.added, true);
+    assert.deepEqual(out.items, [copy(7, ALI), copy(7, MARIO)]);
+  });
+
+  it("takes out only this person's copy", () => {
+    const both = [copy(7, ALI), copy(7, MARIO)];
+    const out = toggleCartItem(both, game(7), "Mario", undefined, MARIO);
+    assert.equal(out.added, false);
+    assert.deepEqual(out.items, [copy(7, ALI)]);
   });
 
   it("rejects a new game when the cart is full", () => {
@@ -214,13 +244,59 @@ describe("parseCartMutation", () => {
   });
 });
 
-describe("removeCartAppids", () => {
+describe("isAddedBy", () => {
+  it("matches by account, never by a shared name", () => {
+    assert.equal(isAddedBy(copy(1, ALI), ALI, "Ali"), true);
+    assert.equal(isAddedBy(copy(1, ALI), MARIO, "Ali"), false);
+    assert.equal(isAddedBy(copy(1, ALI), undefined, "Ali"), false);
+  });
+
+  it("matches an item without an account by name", () => {
+    assert.equal(isAddedBy(entry(1), MARIO, " mario "), true);
+    assert.equal(isAddedBy(entry(1), ALI, "Ali"), false);
+    assert.equal(isAddedBy(entry(1)), true);
+  });
+});
+
+describe("parseCartCopies", () => {
+  it("reads copies and the older plain list of ids", () => {
+    const copies = [{ appid: 1, addedBySteamId64: ALI }, { appid: 2 }];
+    assert.deepEqual(parseCartCopies({ copies }), copies);
+    assert.deepEqual(parseCartCopies({ appids: [1, 2] }), [{ appid: 1 }, { appid: 2 }]);
+  });
+
+  it("rejects anything malformed instead of widening the removal", () => {
+    for (const bad of [
+      null,
+      {},
+      { appids: ["1"] },
+      { copies: "all" },
+      { copies: [1] },
+      { copies: [{ appid: 0 }] },
+      { copies: [{ appid: 1, addedBySteamId64: "ali" }] },
+      { copies: [{ appid: 1, addedBySteamId64: null }] },
+      { appids: Array.from({ length: CART_MAX_ITEMS + 1 }, (_, i) => i + 1) },
+    ]) {
+      assert.equal(parseCartCopies(bad), null);
+    }
+  });
+});
+
+describe("removeCartCopies", () => {
   it("removes only the listed games and keeps ones added meanwhile", () => {
-    const out = removeCartAppids([entry(1), entry(2), entry(3)], [1, 3]);
+    const out = removeCartCopies([entry(1), entry(2), entry(3)], [{ appid: 1 }, { appid: 3 }]);
     assert.deepEqual(out, [entry(2)]);
   });
 
   it("ignores appids that are not in the cart", () => {
-    assert.deepEqual(removeCartAppids([entry(1)], [99]), [entry(1)]);
+    assert.deepEqual(removeCartCopies([entry(1)], [{ appid: 99 }]), [entry(1)]);
+  });
+
+  it("removes one member's copy, or every copy when no adder is given", () => {
+    const both = [copy(1, ALI), copy(1, MARIO)];
+    assert.deepEqual(removeCartCopies(both, [{ appid: 1, addedBySteamId64: ALI }]), [
+      copy(1, MARIO),
+    ]);
+    assert.deepEqual(removeCartCopies(both, [{ appid: 1 }]), []);
   });
 });

@@ -7,6 +7,7 @@ import {
 import {
   CART_MAX_ITEMS,
   parseCartItems,
+  type CartCopy,
   type FamilyCartItem,
 } from "./family-cart";
 import { parseSteamIdentifier } from "./steam";
@@ -14,6 +15,8 @@ import type { EnrichedStoreGame } from "./steam-check";
 
 // Database access for the shared family cart. Callers check that the signed-in user may
 // edit the family before calling; nothing here trusts an id from the request body.
+
+const UNIQUE_VIOLATION = "23505";
 
 function fail(action: string, message: string): never {
   throw new Error(`Failed to ${action}: ${message}`);
@@ -148,7 +151,8 @@ export async function clearCartBudgets(
 }
 
 /**
- * Puts the game in the cart or takes it out, as the caller asked. Asking twice gives the
+ * Puts this account's copy of the game in the cart or takes it out, as the caller asked.
+ * Other members' copies of the same game are left alone. Asking twice gives the
  * same result, so a stale screen can never flip someone else's change back.
  */
 export async function setCartRow(
@@ -157,12 +161,12 @@ export async function setCartRow(
   game: EnrichedStoreGame,
   inCart: boolean,
   steamId64: string,
-  addedByName: string,
-  /** When removing: only take the game out if this account added it. */
-  onlyAddedBy?: string
+  addedByName: string
 ): Promise<{ rejected?: "full" }> {
   if (!inCart) {
-    await removeCartRows(db, familyId, { appids: [game.appid], onlyAddedBy });
+    await removeCartRows(db, familyId, {
+      copies: [{ appid: game.appid, addedBySteamId64: steamId64 }],
+    });
     return {};
   }
 
@@ -171,6 +175,7 @@ export async function setCartRow(
     .select("appid")
     .eq("family_id", familyId)
     .eq("appid", game.appid)
+    .eq("added_by_steam_id64", steamId64)
     .maybeSingle();
   if (lookupError) fail("update the cart", lookupError.message);
   if (existing) return {};
@@ -182,33 +187,45 @@ export async function setCartRow(
   if (countError) fail("update the cart", countError.message);
   if ((count ?? 0) >= CART_MAX_ITEMS) return { rejected: "full" };
 
-  // Upsert on the primary key, so two people adding the same game at once leave one row.
-  const { error } = await db.from("family_cart_items").upsert(
-    {
-      family_id: familyId,
-      appid: game.appid,
-      game,
-      added_by_steam_id64: steamId64,
-      added_by_name: addedByName,
-    },
-    { onConflict: "family_id,appid", ignoreDuplicates: true }
-  );
-  if (error) fail("add to the cart", error.message);
+  const { error } = await db.from("family_cart_items").insert({
+    family_id: familyId,
+    appid: game.appid,
+    game,
+    added_by_steam_id64: steamId64,
+    added_by_name: addedByName,
+  });
+  // The same add sent twice at once: the copy is already there, which is what was asked for.
+  if (error && error.code !== UNIQUE_VIOLATION) fail("add to the cart", error.message);
   return {};
 }
 
 /**
- * Removes the listed games, or every game when no list is given. `onlyAddedBy` leaves games
+ * Removes the listed copies, or every game when no list is given. `onlyAddedBy` leaves games
  * someone else added alone, whatever the list says.
  */
 export async function removeCartRows(
   db: SteamFamDb,
   familyId: string,
-  { appids, onlyAddedBy }: { appids?: number[]; onlyAddedBy?: string } = {}
+  { copies, onlyAddedBy }: { copies?: readonly CartCopy[]; onlyAddedBy?: string } = {}
 ): Promise<void> {
-  let query = db.from("family_cart_items").delete().eq("family_id", familyId);
-  if (appids) query = query.in("appid", appids);
-  if (onlyAddedBy) query = query.eq("added_by_steam_id64", onlyAddedBy);
-  const { error } = await query;
-  if (error) fail("remove from the cart", error.message);
+  const remove = async (appids?: number[], addedBy?: string) => {
+    let query = db.from("family_cart_items").delete().eq("family_id", familyId);
+    if (appids) query = query.in("appid", appids);
+    if (addedBy) query = query.eq("added_by_steam_id64", addedBy);
+    if (onlyAddedBy) query = query.eq("added_by_steam_id64", onlyAddedBy);
+    const { error } = await query;
+    if (error) fail("remove from the cart", error.message);
+  };
+  if (!copies) return remove();
+
+  // One delete per adder: a copy is a game plus who added it.
+  const appidsByAdder = new Map<string | undefined, number[]>();
+  for (const { appid, addedBySteamId64 } of copies) {
+    const appids = appidsByAdder.get(addedBySteamId64);
+    if (appids) appids.push(appid);
+    else appidsByAdder.set(addedBySteamId64, [appid]);
+  }
+  await Promise.all(
+    [...appidsByAdder].map(([addedBy, appids]) => remove(appids, addedBy))
+  );
 }

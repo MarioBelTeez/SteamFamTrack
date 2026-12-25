@@ -49,6 +49,35 @@ describe("batchOdds", () => {
 });
 
 describe("spinBatch", () => {
+  it("gives copies of the same game to different people", () => {
+    for (const excludeOwners of [true, false]) {
+      for (let seed = 1; seed <= 200; seed += 1) {
+        const copies = [game(1, 500), game(1, 500), game(1, 500)];
+        const result = spinBatch(copies, members, { excludeOwners, rng: seeded(seed) });
+        assert.equal(new Set(result.map((r) => r.memberId)).size, 3);
+      }
+    }
+  });
+
+  it("leaves a copy over when everyone already has the game", () => {
+    const result = spinBatch([game(1, 500, ["a"]), game(1, 500), game(1, 500, ["a", "b", "c"])], members, {
+      excludeOwners: true,
+      rng: () => 0,
+    });
+    assert.deepEqual(
+      result.map((r) => r.memberId),
+      ["b", "a", null]
+    );
+  });
+
+  it("keeps who added each copy", () => {
+    const [a, b] = spinBatch([{ ...game(1, 500), addedBy: "x" }, game(2, 100)], members, {
+      excludeOwners: true,
+    });
+    assert.equal(a.addedBy, "x");
+    assert.equal("addedBy" in b, false);
+  });
+
   it("assigns the most expensive game first", () => {
     const games = [game(1, 999), game(2, 5999), game(3, 1999)];
     const result = spinBatch(games, members, { excludeOwners: true, rng: () => 0 });

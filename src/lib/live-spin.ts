@@ -120,6 +120,9 @@ function parseAssignment(raw: unknown): BatchAssignment | null {
       ? a.skipReason
       : undefined;
 
+  const addedBy =
+    typeof a.addedBy === "string" && /^\d{17}$/.test(a.addedBy) ? a.addedBy : undefined;
+
   return {
     appid: a.appid,
     name: a.name,
@@ -127,6 +130,7 @@ function parseAssignment(raw: unknown): BatchAssignment | null {
     memberId,
     odds,
     ...(skipReason ? { skipReason } : {}),
+    ...(addedBy ? { addedBy } : {}),
   };
 }
 

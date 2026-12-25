@@ -47,6 +47,7 @@ import {
   gameBudgetBlockLabel,
   summarizeCartBudgets,
 } from "@/lib/cart-budget";
+import { cartItemKey, isAddedBy, type FamilyCartItem } from "@/lib/family-cart";
 import { isDiscordActivityEnvironment } from "@/lib/discord-activity";
 import {
   AlertTriangle,
@@ -232,7 +233,10 @@ interface BrowseGameCardProps {
   wishedBy?: Array<{ memberId: string; name: string; steamId64: string }>;
   wishCount?: number;
   avatarById?: Map<string, string | undefined>;
+  /** The person picking already has their own copy in the cart. */
   inCart: boolean;
+  /** Other members with a copy in the cart. */
+  cartOthers?: string[];
   /** Set when this game no longer fits the picker's budget: greyed out, add disabled. */
   budgetBlock?: BrowseBudgetBlock | null;
   onInspect: (appid: number) => void;
@@ -290,6 +294,7 @@ function BrowseGameCard({
   wishCount,
   avatarById,
   inCart,
+  cartOthers = [],
   budgetBlock,
   onInspect,
   onToggleStar,
@@ -297,6 +302,18 @@ function BrowseGameCard({
 }: BrowseGameCardProps) {
   const blocked = Boolean(budgetBlock) && !inCart;
   const blockedReason = blocked && budgetBlock ? `${budgetBlock.label} (${budgetBlock.detail})` : "";
+  const cartLabel = inCart
+    ? `In cart${cartOthers.length > 0 ? ` ×${cartOthers.length + 1}` : ""}`
+    : cartOthers.length === 1
+      ? `${cartOthers[0]} added this`
+      : cartOthers.length > 1
+        ? `${cartOthers.length} added this`
+        : null;
+  const cartTitle = cartOthers.length > 0 ? `Also in the cart: ${cartOthers.join(", ")}` : undefined;
+  const addLabel =
+    cartOthers.length > 0
+      ? `Add another copy of ${game.name} to cart`
+      : `Add ${game.name} to cart`;
   return (
     <article className="relative group">
       {/* Phone: compact row with thumb-sized cart and star buttons */}
@@ -369,9 +386,13 @@ function BrowseGameCard({
                 </span>
               </div>
             )}
-            {(inCart || claim || owners.length > 0 || (typeof wishCount === "number" && wishCount > 0) || (wishedBy && wishedBy.length > 0)) && (
+            {(cartLabel || claim || owners.length > 0 || (typeof wishCount === "number" && wishCount > 0) || (wishedBy && wishedBy.length > 0)) && (
               <div className="flex flex-wrap items-center gap-1.5 font-sans text-xs">
-                {inCart && <span className="bg-white px-1.5 font-bold text-black">In cart</span>}
+                {cartLabel && (
+                  <span title={cartTitle} className="bg-white px-1.5 font-bold text-black">
+                    {cartLabel}
+                  </span>
+                )}
                 {claim && <span className="bg-bt-red px-1.5 font-bold text-white">Claimed</span>}
                 {owners.length > 0 && (
                   <span className="inline-flex items-center gap-1 text-sky-200">
@@ -406,7 +427,7 @@ function BrowseGameCard({
                 ? `Remove ${game.name} from cart`
                 : blocked
                   ? `Can't add ${game.name}: ${blockedReason}`
-                  : `Add ${game.name} to cart`
+                  : addLabel
             }
             title={blocked ? blockedReason : undefined}
             className={`flex min-h-11 flex-1 items-center justify-center cursor-pointer disabled:cursor-not-allowed disabled:text-white/30 focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-bt-red ${
@@ -461,9 +482,12 @@ function BrowseGameCard({
                   </span>
                 </span>
               )}
-              {inCart && (
-                <span className="px-2 py-0.5 bg-white text-black font-sans text-[11px] font-bold shadow">
-                  In cart
+              {cartLabel && (
+                <span
+                  title={cartTitle}
+                  className="px-2 py-0.5 bg-white text-black font-sans text-[11px] font-bold shadow"
+                >
+                  {cartLabel}
                 </span>
               )}
               {claim && (
@@ -597,9 +621,9 @@ function BrowseGameCard({
             ? `Remove ${game.name} from cart`
             : blocked
               ? `Can't add ${game.name}: ${blockedReason}`
-              : `Add ${game.name} to cart`
+              : addLabel
         }
-        title={inCart ? "Remove from the spin cart" : blocked ? blockedReason : "Add to the spin cart"}
+        title={inCart ? "Remove from the spin cart" : blocked ? blockedReason : cartOthers.length > 0 ? "Add another copy to the spin cart" : "Add to the spin cart"}
         className={`max-lg:hidden absolute top-2.5 right-12 z-10 w-8 h-8 flex items-center justify-center border transition-colors cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-bt-red ${
           inCart
             ? "bg-bt-red border-white/70 text-white"
@@ -868,9 +892,7 @@ export function GameCheckerCard({
     if (ok) clearCart();
   };
 
-  const askRemoveFromCart = async (appid: number) => {
-    const item = cartItems.find((entry) => entry.game.appid === appid);
-    if (!item) return;
+  const askRemoveFromCart = async (item: FamilyCartItem) => {
     // Your own game is one click to add back; someone else's would be charged to you instead.
     if (cartShared && item.addedBySteamId64 !== currentUserSteamId64) {
       const ok = await confirmAction({
@@ -880,7 +902,7 @@ export function GameCheckerCard({
       });
       if (!ok) return;
     }
-    removeFromCart(appid);
+    removeFromCart(item);
   };
 
   const askClearBudgets = async () => {
@@ -1496,7 +1518,17 @@ export function GameCheckerCard({
   }, [activeLibraries]);
 
   // ---- Spin cart -------------------------------------------------------
-  const cartAppIds = useMemo(() => new Set(cart.map((g) => g.appid)), [cart]);
+  // Per game: whether the person picking has their own copy, and who else has one.
+  const cartCopiesByAppId = useMemo(() => {
+    const map = new Map<number, { own: boolean; others: string[] }>();
+    for (const item of cartItems) {
+      const copies = map.get(item.game.appid) ?? { own: false, others: [] };
+      if (isAddedBy(item, pickActorKey, pickActorName)) copies.own = true;
+      else copies.others.push(item.addedByName);
+      map.set(item.game.appid, copies);
+    }
+    return map;
+  }, [cartItems, pickActorKey, pickActorName]);
 
   const batchMembers = useMemo<BatchMember[]>(
     () =>
@@ -1545,12 +1577,13 @@ export function GameCheckerCard({
   }`;
 
   const runBatchSpin = useCallback(() => {
-    if (cart.length === 0 || batchMembers.length === 0) return;
-    const games = cart.map((g) => ({
+    if (cartItems.length === 0 || batchMembers.length === 0) return;
+    const games = cartItems.map(({ game: g, addedBySteamId64 }) => ({
       appid: g.appid,
       name: g.name,
       priceCents: g.isFree ? 0 : g.finalPriceCents,
       ownerIds: ownerIdsByAppId.get(g.appid) ?? [],
+      addedBy: addedBySteamId64,
     }));
     const assignments = spinBatch(games, batchMembers, {
       excludeOwners: excludeOwnersFromRoulette,
@@ -1579,6 +1612,7 @@ export function GameCheckerCard({
     setBatch(assignments);
   }, [
     cart,
+    cartItems,
     batchMembers,
     batchPeople,
     batchModeLabel,
@@ -1620,16 +1654,27 @@ export function GameCheckerCard({
     const at = new Date().toISOString();
     setClaimedGames((prev) => {
       const next: ClaimedGamesMap = { ...prev };
+      const namesByAppId = new Map<number, string[]>();
       for (const a of activeModalAssignments) {
         const person = a.memberId ? activeModalPeople.get(a.memberId) : undefined;
-        if (person) next[String(a.appid)] = { byName: person.name, at };
+        if (person) {
+          namesByAppId.set(a.appid, [...(namesByAppId.get(a.appid) ?? []), person.name]);
+        }
+      }
+      for (const [appid, names] of namesByAppId) {
+        next[String(appid)] = { byName: names.join(", "), at };
       }
       saveClaimedToStorage(next);
       return next;
     });
-    // Only the games that were just claimed leave the cart; anything a family member added
+    // Only the copies that were just claimed leave the cart; anything a family member added
     // while the spin was open stays.
-    removeClaimedFromCart(activeModalAssignments.map((a) => a.appid));
+    removeClaimedFromCart(
+      activeModalAssignments.map((a) => ({
+        appid: a.appid,
+        addedBySteamId64: a.addedBy,
+      }))
+    );
     if (liveSpin) {
       void markLiveSpinClaimed(liveSpin.spinId);
     }
@@ -2504,7 +2549,8 @@ export function GameCheckerCard({
                     isSelected={result?.appid === item.appid}
                     wishedBy={wishedByAppId.get(item.appid)}
                     avatarById={avatarById}
-                    inCart={cartAppIds.has(item.appid)}
+                    inCart={cartCopiesByAppId.get(item.appid)?.own ?? false}
+                    cartOthers={cartCopiesByAppId.get(item.appid)?.others}
                     budgetBlock={budgetBlockFor(item)}
                     onInspect={inspectFromBrowser}
                     onToggleStar={toggleStar}
@@ -2590,7 +2636,8 @@ export function GameCheckerCard({
                     wishedBy={item.wishedBy}
                     wishCount={item.wishCount}
                     avatarById={avatarById}
-                    inCart={cartAppIds.has(item.appid)}
+                    inCart={cartCopiesByAppId.get(item.appid)?.own ?? false}
+                    cartOthers={cartCopiesByAppId.get(item.appid)?.others}
                     budgetBlock={budgetBlockFor(item)}
                     onInspect={inspectFromBrowser}
                     onToggleStar={toggleStar}
@@ -2643,7 +2690,8 @@ export function GameCheckerCard({
                     isSelected={result?.appid === item.appid}
                     wishedBy={wishedByAppId.get(item.appid)}
                     avatarById={avatarById}
-                    inCart={cartAppIds.has(item.appid)}
+                    inCart={cartCopiesByAppId.get(item.appid)?.own ?? false}
+                    cartOthers={cartCopiesByAppId.get(item.appid)?.others}
                     budgetBlock={budgetBlockFor(item)}
                     onInspect={inspectFromBrowser}
                     onToggleStar={toggleStar}
@@ -2733,7 +2781,7 @@ export function GameCheckerCard({
                       );
                     return (
                       <li
-                        key={item.game.appid}
+                        key={cartItemKey(item)}
                         className="border border-bt-border bg-bt-surface/60 overflow-hidden"
                       >
                         {/* Top bar showing who added this game */}
@@ -2789,8 +2837,8 @@ export function GameCheckerCard({
                           {canRemoveFromCart(item) && (
                             <button
                               type="button"
-                              onClick={() => void askRemoveFromCart(item.game.appid)}
-                              aria-label={`Remove ${item.game.name} from cart`}
+                              onClick={() => void askRemoveFromCart(item)}
+                              aria-label={`Remove ${item.game.name} from cart, added by ${item.addedByName}`}
                               className="cursor-pointer border border-bt-border p-1.5 max-lg:h-11 max-lg:w-11 max-lg:inline-flex max-lg:items-center max-lg:justify-center text-bt-muted hover:border-bt-red hover:text-white transition-colors"
                             >
                               <X className="h-4 w-4" />
@@ -2883,7 +2931,7 @@ export function GameCheckerCard({
       )}
 
       <CartBar
-        cart={cart}
+        items={cartItems}
         currency={regionInfo.currency}
         canSpin={batchMembers.length > 0 && !liveSpinStarting}
         allowances={
@@ -2918,16 +2966,14 @@ export function GameCheckerCard({
         spinLabel={liveSpinEnabled ? "Spin live" : "Spin all"}
         onClear={removableCount > 0 ? () => void askClearCart() : undefined}
         clearLabel={clearsOwnOnly ? "Clear mine" : "Clear"}
-        lockedAppids={
-          new Set(cartItems.filter((i) => !canRemoveFromCart(i)).map((i) => i.game.appid))
-        }
+        isLocked={(item) => !canRemoveFromCart(item)}
         onOpenCart={() => {
           setActiveTab("cart");
           document
             .getElementById("sft-game-browser")
             ?.scrollIntoView({ behavior: "smooth", block: "start" });
         }}
-        onRemove={(appid) => void askRemoveFromCart(appid)}
+        onRemove={(item) => void askRemoveFromCart(item)}
         onSpin={runBatchSpin}
       />
 

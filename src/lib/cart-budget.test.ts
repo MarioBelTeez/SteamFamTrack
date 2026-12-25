@@ -138,6 +138,19 @@ describe("memberPickCapCents", () => {
 });
 
 describe("canAddGameUnderBudget", () => {
+  it("charges a second copy to whoever adds it", () => {
+    const [ali, mario] = ["76561198000000001", "76561198000000002"];
+    const budgets = { [ali]: 10000, [mario]: 1000 }; // Mario's cap: $5
+    const alisCopy = [makeItem(1, 600, ali, "Ali")];
+
+    // Ali already has his copy, so it costs him nothing more.
+    assert.equal(canAddGameUnderBudget(alisCopy, budgets, ali, makeGame(1, 600)).allowed, true);
+    // Mario's own copy has to fit his own cap.
+    const mine = canAddGameUnderBudget(alisCopy, budgets, mario, makeGame(1, 600));
+    assert.equal(mine.allowed, false);
+    assert.equal(canAddGameUnderBudget(alisCopy, budgets, mario, makeGame(1, 500)).allowed, true);
+  });
+
   it("allows everything when no budgets are set yet", () => {
     const res = canAddGameUnderBudget([], {}, "76561198000000001", makeGame(1, 5999));
     assert.deepEqual(res, { allowed: true });

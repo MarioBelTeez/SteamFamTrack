@@ -47,6 +47,21 @@ describe("parseLiveSpinStartPayload", () => {
     });
   });
 
+  it("keeps two copies of one game apart by who added them", () => {
+    const [first] = samplePayload.assignments;
+    const parsed = parseLiveSpinStartPayload({
+      ...samplePayload,
+      assignments: [
+        { ...first, addedBy: "76561198000000001" },
+        { ...first, memberId: "m2", addedBy: "not-an-id" },
+      ],
+    });
+    assert.deepEqual(
+      parsed?.assignments.map((a) => a.addedBy),
+      ["76561198000000001", undefined]
+    );
+  });
+
   it("rejects empty assignments or members", () => {
     assert.equal(
       parseLiveSpinStartPayload({ ...samplePayload, assignments: [] }),
