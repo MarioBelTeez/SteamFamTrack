@@ -481,6 +481,31 @@ function WheelStage({
   );
 }
 
+/** Copies text, also where a frame such as the Discord Activity turns the clipboard API off. */
+async function copyText(text: string): Promise<boolean> {
+  try {
+    await navigator.clipboard.writeText(text);
+    return true;
+  } catch {
+    const field = document.createElement("textarea");
+    field.value = text;
+    field.readOnly = true;
+    field.style.cssText = "position:fixed;top:0;left:0;opacity:0";
+    document.body.appendChild(field);
+    const focused = document.activeElement;
+    field.select();
+    let ok = false;
+    try {
+      ok = document.execCommand("copy");
+    } catch {
+      // Blocked too; the button says so.
+    }
+    field.remove();
+    if (focused instanceof HTMLElement) focused.focus();
+    return ok;
+  }
+}
+
 export function BatchSpinModal({
   assignments,
   members,
@@ -514,7 +539,7 @@ export function BatchSpinModal({
   // Which game the wheel is on. Past the last game, the results are shown.
   const [stage, setStage] = useState(0);
   const [landed, setLanded] = useState(false);
-  const [copied, setCopied] = useState(false);
+  const [copied, setCopied] = useState<"yes" | "blocked" | null>(null);
   const [saved, setSaved] = useState(false);
   // The result as it was when Share was pressed, so a live update can't change it midway.
   const [sharing, setSharing] = useState<SpinShareModel | null>(null);
@@ -539,7 +564,7 @@ export function BatchSpinModal({
         : 0;
       setStage(initialStage);
       setLanded(false);
-      setCopied(false);
+      setCopied(null);
       setSaved(false);
     });
   }, [assignments, spinKey, liveStartedAt]);
@@ -619,12 +644,7 @@ export function BatchSpinModal({
   }
 
   async function copy() {
-    try {
-      await navigator.clipboard.writeText(discordText());
-      setCopied(true);
-    } catch {
-      setCopied(false);
-    }
+    setCopied((await copyText(discordText())) ? "yes" : "blocked");
   }
 
   // Phones need the room for the wheel and the winner until these buttons can be used.
@@ -855,8 +875,8 @@ export function BatchSpinModal({
               disabled={!done}
               className={`px-3 py-2 max-lg:min-h-11 border border-bt-border bg-bt-bg font-sans text-[11px] text-bt-muted hover:text-white hover:border-bt-red/60 inline-flex items-center gap-1.5 cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed font-medium ${waiting}`}
             >
-              {copied ? <Check className="h-3.5 w-3.5" /> : <Copy className="h-3.5 w-3.5" />}
-              {copied ? "Copied" : "Copy text"}
+              {copied === "yes" ? <Check className="h-3.5 w-3.5" /> : <Copy className="h-3.5 w-3.5" />}
+              {copied === "yes" ? "Copied" : copied === "blocked" ? "Copy blocked" : "Copy text"}
             </button>
             <button
               type="button"
