@@ -20,6 +20,7 @@ import {
   type CartBudgetSummary,
   type MemberBudgetStatus,
 } from "@/lib/cart-budget";
+import { initialOf } from "@/lib/spin-share";
 import { formatMoney } from "@/components/BatchSpin";
 
 /** The arrows move in steps of 5; typed values are kept to the cent. */
@@ -132,7 +133,7 @@ function MemberBudgetRow({
             />
           ) : (
             <span className="inline-flex h-7 w-7 shrink-0 items-center justify-center border border-bt-border bg-bt-elevated font-display text-xs text-white">
-              {member.name.slice(0, 1).toUpperCase()}
+              {initialOf(member.name)}
             </span>
           )}
           <div className="min-w-0">

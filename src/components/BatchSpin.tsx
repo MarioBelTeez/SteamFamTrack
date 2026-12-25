@@ -23,7 +23,7 @@ import {
 } from "@/lib/batch-spin";
 import { SpinWheel } from "@/components/SpinWheel";
 import { SpinShareDialog } from "@/components/spin/SpinShareDialog";
-import { buildSpinShareModel, type SpinShareModel } from "@/lib/spin-share";
+import { buildSpinShareModel, initialOf, type SpinShareModel } from "@/lib/spin-share";
 import { computeSyncedGameIndex } from "@/lib/live-spin";
 import { oddsChanges, wheelSlices } from "@/lib/wheel";
 
@@ -35,7 +35,7 @@ export interface BatchPerson {
 
 function Avatar({ person, size = 28 }: { person?: BatchPerson; size?: number }) {
   const [failed, setFailed] = useState(false);
-  const initial = (person?.name ?? "?").trim().charAt(0).toUpperCase() || "?";
+  const initial = initialOf(person?.name ?? "?");
   if (!person?.avatarUrl || failed) {
     return (
       <span

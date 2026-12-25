@@ -7,6 +7,7 @@ import {
   slicePath,
   type WheelSlice,
 } from "@/lib/wheel";
+import { initialOf } from "@/lib/spin-share";
 import type { BatchPerson } from "@/components/BatchSpin";
 
 const RADIUS = 100;
@@ -15,8 +16,8 @@ const SLICE_COLORS = ["#E8002D", "#2A1F26", "#B0001F", "#3A2B33", "#7A0016", "#4
 const SPIN_EASING = "cubic-bezier(0.12, 0.62, 0.08, 1)";
 const REDUCED_MOTION_MS = 900;
 
-function initialOf(person: BatchPerson | undefined): string {
-  return (person?.name ?? "?").trim().charAt(0).toUpperCase() || "?";
+function personInitial(person: BatchPerson | undefined): string {
+  return initialOf(person?.name ?? "?");
 }
 
 /**
@@ -138,7 +139,7 @@ export function SpinWheel({
                       fill="#FFFFFF"
                       fontWeight="700"
                     >
-                      {initialOf(person)}
+                      {personInitial(person)}
                     </text>
                   </>
                 )}

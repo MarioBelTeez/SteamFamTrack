@@ -31,6 +31,7 @@ import {
   type BatchMember,
 } from "@/lib/batch-spin";
 import { getActiveSteamSale } from "@/lib/steam-sales";
+import { initialOf } from "@/lib/spin-share";
 import {
   BatchSpinModal,
   CartBar,
@@ -2797,7 +2798,7 @@ export function GameCheckerCard({
                               />
                             ) : (
                               <span className="inline-flex h-4 w-4 shrink-0 items-center justify-center bg-bt-bg border border-bt-border font-mono text-[9px] text-white">
-                                {item.addedByName.slice(0, 1).toUpperCase()}
+                                {initialOf(item.addedByName)}
                               </span>
                             )}
                             <span className="truncate font-mono text-[10px] uppercase tracking-wider text-bt-muted">
