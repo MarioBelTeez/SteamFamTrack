@@ -57,7 +57,12 @@ export function useLiveSpin(opts: {
       (parsed.status === "claimed" && activeIdRef.current === parsed.spinId)
     ) {
       activeIdRef.current = parsed.spinId;
-      setSpin(parsed);
+      // Only the status of a spin ever changes. Keeping the rest as it was stops every poll
+      // from looking like a new spin and sending people back from the results to the wheel.
+      setSpin((prev) => {
+        if (prev?.spinId !== parsed.spinId) return parsed;
+        return prev.status === parsed.status ? prev : { ...prev, status: parsed.status };
+      });
       return;
     }
 

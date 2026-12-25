@@ -523,6 +523,9 @@ export function BatchSpinModal({
   const liveStartedAt = liveSpin?.startedAt ?? null;
   const liveClaimed = liveSpin?.status === "claimed";
 
+  // Marked as claimed here, or by anyone else watching the same live spin.
+  const claimsSaved = saved || liveClaimed;
+
   // A new spin starts again from the first wheel (or synced position for late joiners).
   useEffect(() => {
     queueMicrotask(() => {
@@ -537,9 +540,9 @@ export function BatchSpinModal({
       setStage(initialStage);
       setLanded(false);
       setCopied(false);
-      setSaved(liveClaimed);
+      setSaved(false);
     });
-  }, [assignments, spinKey, liveStartedAt, liveClaimed]);
+  }, [assignments, spinKey, liveStartedAt]);
 
   const current = stage < assignments.length ? assignments[stage] : undefined;
 
@@ -841,10 +844,10 @@ export function BatchSpinModal({
                 onSaveClaims();
                 setSaved(true);
               }}
-              disabled={!done || saved}
+              disabled={!done || claimsSaved}
               className={`px-3 py-2 max-lg:min-h-11 border border-bt-border bg-bt-bg font-sans text-[11px] text-bt-muted hover:text-white hover:border-bt-red/60 inline-flex items-center gap-1.5 cursor-pointer max-lg:min-h-11 disabled:opacity-50 disabled:cursor-not-allowed font-medium ${waiting}`}
             >
-              <Check className="h-3.5 w-3.5" /> {saved ? "Claims saved" : "Mark as claimed"}
+              <Check className="h-3.5 w-3.5" /> {claimsSaved ? "Claims saved" : "Mark as claimed"}
             </button>
             <button
               type="button"
