@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useMemo, useState } from "react";
+import { createPortal } from "react-dom";
 import {
   Check,
   Copy,
@@ -623,7 +624,12 @@ export function BatchSpinModal({
     }
   }
 
-  return (
+  // Phones need the room for the wheel and the winner until these buttons can be used.
+  const waiting = done ? "" : "max-sm:hidden";
+
+  // Drawn on <body>: inside the page's <main> layer, the header and the phone tab bar would
+  // cover the top and the buttons at the bottom.
+  return createPortal(
     <div
       role="dialog"
       aria-modal="true"
@@ -825,7 +831,7 @@ export function BatchSpinModal({
               onClick={onRespin}
               disabled={!done}
               title={done ? undefined : "Available once the results are in"}
-              className="px-3 py-2 max-lg:min-h-11 border border-bt-border bg-bt-bg font-sans text-[11px] text-bt-muted hover:text-white hover:border-bt-red/60 inline-flex items-center gap-1.5 cursor-pointer max-lg:min-h-11 disabled:opacity-50 disabled:cursor-not-allowed disabled:hover:text-bt-muted disabled:hover:border-bt-border font-medium"
+              className={`px-3 py-2 max-lg:min-h-11 border border-bt-border bg-bt-bg font-sans text-[11px] text-bt-muted hover:text-white hover:border-bt-red/60 inline-flex items-center gap-1.5 cursor-pointer max-lg:min-h-11 disabled:opacity-50 disabled:cursor-not-allowed disabled:hover:text-bt-muted disabled:hover:border-bt-border font-medium ${waiting}`}
             >
               <RotateCcw className="h-3.5 w-3.5" /> Respin
             </button>
@@ -836,7 +842,7 @@ export function BatchSpinModal({
                 setSaved(true);
               }}
               disabled={!done || saved}
-              className="px-3 py-2 max-lg:min-h-11 border border-bt-border bg-bt-bg font-sans text-[11px] text-bt-muted hover:text-white hover:border-bt-red/60 inline-flex items-center gap-1.5 cursor-pointer max-lg:min-h-11 disabled:opacity-50 disabled:cursor-not-allowed font-medium"
+              className={`px-3 py-2 max-lg:min-h-11 border border-bt-border bg-bt-bg font-sans text-[11px] text-bt-muted hover:text-white hover:border-bt-red/60 inline-flex items-center gap-1.5 cursor-pointer max-lg:min-h-11 disabled:opacity-50 disabled:cursor-not-allowed font-medium ${waiting}`}
             >
               <Check className="h-3.5 w-3.5" /> {saved ? "Claims saved" : "Mark as claimed"}
             </button>
@@ -844,7 +850,7 @@ export function BatchSpinModal({
               type="button"
               onClick={() => void copy()}
               disabled={!done}
-              className="px-3 py-2 max-lg:min-h-11 border border-bt-border bg-bt-bg font-sans text-[11px] text-bt-muted hover:text-white hover:border-bt-red/60 inline-flex items-center gap-1.5 cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed font-medium"
+              className={`px-3 py-2 max-lg:min-h-11 border border-bt-border bg-bt-bg font-sans text-[11px] text-bt-muted hover:text-white hover:border-bt-red/60 inline-flex items-center gap-1.5 cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed font-medium ${waiting}`}
             >
               {copied ? <Check className="h-3.5 w-3.5" /> : <Copy className="h-3.5 w-3.5" />}
               {copied ? "Copied" : "Copy text"}
@@ -853,7 +859,7 @@ export function BatchSpinModal({
               type="button"
               onClick={openShare}
               disabled={!done || !assignments.some((a) => a.memberId)}
-              className="p5-btn px-4 py-2 max-lg:min-h-11 max-sm:basis-full bg-bt-red text-white font-condensed font-bold uppercase tracking-wider text-sm inline-flex items-center justify-center gap-2 cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
+              className={`p5-btn px-4 py-2 max-lg:min-h-11 max-sm:basis-full bg-bt-red text-white font-condensed font-bold uppercase tracking-wider text-sm inline-flex items-center justify-center gap-2 cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed ${waiting}`}
             >
               <Share2 className="h-4 w-4" /> Share picture
             </button>
@@ -861,6 +867,7 @@ export function BatchSpinModal({
         </div>
       </div>
       {sharing && <SpinShareDialog model={sharing} onClose={() => setSharing(null)} />}
-    </div>
+    </div>,
+    document.body
   );
 }
