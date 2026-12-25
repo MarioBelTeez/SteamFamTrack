@@ -31,6 +31,9 @@ let urlMappingsPatched = false;
 export const STEAM_CDN_URL_MAPPINGS = [
   { prefix: "/steam-avatars", target: "avatars.steamstatic.com" },
   { prefix: "/steam-fastly", target: "shared.fastly.steamstatic.com" },
+  // Mirrors with the same paths. Steam's store often hands out these addresses instead.
+  { prefix: "/steam-fastly", target: "shared.akamai.steamstatic.com" },
+  { prefix: "/steam-fastly", target: "shared.cloudflare.steamstatic.com" },
   { prefix: "/steam-akamai", target: "cdn.akamai.steamstatic.com" },
   { prefix: "/steam-store", target: "store.akamai.steamstatic.com" },
 ];
