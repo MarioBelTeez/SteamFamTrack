@@ -1544,9 +1544,11 @@ export function GameCheckerCard({
             rouletteMode === "fairness"
               ? fairnessMember?.deltaFromAverageValue ?? 0
               : 0,
+          budgetCents:
+            cartBudgets[budgetKeyForMember({ memberId: lib.member.id, steamId64: lib.steamId64 })] ?? 0,
         };
       }),
-    [activeLibraries, fairness, rouletteMode]
+    [activeLibraries, fairness, rouletteMode, cartBudgets]
   );
 
   const batchPeople = useMemo(() => {
@@ -1573,7 +1575,8 @@ export function GameCheckerCard({
     return map;
   }, [activeLibraries]);
 
-  const batchModeLabel = `${rouletteMode === "fairness" ? "Fairness" : "Equal"} odds${
+  const budgetsDecide = batchMembers.some((m) => (m.budgetCents ?? 0) > 0);
+  const batchModeLabel = `${budgetsDecide ? "Budget" : rouletteMode === "fairness" ? "Fairness" : "Equal"} odds${
     excludeOwnersFromRoulette ? ", owners skipped" : ""
   }`;
 

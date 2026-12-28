@@ -26,9 +26,14 @@ export interface BatchMember {
    * equal mode.
    */
   baseDelta: number;
+  /**
+   * What this member put in, in minor units. Once anyone has a budget, budgets
+   * decide the spin instead of baseDelta, and nobody is charged past theirs.
+   */
+  budgetCents?: number;
 }
 
-export type BatchSkipReason = "everyone-owns" | "no-members";
+export type BatchSkipReason = "everyone-owns" | "no-members" | "over-budget";
 
 export interface BatchAssignment {
   appid: number;
@@ -82,6 +87,15 @@ export function batchOdds(
   return odds;
 }
 
+/** Chance in proportion to the money each member has left. */
+function budgetOdds(members: BatchMember[], left: Record<string, number>): Record<string, number> {
+  const total = members.reduce((sum, m) => sum + left[m.memberId], 0);
+  const odds: Record<string, number> = {};
+  // A free game can reach here with nobody holding money: then everyone is equal.
+  for (const m of members) odds[m.memberId] = total > 0 ? left[m.memberId] / total : 1 / members.length;
+  return odds;
+}
+
 export function spinBatch(
   games: BatchGame[],
   members: BatchMember[],
@@ -102,6 +116,10 @@ export function spinBatch(
     .map((g, i) => ({ g, i }))
     .sort((x, y) => y.g.priceCents - x.g.priceCents || x.i - y.i)
     .map(({ g }) => g);
+
+  const budgeted = members.some((m) => (m.budgetCents ?? 0) > 0);
+  const left: Record<string, number> = {};
+  for (const m of members) left[m.memberId] = m.budgetCents ?? 0;
 
   // Nobody can own a game twice, so each further copy goes to someone who hasn't won one.
   const winnersByAppid = new Map<number, Set<string>>();
@@ -127,10 +145,15 @@ export function spinBatch(
       return { ...base, memberId: null, odds: {}, skipReason: "everyone-owns" as const };
     }
 
-    const odds = batchOdds(eligible, deltas, scale);
+    const able = budgeted ? eligible.filter((m) => left[m.memberId] >= g.priceCents) : eligible;
+    if (able.length === 0) {
+      return { ...base, memberId: null, odds: {}, skipReason: "over-budget" as const };
+    }
+
+    const odds = budgeted ? budgetOdds(able, left) : batchOdds(able, deltas, scale);
     let roll = rng();
-    let winner = eligible[eligible.length - 1];
-    for (const m of eligible) {
+    let winner = able[able.length - 1];
+    for (const m of able) {
       roll -= odds[m.memberId];
       if (roll < 0) {
         winner = m;
@@ -138,6 +161,7 @@ export function spinBatch(
       }
     }
     deltas[winner.memberId] += g.priceCents / 100;
+    left[winner.memberId] -= g.priceCents;
     winners.add(winner.memberId);
     return { ...base, memberId: winner.memberId, odds };
   });

@@ -145,6 +145,33 @@ describe("spinBatch", () => {
     );
   });
 
+  it("never charges anyone past their budget, and skips what nobody can afford", () => {
+    const funded = [
+      { ...members[0], budgetCents: 3000 },
+      { ...members[1], budgetCents: 1000 },
+      { ...members[2], budgetCents: 0 },
+    ];
+    // Twelve 5.00 games against 40.00: eight can be paid for, four cannot.
+    const games = [game(1, 5000), ...Array.from({ length: 12 }, (_, i) => game(i + 2, 500))];
+    for (let seed = 0; seed < 200; seed++) {
+      const result = spinBatch(games, funded, { excludeOwners: true, rng: seeded(seed) });
+      assert.equal(result[0].skipReason, "over-budget");
+      const spent = funded.map((m) =>
+        result.reduce((sum, r) => sum + (r.memberId === m.memberId ? r.priceCents : 0), 0)
+      );
+      assert.deepEqual(spent, [3000, 1000, 0]);
+    }
+  });
+
+  it("gives odds by money left, whatever the library history says", () => {
+    const funded = [
+      { ...members[0], baseDelta: 900, budgetCents: 9000 },
+      { ...members[1], budgetCents: 3000 },
+    ];
+    const [r] = spinBatch([game(1, 500)], funded, { excludeOwners: true });
+    assert.deepEqual(r.odds, { a: 0.75, b: 0.25 });
+  });
+
   it("returns nothing for an empty family", () => {
     assert.deepEqual(spinBatch([game(1, 100)], [], { excludeOwners: true }), [
       {

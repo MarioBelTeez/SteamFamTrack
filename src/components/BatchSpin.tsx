@@ -776,7 +776,9 @@ export function BatchSpinModal({
                           <span className="font-sans text-[11px] text-bt-dim font-medium">
                             {a.skipReason === "everyone-owns"
                               ? "Everyone owns it"
-                              : "Nobody to assign"}
+                              : a.skipReason === "over-budget"
+                                ? "Over everyone's budget"
+                                : "Nobody to assign"}
                           </span>
                         )
                       )}

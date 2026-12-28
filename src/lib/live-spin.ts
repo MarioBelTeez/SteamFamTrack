@@ -116,7 +116,7 @@ function parseAssignment(raw: unknown): BatchAssignment | null {
   }
 
   const skipReason =
-    a.skipReason === "everyone-owns" || a.skipReason === "no-members"
+    a.skipReason === "everyone-owns" || a.skipReason === "no-members" || a.skipReason === "over-budget"
       ? a.skipReason
       : undefined;
 
