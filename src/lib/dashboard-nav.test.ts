@@ -1,7 +1,7 @@
 import { describe, it } from "node:test";
 import assert from "node:assert/strict";
 
-const { NAV_GROUPS, TAB_LABELS, groupOfTab, pathForTab, tabFromPath, tabFromSection } = (await import(
+const { NAV_GROUPS, TAB_LABELS, groupOfTab, pathForTab, slugFromPath, tabFromPath, tabFromSection } = (await import(
   `./dashboard-nav${".ts"}`
 )) as typeof import("./dashboard-nav");
 
@@ -75,6 +75,14 @@ describe("page addresses", () => {
     assert.equal(tabFromPath("/f/my-crew"), "board");
     // A family whose slug is also a page name is still that family's board.
     assert.equal(tabFromPath("/f/games"), "board");
+  });
+
+  it("reads the family back from its address", () => {
+    assert.equal(slugFromPath("/games"), undefined);
+    assert.equal(slugFromPath("/f"), undefined);
+    assert.equal(slugFromPath("/f/my-crew/games"), "my-crew");
+    assert.equal(slugFromPath(pathForTab("overlap", "a b")), "a b");
+    assert.equal(slugFromPath("/f/%E0%A4%A"), "%E0%A4%A");
   });
 
   it("does not claim addresses it does not own", () => {

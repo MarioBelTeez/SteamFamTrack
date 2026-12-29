@@ -64,6 +64,17 @@ export function pathForTab(tab: TabId, slug?: string): string {
   return tab === "board" ? base : `${base}/${TAB_SECTIONS[tab]}`;
 }
 
+/** The family named in an address, or undefined on the visitor's own pages. */
+export function slugFromPath(pathname: string): string | undefined {
+  const [first, slug] = pathname.split("/").filter(Boolean);
+  if (first !== "f" || !slug) return undefined;
+  try {
+    return decodeURIComponent(slug);
+  } catch {
+    return slug;
+  }
+}
+
 export function tabFromPath(pathname: string): TabId | null {
   const parts = pathname.split("/").filter(Boolean);
   return tabFromSection(parts[0] === "f" ? parts.slice(2) : parts);

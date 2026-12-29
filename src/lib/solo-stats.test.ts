@@ -66,6 +66,20 @@ describe("solo stats", () => {
     assert.equal(stats?.mostPlayed, null);
   });
 
+  it("counts only the games the family's numbers count", () => {
+    const libs = [
+      library("a", [
+        game(1, "Shared", 60),
+        { ...game(2, "Not shareable", 6000), familySharingExcluded: true },
+        { ...game(3, "Not shareable, unplayed", 0), familySharingExcluded: true },
+      ]),
+    ];
+    const without = soloStats(analysis, libs, "765a");
+    assert.deepEqual([without?.hours, without?.neverPlayed, without?.mostPlayed?.name], [1, 0, "Shared"]);
+    const all = soloStats(analysis, libs, "765a", true);
+    assert.deepEqual([all?.hours, all?.neverPlayed, all?.mostPlayed?.name], [101, 1, "Not shareable"]);
+  });
+
   it("is empty for someone who is not in the family", () => {
     assert.equal(soloStats(analysis, [], "765z"), null);
     assert.equal(soloStats(null, [], "765a"), null);

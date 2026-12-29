@@ -97,6 +97,8 @@ interface ProfilePanelProps {
   /** Where the sign-in pages send the visitor back to. */
   returnTo: string;
   wrappedHref: string;
+  /** Called when a link leaves the dashboard. */
+  onLeave: () => void;
   onOpenThemes?: () => void;
   /** Extra rows, e.g. the region picker on phones. */
   children?: ReactNode;
@@ -118,6 +120,7 @@ export function ProfilePanel({
   onUnlinkDiscord,
   returnTo,
   wrappedHref,
+  onLeave,
   onOpenThemes,
   children,
 }: ProfilePanelProps) {
@@ -220,7 +223,7 @@ export function ProfilePanel({
       )}
 
       <section aria-label="More" className="border-t border-bt-border">
-        <Link href={wrappedHref} className={row}>
+        <Link href={wrappedHref} onClick={onLeave} className={row}>
           <Sparkles className="h-5 w-5 shrink-0 text-bt-muted" />
           2026 Wrapped
         </Link>

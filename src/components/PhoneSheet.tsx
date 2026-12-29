@@ -30,10 +30,12 @@ export function PhoneSheet({
     document.addEventListener("keydown", onKey);
     const prevOverflow = document.body.style.overflow;
     document.body.style.overflow = "hidden";
+    const opener = document.activeElement;
     panelRef.current?.focus();
     return () => {
       document.removeEventListener("keydown", onKey);
       document.body.style.overflow = prevOverflow;
+      if (opener instanceof HTMLElement) opener.focus();
     };
   }, [onClose]);
 

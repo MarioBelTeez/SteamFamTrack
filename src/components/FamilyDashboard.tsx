@@ -56,6 +56,7 @@ import {
   TAB_LABELS,
   groupOfTab,
   pathForTab,
+  slugFromPath,
   tabFromPath,
   type NavGroup,
   type NavGroupId,
@@ -189,6 +190,9 @@ interface FamilyDashboardProps {
   initialHasDatabase?: boolean;
 }
 
+/** True once a dashboard has mounted in this page load; the first one always matches its address. */
+let dashboardSeen = false;
+
 export function FamilyDashboard({
   initialFamily,
   initialTab = "board",
@@ -288,32 +292,68 @@ export function FamilyDashboard({
   }, []);
 
   // Each page has its own address, so refresh, back and shared links land on the same page.
-  const familySlug = initialFamily?.slug;
+  // Any family other than the visitor's own carries its /f/<slug> in front.
+  const addressSlug =
+    activeSavedFamily && (initialFamily || activeSavedFamily.slug !== myActiveFamily?.slug)
+      ? activeSavedFamily.slug
+      : undefined;
+  const leavingRef = useRef(false);
+
   const showTab = useCallback(
     (tab: TabId, mode: "push" | "replace" = "push") => {
       setActiveTab(tab);
       // The Discord Activity runs in a frame whose address carries its launch details.
       if (isDiscordActivityEnvironment()) return;
-      const path = pathForTab(tab, familySlug);
+      const path = pathForTab(tab, addressSlug);
       if (window.location.pathname !== path) {
         window.history[mode === "push" ? "pushState" : "replaceState"](null, "", path);
       }
       document.title = `${TAB_LABELS[tab]} | SteamFT`;
     },
-    [familySlug]
+    [addressSlug]
   );
+
+  /** Follows the address bar; one that names another family needs a fresh load. */
+  const followAddress = useCallback((shownSlug: string | undefined) => {
+    const tab = tabFromPath(window.location.pathname);
+    if (!tab || isDiscordActivityEnvironment()) return;
+    if (slugFromPath(window.location.pathname) !== shownSlug) {
+      leavingRef.current = true;
+      window.location.reload();
+      return;
+    }
+    setActiveTab(tab);
+  }, []);
+
+  // Coming back from /lfg or /wrapped can show the page this visit started on, not the one in the address.
+  const lastAddressSlugRef = useRef(addressSlug);
+  useEffect(() => {
+    const returning = dashboardSeen;
+    dashboardSeen = true;
+    if (returning) queueMicrotask(() => followAddress(lastAddressSlugRef.current));
+  }, [followAddress]);
 
   useEffect(() => {
     const onPopState = () => {
-      const tab = tabFromPath(window.location.pathname);
-      if (!tab) return;
-      setActiveTab(tab);
       setPhoneSheet(null);
-      document.title = `${TAB_LABELS[tab]} | SteamFT`;
+      followAddress(addressSlug);
+      const tab = tabFromPath(window.location.pathname);
+      if (tab) document.title = `${TAB_LABELS[tab]} | SteamFT`;
     };
     window.addEventListener("popstate", onPopState);
     return () => window.removeEventListener("popstate", onPopState);
-  }, []);
+  }, [addressSlug, followAddress]);
+
+  // Switching, saving or deleting a family changes whose address this is.
+  useEffect(() => {
+    if (lastAddressSlugRef.current === addressSlug) return;
+    lastAddressSlugRef.current = addressSlug;
+    if (leavingRef.current || isDiscordActivityEnvironment()) return;
+    const { pathname } = window.location;
+    if (tabFromPath(pathname) && slugFromPath(pathname) !== addressSlug) {
+      window.history.replaceState(null, "", pathForTab(activeTab, addressSlug));
+    }
+  }, [addressSlug, activeTab]);
 
   const hasActiveRoster = members.length > 0;
   const isOwner = !activeSavedFamily
@@ -360,8 +400,12 @@ export function FamilyDashboard({
     setError(null);
     setNotice(null);
     setLoading(false);
-    showTab("board", "replace");
-  }, [showTab]);
+    setActiveTab("board");
+    if (!isDiscordActivityEnvironment()) {
+      window.history.replaceState(null, "", "/");
+      document.title = "SteamFT";
+    }
+  }, []);
 
   useEffect(() => {
     fetch("/api/analyze")
@@ -900,11 +944,18 @@ export function FamilyDashboard({
       ) ?? analysis.fairness.members.find((m) => m.isUpNext)
     : undefined;
 
-  const myStats = soloStats(analysis, activeLibraries, steamUser?.steamId64);
+  const myStats = soloStats(
+    analysis,
+    activeLibraries,
+    steamUser?.steamId64,
+    includeExcluded
+  );
+  // The loaded numbers' own currency: the picked region changes before its prices arrive.
+  const valueDecimals = analysis?.region === "jp" ? 0 : 2;
   const formatValue = (value: number) =>
-    `${activeRegion.symbol}${value.toLocaleString("en", {
-      minimumFractionDigits: region === "jp" ? 0 : 2,
-      maximumFractionDigits: region === "jp" ? 0 : 2,
+    `${analysis?.currencySymbol ?? ""}${value.toLocaleString("en", {
+      minimumFractionDigits: valueDecimals,
+      maximumFractionDigits: valueDecimals,
     })}`;
 
   const brandAriaLabel = initialFamily
@@ -924,7 +975,7 @@ export function FamilyDashboard({
   };
 
   const showDashboard = !showStartScreen && hasActiveRoster;
-  const closePhoneSheet = () => setPhoneSheet(null);
+  const closePhoneSheet = useCallback(() => setPhoneSheet(null), []);
   const goToTab = (id: TabId) => {
     showTab(id);
     setPhoneSheet(null);
@@ -976,12 +1027,13 @@ export function FamilyDashboard({
       onUnlinkDiscord={() => {
         void handleDiscordUnlink().then(closePhoneSheet);
       }}
-      returnTo={pathForTab(activeTab, familySlug)}
+      returnTo={pathForTab(activeTab, addressSlug)}
       wrappedHref={
         activeSavedFamily
           ? `/wrapped?mode=family&slug=${encodeURIComponent(activeSavedFamily.slug)}`
           : "/wrapped"
       }
+      onLeave={closePhoneSheet}
       onOpenThemes={showDashboard ? () => goToTab("themes") : undefined}
     >
       {isPhone && showDashboard && (
@@ -1417,7 +1469,7 @@ export function FamilyDashboard({
                 return (
                   <a
                     key={group.id}
-                    href={pathForTab(group.tabs[0], familySlug)}
+                    href={pathForTab(group.tabs[0], addressSlug)}
                     onClick={(e) => onTabLinkClick(e, isActive ? activeTab : group.tabs[0])}
                     aria-current={groupCurrent(group)}
                     className={`relative inline-flex h-11 items-center whitespace-nowrap px-5 font-condensed text-[21px] font-bold leading-none transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-bt-red xl:px-6 ${
@@ -1444,7 +1496,7 @@ export function FamilyDashboard({
             )}
             {!steamUser && hasApiKey && (
               <a
-                href={`/api/auth/steam?returnTo=${encodeURIComponent(pathForTab(activeTab, familySlug))}`}
+                href={`/api/auth/steam?returnTo=${encodeURIComponent(pathForTab(activeTab, addressSlug))}`}
                 onClick={(e) => {
                   void handleDiscordSteamSignIn(e);
                 }}
@@ -1532,7 +1584,7 @@ export function FamilyDashboard({
 
           {!steamUser && hasApiKey && (
             <a
-              href="/api/auth/steam"
+              href={`/api/auth/steam?returnTo=${encodeURIComponent(pathForTab(activeTab, addressSlug))}`}
               onClick={(e) => {
                 void handleDiscordSteamSignIn(e);
               }}
@@ -1710,7 +1762,7 @@ export function FamilyDashboard({
                   return (
                     <a
                       key={tab}
-                      href={pathForTab(tab, familySlug)}
+                      href={pathForTab(tab, addressSlug)}
                       onClick={(e) => onTabLinkClick(e, tab)}
                       aria-current={isActive ? "page" : undefined}
                       className={`inline-flex min-h-11 cursor-pointer items-center gap-2 border-b-[3px] px-3 font-condensed text-base font-bold transition-colors focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-bt-red ${
