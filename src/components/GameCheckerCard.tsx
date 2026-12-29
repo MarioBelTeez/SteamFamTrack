@@ -3,6 +3,7 @@
 import { confirmAction } from "@/components/ConfirmDialog";
 import {
   FormEvent,
+  type ReactNode,
   useCallback,
   useEffect,
   useMemo,
@@ -31,7 +32,6 @@ import {
   type BatchMember,
 } from "@/lib/batch-spin";
 import { getActiveSteamSale } from "@/lib/steam-sales";
-import { initialOf } from "@/lib/spin-share";
 import {
   CartBar,
   formatMoney,
@@ -39,6 +39,14 @@ import {
 } from "@/components/BatchSpin";
 import { CartBudgetPanel } from "@/components/CartBudgetPanel";
 import { BuySteps } from "@/components/buy/BuySteps";
+import {
+  type BudgetBlock,
+  CartToggle,
+  DealCard,
+  StoreHeaderImage,
+  StorePrice,
+} from "@/components/buy/DealCard";
+import { MemberFace } from "@/components/FairShareWall";
 import { SpinScreen } from "@/components/spin/SpinScreen";
 import { useFamilyCart } from "@/components/useFamilyCart";
 import { useLiveSpin } from "@/components/useLiveSpin";
@@ -51,34 +59,11 @@ import {
 import { cartItemKey, isAddedBy, type FamilyCartItem } from "@/lib/family-cart";
 import {
   AlertTriangle,
-  ArrowUpDown,
-  Check,
-  Heart,
-  Plus,
-  Snowflake,
-  CheckCircle2,
-  Copy,
   Dices,
-  ExternalLink,
-  Flame,
-  Gamepad2,
-  Gift,
   Loader2,
-  Lock,
-  Megaphone,
-  RotateCcw,
-  Scale,
   Search,
-  ShieldAlert,
-  ShoppingCart,
-  Sparkles,
   Star,
-  Tag,
-  Trophy,
-  Users,
-  Wallet,
   X,
-  XCircle,
 } from "lucide-react";
 
 type RouletteMode = "fairness" | "equal";
@@ -225,442 +210,49 @@ function saveClaimedToStorage(claimed: ClaimedGamesMap): void {
   }
 }
 
-interface BrowseBudgetBlock {
-  /** "Over budget" */
-  label: string;
-  /** "€4.00 left" / "Set it in Budgets" */
-  detail: string;
-}
+const focus =
+  "focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-bt-red";
+const mainButton =
+  "inline-flex min-h-13 cursor-pointer items-center justify-center gap-2 bg-bt-red px-8 py-2 font-condensed text-xl font-bold text-bt-on-accent transition-colors [clip-path:polygon(12px_0,100%_0,calc(100%_-_12px)_100%,0_100%)] hover:bg-bt-red-hover disabled:cursor-not-allowed disabled:opacity-50 focus-visible:underline focus-visible:decoration-2 focus-visible:underline-offset-4";
+const quietButton = `inline-flex min-h-11 cursor-pointer items-center gap-2 font-condensed text-lg font-bold text-white underline decoration-bt-red decoration-2 underline-offset-4 transition-colors hover:text-bt-red disabled:cursor-not-allowed disabled:opacity-50 ${focus}`;
 
-interface BrowseGameCardProps {
-  game: EnrichedStoreGame;
-  isStarred: boolean;
-  claim?: ClaimedGameEntry;
-  owners: string[];
-  isSelected: boolean;
-  wishedBy?: Array<{ memberId: string; name: string; steamId64: string }>;
-  wishCount?: number;
-  avatarById?: Map<string, string | undefined>;
-  /** The person picking already has their own copy in the cart. */
-  inCart: boolean;
-  /** Other members with a copy in the cart. */
-  cartOthers?: string[];
-  /** Set when this game no longer fits the picker's budget: greyed out, add disabled. */
-  budgetBlock?: BrowseBudgetBlock | null;
-  onInspect: (appid: number) => void;
-  onToggleStar: (game: EnrichedStoreGame) => void;
-  onToggleCart: (game: EnrichedStoreGame) => void;
-}
-
-function StoreHeaderImage({
-  src,
-  alt,
-  appid,
-  hoverZoom = false,
+/** Loading, trouble or nothing to show, with at most one way out. */
+function Notice({
+  children,
+  loading = false,
+  action,
 }: {
-  src: string;
-  alt: string;
-  appid: number;
-  hoverZoom?: boolean;
+  children: ReactNode;
+  loading?: boolean;
+  action?: { label: string; onClick: () => void };
 }) {
-  const [failed, setFailed] = useState(false);
-
-  if (!src || failed) {
-    return (
-      <div className="flex h-full w-full flex-col items-center justify-center gap-1.5 bg-bt-bg px-4 text-center">
-        <Gamepad2 className="h-7 w-7 text-bt-dim" aria-hidden="true" />
-        <span className="font-sans text-[11px] text-bt-dim font-medium">
-          No art · app {appid}
-        </span>
-      </div>
-    );
-  }
-
   return (
-    // eslint-disable-next-line @next/next/no-img-element
-    <img
-      src={src}
-      alt={alt}
-      loading="lazy"
-      onError={() => setFailed(true)}
-      className={
-        hoverZoom
-          ? "w-full h-full object-cover transition-transform duration-300 group-hover:scale-[1.03]"
-          : "w-full h-full object-cover"
-      }
-    />
+    <div
+      role="status"
+      className="flex flex-wrap items-center gap-x-6 gap-y-2 border-l-4 border-bt-red bg-bt-surface px-6 py-6 font-sans text-lg text-bt-muted max-lg:px-4"
+    >
+      {loading && <Loader2 className="h-6 w-6 animate-spin text-bt-red" aria-hidden="true" />}
+      <p className="min-w-0 max-w-[70ch]">{children}</p>
+      {action && (
+        <button type="button" onClick={action.onClick} className={quietButton}>
+          {action.label}
+        </button>
+      )}
+    </div>
   );
 }
 
-function BrowseGameCard({
-  game,
-  isStarred,
-  claim,
-  owners,
-  isSelected,
-  wishedBy,
-  wishCount,
-  avatarById,
-  inCart,
-  cartOthers = [],
-  budgetBlock,
-  onInspect,
-  onToggleStar,
-  onToggleCart,
-}: BrowseGameCardProps) {
-  const blocked = Boolean(budgetBlock) && !inCart;
-  const blockedReason = blocked && budgetBlock ? `${budgetBlock.label} (${budgetBlock.detail})` : "";
-  const cartLabel = inCart
-    ? `In cart${cartOthers.length > 0 ? ` ×${cartOthers.length + 1}` : ""}`
-    : cartOthers.length === 1
-      ? `${cartOthers[0]} added this`
-      : cartOthers.length > 1
-        ? `${cartOthers.length} added this`
-        : null;
-  const cartTitle = cartOthers.length > 0 ? `Also in the cart: ${cartOthers.join(", ")}` : undefined;
-  const addLabel =
-    cartOthers.length > 0
-      ? `Add another copy of ${game.name} to cart`
-      : `Add ${game.name} to cart`;
-  return (
-    <article className="relative group">
-      {/* Phone: compact row with thumb-sized cart and star buttons */}
-      <div
-        className={`lg:hidden flex items-stretch border bg-bt-elevated ${
-          isSelected || inCart ? "border-bt-red" : "border-bt-border"
-        }`}
-      >
-        <button
-          type="button"
-          onClick={() => onInspect(game.appid)}
-          className="flex min-w-0 flex-1 items-center gap-3 p-2.5 text-left cursor-pointer max-lg:min-h-11 focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-bt-red"
-        >
-          <div
-            className={`relative h-[54px] w-[115px] shrink-0 overflow-hidden bg-bt-bg ${
-              blocked ? "opacity-45 grayscale" : ""
-            }`}
-          >
-            <StoreHeaderImage
-              key={game.headerImage}
-              src={game.headerImage}
-              alt=""
-              appid={game.appid}
-            />
-            {game.discountPercent > 0 && (
-              <span className="absolute left-0 top-0 bg-emerald-400 px-1.5 py-0.5 font-display text-base leading-none text-black">
-                -{game.discountPercent}%
-              </span>
-            )}
-          </div>
-          <div className="min-w-0 flex-1 space-y-1">
-            <div
-              className={`line-clamp-2 font-condensed text-base font-bold leading-tight ${
-                blocked ? "text-white/60" : "text-white"
-              }`}
-            >
-              {game.name}
-            </div>
-            <div className="flex flex-wrap items-baseline gap-x-2 gap-y-0.5">
-              {game.isFree ? (
-                <span className="font-display text-base text-emerald-400">FREE</span>
-              ) : game.finalFormatted ? (
-                <>
-                  <span className="font-display text-base text-white">{game.finalFormatted}</span>
-                  {game.discountPercent > 0 && game.initialFormatted && (
-                    <span className="font-sans text-xs text-bt-dim line-through">
-                      {game.initialFormatted}
-                    </span>
-                  )}
-                </>
-              ) : (
-                <span className="font-sans text-xs text-bt-muted">Price unavailable</span>
-              )}
-              {!game.isFree &&
-                (game.familySharingSupported ? (
-                  <span className="inline-flex items-center gap-1 font-sans text-xs text-emerald-300">
-                    <CheckCircle2 className="h-3 w-3" /> Shareable
-                  </span>
-                ) : (
-                  <span className="inline-flex items-center gap-1 font-sans text-xs text-red-200">
-                    <ShieldAlert className="h-3 w-3 text-bt-red" /> No sharing
-                  </span>
-                ))}
-            </div>
-            {blocked && budgetBlock && (
-              <div className="font-sans text-xs font-semibold leading-snug text-amber-300">
-                <span>
-                  {budgetBlock.label}
-                  <span className="block font-medium text-amber-200/80">{budgetBlock.detail}</span>
-                </span>
-              </div>
-            )}
-            {(cartLabel || claim || owners.length > 0 || (typeof wishCount === "number" && wishCount > 0) || (wishedBy && wishedBy.length > 0)) && (
-              <div className="flex flex-wrap items-center gap-1.5 font-sans text-xs">
-                {cartLabel && (
-                  <span title={cartTitle} className="bg-white px-1.5 font-bold text-black">
-                    {cartLabel}
-                  </span>
-                )}
-                {claim && <span className="bg-bt-red px-1.5 font-bold text-white">Claimed</span>}
-                {owners.length > 0 && (
-                  <span className="inline-flex items-center gap-1 text-sky-200">
-                    <Users className="h-3 w-3" />
-                    {owners.length === 1 ? `Owned: ${owners[0]}` : `Owned (${owners.length})`}
-                  </span>
-                )}
-                {wishedBy && wishedBy.length > 0 ? (
-                  <span className="inline-flex min-w-0 items-center gap-1 text-pink-300">
-                    <Heart className="h-3 w-3 shrink-0 fill-pink-400/80 text-pink-400" />
-                    <span className="truncate">{wishedBy.map((w) => w.name).join(", ")}</span>
-                  </span>
-                ) : typeof wishCount === "number" && wishCount > 0 ? (
-                  <span className="inline-flex items-center gap-1 text-pink-300">
-                    <Heart className="h-3 w-3 fill-pink-400/80 text-pink-400" />
-                    {wishCount} {wishCount === 1 ? "wants" : "want"} this
-                  </span>
-                ) : null}
-              </div>
-            )}
-          </div>
-        </button>
-        <div className="flex w-12 shrink-0 flex-col border-l border-bt-border">
-          <button
-            type="button"
-            data-keep-white="true"
-            onClick={() => onToggleCart(game)}
-            disabled={blocked}
-            aria-pressed={inCart}
-            aria-label={
-              inCart
-                ? `Remove ${game.name} from cart`
-                : blocked
-                  ? `Can't add ${game.name}: ${blockedReason}`
-                  : addLabel
-            }
-            title={blocked ? blockedReason : undefined}
-            className={`flex min-h-11 flex-1 items-center justify-center cursor-pointer disabled:cursor-not-allowed disabled:text-white/30 focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-bt-red ${
-              inCart ? "bg-bt-red text-white" : "text-white/85"
-            }`}
-          >
-            {inCart ? <Check className="h-5 w-5" /> : <Plus className="h-5 w-5" />}
-          </button>
-          <button
-            type="button"
-            onClick={() => onToggleStar(game)}
-            aria-pressed={isStarred}
-            aria-label={isStarred ? `Unstar ${game.name}` : `Star ${game.name}`}
-            className="flex min-h-11 flex-1 items-center justify-center border-t border-bt-border cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-amber-400"
-          >
-            <Star
-              className={`h-5 w-5 ${isStarred ? "fill-amber-400 text-amber-400" : "text-bt-muted"}`}
-            />
-          </button>
-        </div>
-      </div>
-
-      <div
-        className={`max-lg:hidden sft-panel p5-frame-interactive h-full ${
-          isSelected || inCart ? "bg-bt-red" : "bg-bt-border hover:bg-bt-red/75"
-        }`}
-      >
-        <button
-          type="button"
-          onClick={() => onInspect(game.appid)}
-          className="w-full h-full bg-bt-elevated flex flex-col overflow-hidden text-left cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-bt-red"
-        >
-          <div
-            className={`relative w-full aspect-[460/215] bg-bt-bg overflow-hidden border-b border-bt-border ${
-              blocked ? "opacity-45 grayscale" : ""
-            }`}
-          >
-            <StoreHeaderImage
-              key={game.headerImage}
-              src={game.headerImage}
-              alt={game.name}
-              appid={game.appid}
-              hoverZoom
-            />
-            <div className="absolute inset-0 bg-gradient-to-t from-black/75 via-transparent to-black/35 pointer-events-none" />
-
-            <div className="absolute top-2 left-2.5 pr-20 flex flex-wrap items-center gap-1.5">
-              {game.discountPercent > 0 && (
-                <span className="p5-tag bg-emerald-400 px-2.5 py-1 shadow-[3px_3px_0_rgba(0,0,0,0.55)]">
-                  <span className="p5-unskew font-display text-xl leading-none text-black">
-                    -{game.discountPercent}%
-                  </span>
-                </span>
-              )}
-              {cartLabel && (
-                <span
-                  title={cartTitle}
-                  className="px-2 py-0.5 bg-white text-black font-sans text-[11px] font-bold shadow"
-                >
-                  {cartLabel}
-                </span>
-              )}
-              {claim && (
-                <span className="px-2 py-0.5 bg-bt-red text-white font-sans text-[11px] font-bold shadow">
-                  Claimed
-                </span>
-              )}
-            </div>
-
-            {typeof wishCount === "number" && wishCount > 0 && (
-              <div className="absolute bottom-2 left-2">
-                <span
-                  data-keep-white="true"
-                  className="px-2 py-0.5 bg-bt-red/95 border border-white/20 text-white font-sans text-[11px] font-bold shadow"
-                >
-                  {wishCount} {wishCount === 1 ? "WANTS" : "WANT"} THIS
-                </span>
-              </div>
-            )}
-          </div>
-
-          <div className="p-4 sm:p-5 flex-1 flex flex-col justify-between gap-3.5 w-full">
-            <div className="space-y-2.5">
-              <h4
-                className={`font-condensed font-bold text-lg sm:text-xl leading-tight group-hover:text-bt-red transition-colors line-clamp-2 ${
-                  blocked ? "text-white/60" : "text-white"
-                }`}
-              >
-                {game.name}
-              </h4>
-
-              <div className="flex flex-wrap items-center gap-2">
-                {game.isFree ? (
-                  <span className="px-2 py-1 bg-emerald-500/15 border border-emerald-500/40 text-emerald-300 font-sans text-[11px] font-medium">
-                    Free to Play
-                  </span>
-                ) : game.familySharingSupported ? (
-                  <span className="px-2 py-1 bg-emerald-500/15 border border-emerald-500/40 text-emerald-300 font-sans text-[11px] inline-flex items-center gap-1 font-medium">
-                    <CheckCircle2 className="w-3 h-3" /> Family Share
-                  </span>
-                ) : (
-                  <span className="px-2 py-1 bg-bt-red/15 border border-bt-red/40 text-red-200 font-sans text-[11px] inline-flex items-center gap-1 font-medium">
-                    <ShieldAlert className="w-3 h-3 text-bt-red" /> No Sharing
-                  </span>
-                )}
-
-                {owners.length > 0 && (
-                  <span className="px-2 py-1 bg-sky-500/15 border border-sky-500/40 text-sky-200 font-sans text-[11px] inline-flex items-center gap-1 font-medium">
-                    <Users className="w-3 h-3" />
-                    {owners.length === 1
-                      ? `Owned: ${owners[0]}`
-                      : `Owned (${owners.length})`}
-                  </span>
-                )}
-              </div>
-
-              {wishedBy && wishedBy.length > 0 && (
-                <div className="flex flex-wrap items-center gap-1.5 pt-0.5">
-                  <span className="inline-flex items-center gap-1 font-sans text-[11px] text-pink-300/90 font-medium">
-                    <Heart className="h-3 w-3 fill-pink-400/80 text-pink-400" />
-                    Wishlisted by
-                  </span>
-                  {wishedBy.map((w) => {
-                    const avatar = avatarById?.get(w.memberId);
-                    return (
-                      <span
-                        key={w.memberId}
-                        className="inline-flex items-center gap-1 bg-bt-bg border border-bt-border pr-1.5 text-[11px] font-sans text-white"
-                      >
-                        {avatar ? (
-                          // eslint-disable-next-line @next/next/no-img-element
-                          <img src={avatar} alt="" className="h-4 w-4 object-cover" />
-                        ) : (
-                          <span className="h-4 w-4 bg-bt-elevated" aria-hidden="true" />
-                        )}
-                        {w.name}
-                      </span>
-                    );
-                  })}
-                </div>
-              )}
-            </div>
-
-            {blocked && budgetBlock && (
-              <div className="inline-flex items-center gap-1.5 self-start border border-amber-500/50 bg-amber-500/10 px-2 py-1 font-sans text-[11px] font-semibold text-amber-300">
-                <Wallet className="h-3 w-3 shrink-0" aria-hidden="true" />
-                {budgetBlock.label} · {budgetBlock.detail}
-              </div>
-            )}
-            <div className="pt-2.5 border-t border-bt-border/70 flex items-baseline justify-between gap-2 w-full">
-              <div className="flex items-baseline gap-2 min-w-0">
-                {game.isFree ? (
-                  <span className="font-display text-lg text-emerald-400">
-                    FREE
-                  </span>
-                ) : game.finalFormatted ? (
-                  <>
-                    <span className="font-display text-lg text-white">
-                      {game.finalFormatted}
-                    </span>
-                    {game.discountPercent > 0 && game.initialFormatted && (
-                      <span className="font-sans text-[11px] text-bt-dim line-through truncate">
-                        {game.initialFormatted}
-                      </span>
-                    )}
-                  </>
-                ) : (
-                  <span className="font-sans text-xs text-bt-muted">
-                    Price unavailable
-                  </span>
-                )}
-              </div>
-
-              <span className="font-sans text-[11px] text-bt-dim group-hover:text-white transition-colors shrink-0 font-medium">
-                Inspect →
-              </span>
-            </div>
-          </div>
-        </button>
-      </div>
-
-      {/* Sibling Cart + Star toggles avoid nested interactive buttons */}
-      <button
-        type="button"
-        data-keep-white="true"
-        onClick={() => onToggleCart(game)}
-        disabled={blocked}
-        aria-pressed={inCart}
-        aria-label={
-          inCart
-            ? `Remove ${game.name} from cart`
-            : blocked
-              ? `Can't add ${game.name}: ${blockedReason}`
-              : addLabel
-        }
-        title={inCart ? "Remove from the spin cart" : blocked ? blockedReason : cartOthers.length > 0 ? "Add another copy to the spin cart" : "Add to the spin cart"}
-        className={`max-lg:hidden absolute top-2.5 right-12 z-10 w-8 h-8 flex items-center justify-center border transition-colors cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-bt-red ${
-          inCart
-            ? "bg-bt-red border-white/70 text-white"
-            : blocked
-              ? "bg-black/65 border-white/10 text-white/30 cursor-not-allowed"
-              : "bg-black/65 border-white/20 text-white/80 hover:bg-bt-red/80 hover:text-white"
-        }`}
-      >
-        {inCart ? <Check className="w-4 h-4" /> : <Plus className="w-4 h-4" />}
-      </button>
-      <button
-        type="button"
-        data-keep-white="true"
-        onClick={() => onToggleStar(game)}
-        aria-pressed={isStarred}
-        aria-label={isStarred ? `Unstar ${game.name}` : `Star ${game.name}`}
-        title={isStarred ? "Remove from Starred" : "Star this game"}
-        className={`max-lg:hidden absolute top-2.5 right-3 z-10 w-8 h-8 flex items-center justify-center border transition-colors cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-amber-400 ${
-          isStarred
-            ? "bg-black/80 border-amber-400/80 text-amber-400"
-            : "bg-black/65 border-white/20 text-white/75 hover:text-amber-300 hover:border-amber-400/60"
-        }`}
-      >
-        <Star
-          className={`w-4 h-4 ${isStarred ? "fill-amber-400 text-amber-400" : ""}`}
-        />
-      </button>
-    </article>
-  );
+/** The answer in a few words: does the family need to buy this? */
+function verdictFor(game: SteamGameCheckResult, ownerCount: number): string {
+  if (ownerCount > 0) {
+    return game.familySharingSupported
+      ? "You already have it"
+      : "Owned, but it can't be shared";
+  }
+  if (game.isFree) return "It's free, just grab it";
+  return game.familySharingSupported
+    ? "Nobody has it, one copy does it"
+    : "Everyone needs their own copy";
 }
 
 export function GameCheckerCard({
@@ -833,7 +425,7 @@ export function GameCheckerCard({
   const pickForOtherName =
     pickActor && pickActor.key !== currentUserSteamId64 ? pickActor.name : undefined;
   const budgetBlockFor = useCallback(
-    (game: EnrichedStoreGame): BrowseBudgetBlock | null => {
+    (game: EnrichedStoreGame): BudgetBlock | null => {
       if (!enforceBudgetCap || !pickActorKey) return null;
       const block = gameBudgetBlock(cartItems, cartBudgets, pickActorKey, game, pickActorName);
       if (!block) return null;
@@ -1710,17 +1302,15 @@ export function GameCheckerCard({
     else setBatchOpen(true);
   }
 
-  function handleSpinFromHero() {
-    rouletteRef.current?.scrollIntoView({
-      behavior: "smooth",
-      block: "nearest",
-    });
-    spinRoulette();
-  }
-
   const regionInfo = STEAM_REGIONS[region];
   const resultClaim = result ? claimedGames[String(result.appid)] : undefined;
   const resultStarred = result ? starredAppIds.has(result.appid) : false;
+  const resultGame = result ? toEnrichedStoreGame(result) : null;
+  const resultCopies = result ? cartCopiesByAppId.get(result.appid) : undefined;
+  const resultDeals = result && !result.isFree ? getAffiliateDeals(result.name) : [];
+  const resultAlternatives = (result?.alternatives ?? []).filter(
+    (alt) => alt.appid !== result?.appid
+  );
 
   const spinButtonLabel = liveSpinStarting
     ? "Starting the spin..."
@@ -1735,6 +1325,34 @@ export function GameCheckerCard({
         : liveSpinStarting
           ? "The spin is starting"
           : undefined;
+
+  const filtersOut = hasBrowserFilters
+    ? { label: "Clear filters", onClick: clearBrowserFilters }
+    : undefined;
+
+  const dealGrid = (
+    games: Array<EnrichedStoreGame & Partial<Pick<FamilyWishlistGame, "wishedBy">>>
+  ) => (
+    <div className="grid grid-cols-1 gap-x-7 gap-y-10 md:grid-cols-2 xl:grid-cols-3 2xl:grid-cols-4 max-lg:gap-y-7">
+      {games.map((item) => (
+        <DealCard
+          key={item.appid}
+          game={item}
+          isStarred={starredAppIds.has(item.appid)}
+          isClaimed={Boolean(claimedGames[String(item.appid)])}
+          owners={ownedByAppId.get(item.appid) ?? []}
+          isSelected={result?.appid === item.appid}
+          wishedBy={item.wishedBy ?? wishedByAppId.get(item.appid)}
+          inCart={cartCopiesByAppId.get(item.appid)?.own ?? false}
+          cartOthers={cartCopiesByAppId.get(item.appid)?.others}
+          budgetBlock={budgetBlockFor(item)}
+          onInspect={inspectFromBrowser}
+          onToggleStar={toggleStar}
+          onToggleCart={toggleCart}
+        />
+      ))}
+    </div>
+  );
 
   return (
     <div className="space-y-7">
@@ -1753,1140 +1371,589 @@ export function GameCheckerCard({
       />
 
       {step === "cart" && (
-      <>
-      <div className="sft-panel bg-bt-border">
-        <div className="bg-bt-surface p-6 sm:p-7 space-y-5">
-          <div className="flex flex-wrap items-center justify-between gap-3">
-            <div>
-              <div className="font-sans text-[11px] text-bt-red font-medium">
-                Pre-purchase &amp; discount checker · {regionInfo.label}
+        <div className="space-y-14 max-lg:space-y-10">
+          <section aria-labelledby="check-title">
+            <h3
+              id="check-title"
+              className="origin-left -rotate-2 text-balance font-display text-[clamp(3.25rem,6.6vw,8rem)] leading-[0.88] text-white"
+            >
+              What are we buying?
+            </h3>
+            <form
+              onSubmit={handleSubmit}
+              className="mt-8 flex items-end gap-5 max-lg:mt-6 max-md:flex-col max-md:items-stretch max-md:gap-3"
+            >
+              <div className="relative min-w-0 flex-1">
+                <Search
+                  aria-hidden="true"
+                  className="pointer-events-none absolute left-0 top-1/2 h-9 w-9 -translate-y-1/2 text-bt-red max-lg:h-7 max-lg:w-7"
+                />
+                <input
+                  type="text"
+                  value={query}
+                  onChange={(e) => setQuery(e.target.value)}
+                  placeholder="Game name or Steam link"
+                  aria-label="Game name, Steam link or app number"
+                  className="h-20 w-full border-b-4 border-bt-border bg-transparent pl-14 pr-2 font-condensed text-4xl font-bold text-white transition-colors placeholder:text-bt-muted focus:border-bt-red focus:outline-none max-lg:h-16 max-lg:pl-10 max-lg:text-2xl"
+                />
               </div>
-              <h2 className="font-display text-2xl sm:text-3xl tracking-wide text-white mt-1">
-                SHOULD YOU BUY THIS GAME?
-              </h2>
-            </div>
-            <span className="p5-tag bg-bt-elevated border border-bt-border px-3 py-1 text-bt-muted">
-              <span className="p5-unskew inline-block font-sans text-[11px] font-medium">
-                Live Steam store + family overlap
-              </span>
-            </span>
-          </div>
-
-        <form onSubmit={handleSubmit} className="flex flex-col sm:flex-row gap-3">
-          <div className="relative flex-1">
-            <Search className="w-4 h-4 text-bt-dim absolute left-3.5 top-1/2 -translate-y-1/2" />
-            <input
-              type="text"
-              value={query}
-              onChange={(e) => setQuery(e.target.value)}
-              placeholder="Game title, AppID (e.g. 1245620), or Steam Store URL..."
-              className="w-full bg-bt-surface border border-bt-border pl-10 pr-4 py-2.5 text-sm text-white placeholder:text-bt-dim focus:outline-none focus:border-bt-red"
-            />
-          </div>
-          <button
-            type="submit"
-            disabled={loading || !query.trim()}
-            className="p5-btn bg-bt-red hover:bg-bt-red/90 disabled:opacity-50 text-white px-5 py-2.5 font-condensed font-bold uppercase tracking-wider text-sm inline-flex items-center justify-center gap-2 cursor-pointer max-lg:min-h-11"
-          >
-            {loading ? (
-              <>
-                <Loader2 className="w-4 h-4 animate-spin" /> Checking...
-              </>
-            ) : (
-              <>
-                <Sparkles className="w-4 h-4" /> Check Game
-              </>
+              <button type="submit" disabled={loading || !query.trim()} className={mainButton}>
+                {loading ? (
+                  <>
+                    <Loader2 className="h-5 w-5 animate-spin" aria-hidden="true" /> Checking
+                  </>
+                ) : (
+                  "Check game"
+                )}
+              </button>
+            </form>
+            {error && (
+              <p role="alert" className="mt-4 border-l-4 border-bt-red pl-4 font-sans text-lg text-white">
+                {error}
+              </p>
             )}
-          </button>
-        </form>
+          </section>
 
-        {error && (
-          <div className="border border-bt-red/50 bg-bt-red/10 px-4 py-3 text-sm text-red-200 flex items-center gap-2">
-            <XCircle className="w-4 h-4 text-bt-red shrink-0" />
-            <span>{error}</span>
-          </div>
-        )}
-        </div>
-      </div>
-
-      {/* Spotlight Anchor & Hero Card */}
-      <div ref={spotlightRef} className="scroll-mt-4">
-        {result && (
-          <div className="sft-panel bg-bt-border">
-            <div className="bg-bt-surface overflow-hidden">
-            <div className="grid grid-cols-1 lg:grid-cols-[460px_1fr]">
-              {/* Left Hero Image & Pricing Column */}
-              <div className="bg-bt-surface border-b lg:border-b-0 lg:border-r border-bt-border flex flex-col justify-between">
-                <div className="relative w-full aspect-[460/215] bg-bt-bg overflow-hidden">
-                  <StoreHeaderImage
-                    key={result.headerImage}
-                    src={result.headerImage}
-                    alt={result.name}
-                    appid={result.appid}
-                  />
-                  <div className="absolute inset-0 bg-gradient-to-t from-black/75 via-transparent to-black/30 pointer-events-none" />
-
-                  <div className="absolute top-3 left-3 flex flex-wrap items-center gap-2">
-                    {result.priceOverview &&
-                      result.priceOverview.discountPercent > 0 && (
-                        <span className="px-2.5 py-1 bg-emerald-500 text-black font-sans text-xs font-extrabold tracking-tight shadow-md inline-flex items-center gap-1">
-                          <Tag className="w-3.5 h-3.5" />-
-                          {result.priceOverview.discountPercent}%
-                        </span>
-                      )}
-                    {resultClaim && (
-                      <span className="px-2.5 py-1 bg-bt-red text-white font-sans text-[11px] font-bold shadow-md">
-                        Claimed by {resultClaim.byName.toUpperCase()}
+          {/* The checked game. The ref stays mounted so a check can scroll to it. */}
+          <div ref={spotlightRef} className="scroll-mt-20 empty:hidden">
+            {result && resultGame && (
+              <section
+                aria-labelledby="result-title"
+                className="grid gap-x-12 gap-y-6 bg-bt-surface p-8 lg:grid-cols-[minmax(0,460px)_minmax(0,1fr)] max-lg:p-4"
+              >
+                <div className="min-w-0">
+                  <div className="relative aspect-[460/215] w-full bg-bt-bg">
+                    <StoreHeaderImage
+                      key={result.headerImage}
+                      src={result.headerImage}
+                      alt=""
+                      appid={result.appid}
+                    />
+                    {result.priceOverview && result.priceOverview.discountPercent > 0 && (
+                      <span className="absolute -bottom-3 left-4 -rotate-3 bg-bt-red px-3 pb-0.5 pt-1.5 font-display text-5xl leading-none text-bt-on-accent">
+                        -{result.priceOverview.discountPercent}%
                       </span>
                     )}
                   </div>
-
-                  <button
-                    type="button"
-                    onClick={() => toggleStar(toEnrichedStoreGame(result))}
-                    aria-label={
-                      resultStarred
-                        ? `Unstar ${result.name}`
-                        : `Star ${result.name}`
-                    }
-                    title={
-                      resultStarred ? "Remove from Starred" : "Star this game"
-                    }
-                    className={`absolute top-3 right-3 w-9 h-9 flex items-center justify-center border transition-colors cursor-pointer ${
-                      resultStarred
-                        ? "bg-black/85 border-amber-400 text-amber-400"
-                        : "bg-black/70 border-white/25 text-white/80 hover:text-amber-300 hover:border-amber-400"
-                    }`}
-                  >
-                    <Star
-                      className={`w-4 h-4 ${
-                        resultStarred ? "fill-amber-400 text-amber-400" : ""
-                      }`}
-                    />
-                  </button>
-                </div>
-
-                <div className="p-4 sm:p-5 space-y-3 flex-1 flex flex-col justify-between">
-                  <div className="flex items-center justify-between gap-2">
-                    <span className="font-sans text-xs text-bt-dim">
-                      APPID {result.appid}
-                    </span>
+                  <p className="mt-6 font-condensed text-4xl font-bold leading-none tabular-nums text-white">
+                    <StorePrice {...resultGame} />
+                  </p>
+                  <div className="mt-2 flex flex-wrap items-center gap-x-6">
                     <a
                       href={result.storeUrl}
                       target="_blank"
                       rel="noreferrer"
-                      className="inline-flex items-center gap-1 font-sans text-xs text-bt-red hover:underline"
+                      title={`App ${result.appid}`}
+                      className={quietButton}
                     >
-                      Steam Store <ExternalLink className="w-3 h-3" />
+                      Open on Steam
                     </a>
+                    {resultDeals.map((deal) => (
+                      <a
+                        key={deal.id}
+                        href={deal.url}
+                        target="_blank"
+                        rel="noopener noreferrer sponsored"
+                        className={quietButton}
+                      >
+                        {deal.label}
+                      </a>
+                    ))}
                   </div>
-
-                  <div className="border-t border-bt-border/70 pt-3">
-                    <div className="font-sans text-[11px] text-bt-dim mb-1 font-medium">
-                      Current price ({STEAM_REGIONS[result.region].code.toUpperCase()})
-                    </div>
-                    {result.isFree ? (
-                      <div className="font-display text-3xl text-emerald-400">
-                        FREE TO PLAY
-                      </div>
-                    ) : result.priceOverview ? (
-                      <div className="flex items-baseline gap-2.5 flex-wrap">
-                        {result.priceOverview.discountPercent > 0 && (
-                          <span className="px-2 py-0.5 bg-emerald-500/20 border border-emerald-500/50 text-emerald-300 font-sans text-xs font-bold inline-flex items-center gap-1">
-                            <Tag className="w-3 h-3" />-
-                            {result.priceOverview.discountPercent}%
-                          </span>
-                        )}
-                        <span className="font-display text-3xl text-white">
-                          {result.priceOverview.finalFormatted}
-                        </span>
-                        {result.priceOverview.discountPercent > 0 &&
-                          result.priceOverview.initialFormatted && (
-                            <span className="font-sans text-xs text-bt-dim line-through">
-                              {result.priceOverview.initialFormatted}
-                            </span>
-                          )}
-                      </div>
-                    ) : (
-                      <div className="font-sans text-xs text-bt-muted">
-                        Price unavailable in this region
-                      </div>
-                    )}
-                  </div>
-
-                  {!result.isFree && (() => {
-                    const deals = getAffiliateDeals(result.name);
-                    if (deals.length === 0) return null;
-                    return (
-                      <div className="border-t border-bt-border/70 pt-3 space-y-2">
-                        <div className="font-sans text-[11px] text-bt-dim font-medium">
-                          Check authorized stores
-                        </div>
-                        <div className="flex flex-wrap gap-1.5">
-                          {deals.map((deal) => (
-                            <a
-                              key={deal.id}
-                              href={deal.url}
-                              target="_blank"
-                              rel="noopener noreferrer sponsored"
-                              className="inline-flex items-center gap-1 px-2 py-1 bg-bt-bg border border-bt-border hover:border-bt-red font-sans text-[11px] text-white transition-colors font-medium"
-                            >
-                              {deal.label}
-                              <ExternalLink className="w-2.5 h-2.5 text-bt-red" />
-                            </a>
-                          ))}
-                        </div>
-                        <p className="font-sans text-[11px] text-bt-dim leading-snug">
-                          Affiliate disclosure: SteamFT may earn a small commission at no extra cost to you.
-                        </p>
-                      </div>
-                    );
-                  })()}
-                </div>
-              </div>
-
-              {/* Right Details, Action Buttons & Family Ownership Column */}
-              <div className="p-5 sm:p-6 space-y-5">
-                <div className="flex items-start justify-between gap-3">
-                  <div className="min-w-0">
-                    <h3 className="font-display text-3xl sm:text-4xl text-white tracking-wide leading-none">
-                      {result.name}
-                    </h3>
-                    <div className="mt-2.5 flex flex-wrap items-center gap-2">
-                      {result.isFree ? (
-                        <span className="p5-tag bg-emerald-500/15 border border-emerald-500/40 px-3 py-1 text-emerald-300">
-                          <span className="p5-unskew inline-flex items-center gap-1.5 font-sans text-[11px] font-bold">
-                            <CheckCircle2 className="w-3.5 h-3.5" /> Free to Play
-                          </span>
-                        </span>
-                      ) : result.familySharingSupported ? (
-                        <span className="p5-tag bg-emerald-500/15 border border-emerald-500/40 px-3 py-1 text-emerald-300">
-                          <span className="p5-unskew inline-flex items-center gap-1.5 font-sans text-[11px] font-bold">
-                            <CheckCircle2 className="w-3.5 h-3.5" /> Family
-                            Sharing Supported
-                          </span>
-                        </span>
-                      ) : (
-                        <span className="p5-tag bg-bt-red/15 border border-bt-red/50 px-3 py-1 text-red-200">
-                          <span className="p5-unskew inline-flex items-center gap-1.5 font-sans text-[11px] font-bold">
-                            <ShieldAlert className="w-3.5 h-3.5 text-bt-red" />{" "}
-                            Opted Out of Family Sharing
-                          </span>
-                        </span>
-                      )}
-                    </div>
-                    <p className="text-xs text-bt-muted mt-2">
-                      {result.familySharingNote}
+                  {resultDeals.length > 0 && (
+                    <p className="mt-1 font-sans text-base text-bt-muted">
+                      SteamFT may earn a small commission from these stores, at no extra cost to you.
                     </p>
-                  </div>
-
-                  <button
-                    type="button"
-                    onClick={() => toggleStar(toEnrichedStoreGame(result))}
-                    className={`px-3 py-1.5 border font-sans text-xs inline-flex items-center gap-1.5 shrink-0 transition-colors cursor-pointer max-lg:min-h-11 ${
-                      resultStarred
-                        ? "bg-amber-400/15 border-amber-400/70 text-amber-300 font-bold"
-                        : "bg-bt-surface border-bt-border text-bt-muted hover:text-white hover:border-amber-400/60"
-                    }`}
-                  >
-                    <Star
-                      className={`w-3.5 h-3.5 ${
-                        resultStarred ? "fill-amber-400 text-amber-400" : ""
-                      }`}
-                    />
-                    {resultStarred ? "Starred" : "Star"}
-                  </button>
+                  )}
                 </div>
 
-                {/* 2 Prominent Spotlight Action Buttons */}
-                <div className="flex flex-wrap items-center gap-3 pt-1">
-                  {resultClaim ? (
-                    <div className="flex flex-wrap items-center gap-2">
-                      <button
-                        type="button"
-                        onClick={() => handleAnnounceClaim(result)}
-                        className="p5-btn bg-emerald-600 hover:bg-emerald-500 text-white px-4 py-2.5 font-condensed font-bold uppercase tracking-wider text-sm inline-flex items-center justify-center gap-2 cursor-pointer max-lg:min-h-11"
-                      >
-                        {justClaimedState?.appid === result.appid ? (
-                          <>
-                            <Check className="w-4 h-4" />{" "}
-                            {justClaimedState.copied
-                              ? "Claimed & Copied!"
-                              : "Claimed!"}
-                          </>
-                        ) : (
-                          <>
-                            <Copy className="w-4 h-4" /> Claimed by{" "}
-                            {resultClaim.byName} (Copy)
-                          </>
-                        )}
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => handleUnclaim(result.appid)}
-                        className="px-3.5 py-2.5 bg-bt-surface hover:border-bt-red border border-bt-border font-sans text-xs text-bt-muted hover:text-white transition-colors cursor-pointer max-lg:min-h-11 font-medium"
-                      >
-                        Unclaim
-                      </button>
-                    </div>
-                  ) : (
+                <div className="min-w-0">
+                  <h3
+                    id="result-title"
+                    className="break-words font-condensed text-2xl font-bold leading-tight text-white"
+                  >
+                    {result.name}
+                  </h3>
+                  <p className="mt-2 origin-left -rotate-1 text-balance font-display text-[clamp(2.5rem,4.4vw,5rem)] leading-[0.92] text-white">
+                    {verdictFor(result, ownership.activeOwners.length)}
+                  </p>
+                  <p className="mt-4 max-w-[62ch] font-sans text-lg leading-relaxed text-bt-muted">
+                    {ownership.activeOwners.length > 0 && (
+                      <>
+                        Owned by{" "}
+                        <strong className="font-semibold text-bt-ink">
+                          {ownership.activeOwners
+                            .map((o) => o.personaName || o.member.name)
+                            .join(", ")}
+                        </strong>
+                        .{" "}
+                      </>
+                    )}
+                    {ownership.waitlistOwners.length > 0 && (
+                      <>
+                        On the waitlist, owned by{" "}
+                        <strong className="font-semibold text-bt-ink">
+                          {ownership.waitlistOwners
+                            .map((o) => o.personaName || o.member.name)
+                            .join(", ")}
+                        </strong>
+                        .{" "}
+                      </>
+                    )}
+                    {result.familySharingNote}
+                  </p>
+                  {resultClaim && (
+                    <p className="mt-3 font-sans text-lg text-white">
+                      {resultClaim.byName} said they&apos;ll buy it.
+                    </p>
+                  )}
+
+                  <div className="mt-6 flex flex-wrap items-center gap-x-6 gap-y-3">
+                    <CartToggle
+                      name={result.name}
+                      inCart={resultCopies?.own ?? false}
+                      othersCount={resultCopies?.others.length ?? 0}
+                      block={budgetBlockFor(resultGame)}
+                      onToggle={() => toggleCart(resultGame)}
+                      main
+                      className="min-h-13 px-8 text-xl"
+                    />
                     <button
                       type="button"
                       onClick={() => handleAnnounceClaim(result)}
-                      className="p5-btn bg-bt-red hover:bg-bt-red-hover text-white px-5 py-2.5 font-condensed font-bold uppercase tracking-wider text-sm inline-flex items-center justify-center gap-2 cursor-pointer max-lg:min-h-11"
+                      title="Copies a message you can paste to the others"
+                      className={quietButton}
                     >
-                      <Megaphone className="w-4 h-4" /> Announce I&apos;ll Buy
-                      This
+                      {justClaimedState?.appid === result.appid
+                        ? justClaimedState.copied
+                          ? "Message copied"
+                          : "Claimed"
+                        : resultClaim
+                          ? "Copy the message again"
+                          : "I'll buy this one"}
                     </button>
-                  )}
-
-                  {activeLibraries.length > 0 && (
+                    {resultClaim && (
+                      <button
+                        type="button"
+                        onClick={() => handleUnclaim(result.appid)}
+                        className={quietButton}
+                      >
+                        Undo that
+                      </button>
+                    )}
                     <button
                       type="button"
-                      onClick={handleSpinFromHero}
-                      disabled={spinning}
-                      className="p5-btn bg-bt-surface hover:bg-bt-elevated border border-bt-border hover:border-bt-red disabled:opacity-60 text-white px-5 py-2.5 font-condensed font-bold uppercase tracking-wider text-sm inline-flex items-center justify-center gap-2 cursor-pointer max-lg:min-h-11 transition-colors"
+                      onClick={() => toggleStar(resultGame)}
+                      aria-pressed={resultStarred}
+                      className={quietButton}
                     >
-                      {spinning ? (
-                        <>
-                          <Loader2 className="w-4 h-4 animate-spin text-bt-red" />{" "}
-                          Spinning...
-                        </>
-                      ) : (
-                        <>
-                          <Dices className="w-4 h-4 text-bt-red" /> Spin the
-                          Wheel
-                        </>
-                      )}
+                      <Star
+                        aria-hidden="true"
+                        className={`h-5 w-5 ${resultStarred ? "fill-bt-red text-bt-red" : ""}`}
+                      />
+                      {resultStarred ? "Starred" : "Star it for later"}
                     </button>
-                  )}
-                </div>
-
-                <div className="border-t border-bt-border pt-4 space-y-3">
-                  <div className="font-sans text-[11px] text-bt-dim flex items-center gap-1.5 font-medium">
-                    <Users className="w-3.5 h-3.5 text-bt-red" /> FAMILY
-                    Ownership check
                   </div>
-
-                  {ownership.activeOwners.length > 0 ? (
-                    <div className="border border-emerald-500/40 bg-emerald-500/10 p-3.5 space-y-2">
-                      <div className="text-sm font-semibold text-emerald-300">
-                        {result.familySharingSupported
-                          ? `Already in your family! (${ownership.activeOwners.length} member${ownership.activeOwners.length > 1 ? "s" : ""} own it)`
-                          : `Owned by ${ownership.activeOwners.length} active member${ownership.activeOwners.length > 1 ? "s" : ""}, but Family Sharing is disabled`}
-                      </div>
-                      <div className="flex flex-wrap gap-2">
-                        {ownership.activeOwners.map((owner) => (
-                          <span
-                            key={owner.member.id}
-                            className="px-2.5 py-1 bg-bt-surface border border-bt-border text-xs font-sans text-white"
-                          >
-                            {owner.personaName || owner.member.name}
-                          </span>
-                        ))}
-                      </div>
-                    </div>
-                  ) : (
-                    <div className="border border-bt-border bg-bt-surface/70 p-3.5 text-sm text-bt-muted">
-                      Nobody in your active 6-slot family owns{" "}
-                      <span className="text-white font-medium">
-                        {result.name}
-                      </span>{" "}
-                      yet.
-                    </div>
-                  )}
-
-                  {ownership.waitlistOwners.length > 0 && (
-                    <div className="text-xs font-sans text-bt-muted">
-                      Waitlist owners:{" "}
-                      <span className="text-white">
-                        {ownership.waitlistOwners
-                          .map((o) => o.personaName || o.member.name)
-                          .join(", ")}
-                      </span>
-                    </div>
-                  )}
                 </div>
-              </div>
-            </div>
 
-            {/* Buyer Roulette & Other Store Matches */}
-            {(activeLibraries.length > 0 || result.alternatives.length > 1) && (
-              <div className="p-5 sm:p-6 border-t border-bt-border space-y-5">
                 {activeLibraries.length > 0 && (
-                  <div ref={rouletteRef} className="space-y-3.5">
-                    <div className="flex flex-wrap items-center justify-between gap-2">
-                      <div className="font-sans text-[11px] text-bt-dim flex items-center gap-1.5 font-medium">
-                        <Dices className="w-3.5 h-3.5 text-bt-red" /> WHO BUYS
-                        THIS? // BUYER ROULETTE
-                      </div>
-
-                      <div className="flex flex-wrap items-center gap-2">
-                        {canExcludeOwners && (
-                          <button
-                            type="button"
-                            onClick={handleToggleExcludeOwners}
-                            aria-pressed={excludeOwnersFromRoulette}
-                            className={`px-2.5 py-1 border font-sans text-[10px] transition-colors cursor-pointer max-lg:min-h-11 ${
-                              excludeOwnersFromRoulette
-                                ? "bg-emerald-500/15 border-emerald-500/50 text-emerald-300 font-bold"
-                                : "bg-bt-bg border-bt-border text-bt-muted hover:text-white"
-                            }`}
-                          >
-                            {excludeOwnersFromRoulette
-                              ? `Excluding ${activeOwnerIdSet.size} Owner${activeOwnerIdSet.size > 1 ? "s" : ""}`
-                              : "Including Owners"}
-                          </button>
-                        )}
-                        <div
-                          role="group"
-                          aria-label="Buyer roulette odds mode"
-                          className="inline-flex items-center bg-bt-bg border border-bt-border p-0.5"
-                        >
-                          <button
-                            type="button"
-                            onClick={() => handleModeChange("fairness")}
-                            className={`px-2.5 py-1 font-sans text-[10px] inline-flex items-center gap-1 transition-colors cursor-pointer max-lg:min-h-11 ${
-                              rouletteMode === "fairness"
-                                ? "bg-bt-red text-white font-bold"
-                                : "text-bt-muted hover:text-white"
-                            }`}
-                          >
-                            <Scale className="w-3 h-3" /> Fairness-Weighted
-                          </button>
-                          <button
-                            type="button"
-                            onClick={() => handleModeChange("equal")}
-                            className={`px-2.5 py-1 font-sans text-[10px] transition-colors cursor-pointer max-lg:min-h-11 ${
-                              rouletteMode === "equal"
-                                ? "bg-bt-red text-white font-bold"
-                                : "text-bt-muted hover:text-white"
-                            }`}
-                          >
-                            Equal Odds
-                          </button>
-                        </div>
-                      </div>
-                    </div>
-
-                    <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-2">
-                      {rouletteEntries.map((entry, idx) => {
-                        const isHighlighted =
-                          spinning && highlightedIndex === idx;
-                        const isWinner =
-                          !spinning &&
-                          selectedWinner?.memberId === entry.memberId;
-                        return (
-                          <div
-                            key={entry.memberId}
-                            className={`flex items-center justify-between gap-2 px-2.5 py-2 border transition-all duration-100 ${
-                              isWinner
-                                ? "border-bt-red bg-bt-red/20 shadow-[0_0_0_1px_var(--bt-red)]"
-                                : isHighlighted
-                                  ? "border-bt-red bg-bt-red/25 text-white scale-[1.02] shadow-[0_0_14px_rgb(var(--bt-accent-rgb)/0.45)]"
-                                  : "border-bt-border bg-bt-surface/80"
-                            }`}
-                          >
-                            <div className="flex items-center gap-2 min-w-0">
-                              {entry.avatarUrl ? (
-                                // eslint-disable-next-line @next/next/no-img-element
-                                <img
-                                  src={entry.avatarUrl}
-                                  alt={entry.displayName}
-                                  className={`w-7 h-7 object-cover shrink-0 border ${
-                                    isHighlighted || isWinner
-                                      ? "border-bt-red"
-                                      : "border-bt-border"
-                                  }`}
-                                />
-                              ) : (
-                                <div className="w-7 h-7 shrink-0 bg-bt-elevated border border-bt-border flex items-center justify-center font-sans text-[11px] font-bold text-bt-muted">
-                                  {entry.displayName.slice(0, 2).toUpperCase()}
-                                </div>
-                              )}
-                              <span
-                                className={`text-xs font-medium truncate ${
-                                  isHighlighted || isWinner
-                                    ? "text-white font-semibold"
-                                    : "text-white/90"
-                                }`}
-                              >
-                                {entry.displayName}
-                              </span>
-                            </div>
-                            <span
-                              className={`font-mono text-[11px] tabular-nums shrink-0 px-1.5 py-0.5 border ${
-                                isWinner || isHighlighted
-                                  ? "border-bt-red/70 bg-bt-red/20 text-white font-bold"
-                                  : "border-bt-border bg-bt-bg text-bt-muted"
+                  <div ref={rouletteRef} className="border-t-2 border-bt-border pt-6 lg:col-span-2">
+                    <div className="flex flex-wrap items-end justify-between gap-x-8 gap-y-2">
+                      <h4 className="font-display text-4xl leading-none text-white">
+                        Spin for just this one
+                      </h4>
+                      <div className="-ml-3 flex flex-wrap items-center">
+                        <div role="group" aria-label="How the odds work" className="flex">
+                          {(
+                            [
+                              ["fairness", "Fair odds"],
+                              ["equal", "Same odds"],
+                            ] as const
+                          ).map(([mode, label]) => (
+                            <button
+                              key={mode}
+                              type="button"
+                              onClick={() => handleModeChange(mode)}
+                              aria-pressed={rouletteMode === mode}
+                              className={`min-h-11 cursor-pointer border-b-[3px] px-3 font-condensed text-lg font-bold transition-colors ${focus} ${
+                                rouletteMode === mode
+                                  ? "border-bt-red text-white"
+                                  : "border-transparent text-bt-muted hover:text-white"
                               }`}
                             >
-                              {entry.oddsLabel}
-                            </span>
-                          </div>
+                              {label}
+                            </button>
+                          ))}
+                        </div>
+                        {canExcludeOwners && (
+                          <label className="ml-3 inline-flex min-h-11 cursor-pointer items-center gap-2.5 font-sans text-base text-white">
+                            <input
+                              type="checkbox"
+                              checked={excludeOwnersFromRoulette}
+                              onChange={handleToggleExcludeOwners}
+                              className="h-5 w-5 accent-bt-red"
+                            />
+                            Leave out who owns it
+                          </label>
+                        )}
+                      </div>
+                    </div>
+                    <p className="mt-2 font-sans text-base text-bt-muted">
+                      {rouletteMode === "fairness"
+                        ? "Whoever is further behind on their share gets a bigger chance."
+                        : "Everyone gets the same chance."}
+                    </p>
+                    <ul className="mt-4 grid gap-x-10 sm:grid-cols-2">
+                      {rouletteEntries.map((entry, idx) => {
+                        const lit =
+                          (spinning && highlightedIndex === idx) ||
+                          (!spinning && selectedWinner?.memberId === entry.memberId);
+                        return (
+                          <li
+                            key={entry.memberId}
+                            className={`flex items-center gap-3 border-l-4 py-1.5 pl-3 font-condensed text-xl font-bold ${
+                              lit ? "border-bt-red bg-bt-elevated text-white" : "border-transparent text-bt-muted"
+                            }`}
+                          >
+                            <MemberFace
+                              name={entry.displayName}
+                              avatarUrl={entry.avatarUrl ?? ""}
+                              className="h-10 w-10 text-base"
+                            />
+                            <span className="min-w-0 flex-1 truncate">{entry.displayName}</span>
+                            <span className="pr-3 tabular-nums">{entry.oddsLabel}</span>
+                          </li>
                         );
                       })}
-                    </div>
-
-                    <div className="flex flex-wrap items-center gap-3">
+                    </ul>
+                    <div className="mt-5 flex flex-wrap items-center gap-x-8 gap-y-3">
                       <button
                         type="button"
                         onClick={spinRoulette}
                         disabled={spinning}
-                        className="p5-btn bg-bt-red hover:bg-bt-red-hover disabled:opacity-60 text-white px-5 py-2.5 font-condensed font-bold uppercase tracking-wider text-sm inline-flex items-center justify-center gap-2 cursor-pointer max-lg:min-h-11"
+                        className={`inline-flex min-h-12 cursor-pointer items-center gap-2 border-2 border-bt-red px-6 font-condensed text-lg font-bold text-white transition-colors hover:bg-bt-red hover:text-bt-on-accent disabled:cursor-not-allowed disabled:opacity-60 ${focus}`}
                       >
-                        {spinning ? (
-                          <>
-                            <Loader2 className="w-4 h-4 animate-spin" />
-                            Spinning...
-                          </>
-                        ) : selectedWinner ? (
-                          <>
-                            <RotateCcw className="w-4 h-4" />
-                            Spin Again
-                          </>
-                        ) : (
-                          <>
-                            <Dices className="w-4 h-4" />
-                            Spin Buyer Roulette
-                          </>
-                        )}
+                        <Dices className="h-5 w-5" aria-hidden="true" />
+                        {spinning ? "Spinning" : selectedWinner ? "Spin again" : "Spin"}
                       </button>
-
-                      <span className="font-sans text-[11px] text-bt-muted">
-                        {rouletteMode === "fairness"
-                          ? "Members behind group average carry higher odds"
-                          : "Every active member has equal odds"}
-                      </span>
-                    </div>
-
-                    {selectedWinner && !spinning && (
-                      <div className="p5-frame-sm bg-bt-red">
-                        <div className="bg-bt-red px-4 py-3.5 text-white flex flex-wrap items-center justify-between gap-3">
-                          <div className="flex items-center gap-3 min-w-0">
-                            {selectedWinner.avatarUrl ? (
-                              // eslint-disable-next-line @next/next/no-img-element
-                              <img
-                                src={selectedWinner.avatarUrl}
-                                alt={selectedWinner.displayName}
-                                className="w-10 h-10 object-cover border-2 border-white/80 shrink-0"
-                              />
-                            ) : (
-                              <div className="w-10 h-10 bg-black/30 border-2 border-white/80 flex items-center justify-center shrink-0">
-                                <Trophy className="w-5 h-5 text-white" />
-                              </div>
-                            )}
-                            <div className="min-w-0">
-                              <div className="font-sans text-[11px] text-white/85 flex items-center gap-1.5 font-medium">
-                                <Trophy className="w-3 h-3 shrink-0" />
-                                ROULETTE VERDICT // {selectedWinner.oddsLabel}{" "}
-                                ODDS
-                              </div>
-                              <div className="font-display text-xl sm:text-2xl tracking-wide leading-tight mt-0.5 break-words">
-                                {selectedWinner.displayName.toUpperCase()} PAYS
-                                THE TAB FOR {result.name.toUpperCase()}!
-                              </div>
-                            </div>
-                          </div>
-                          <button
-                            type="button"
-                            onClick={spinRoulette}
-                            className="px-3 py-1.5 bg-black/25 hover:bg-black/40 border border-white/40 font-sans text-[11px] font-bold text-white inline-flex items-center gap-1.5 shrink-0 cursor-pointer max-lg:min-h-11 transition-colors"
-                          >
-                            <RotateCcw className="w-3.5 h-3.5" /> Spin Again
-                          </button>
-                        </div>
-                      </div>
-                    )}
-                  </div>
-                )}
-
-                {result.alternatives.length > 1 && (
-                  <div
-                    className={`${
-                      activeLibraries.length > 0
-                        ? "border-t border-bt-border pt-4"
-                        : ""
-                    } space-y-2`}
-                  >
-                    <div className="font-sans text-[11px] text-bt-dim font-medium">
-                      Other store matches
-                    </div>
-                    <div className="flex flex-wrap gap-2">
-                      {result.alternatives
-                        .filter((alt) => alt.appid !== result.appid)
-                        .map((alt) => (
-                          <button
-                            key={alt.appid}
-                            type="button"
-                            onClick={() => void runCheck(String(alt.appid))}
-                            className="px-2.5 py-1 bg-bt-surface hover:border-bt-red border border-bt-border text-xs text-bt-muted hover:text-white transition-colors cursor-pointer max-lg:min-h-11"
-                          >
-                            {alt.name}
-                          </button>
-                        ))}
+                      <p
+                        aria-live="polite"
+                        className="min-w-0 -rotate-1 break-words font-display text-4xl leading-none text-white"
+                      >
+                        {selectedWinner && !spinning
+                          ? `${selectedWinner.displayName} buys it`
+                          : ""}
+                      </p>
                     </div>
                   </div>
                 )}
-              </div>
+
+                {resultAlternatives.length > 0 && (
+                  <div className="border-t-2 border-bt-border pt-5 lg:col-span-2">
+                    <p className="font-condensed text-xl font-bold text-white">Not this one?</p>
+                    <div className="mt-1 flex flex-wrap gap-x-6">
+                      {resultAlternatives.map((alt) => (
+                        <button
+                          key={alt.appid}
+                          type="button"
+                          onClick={() => void runCheck(String(alt.appid))}
+                          className={`${quietButton} text-left`}
+                        >
+                          {alt.name}
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+                )}
+              </section>
             )}
-            </div>
-          </div>
-        )}
-      </div>
-
-      {/* Games to pick from */}
-      <div className="sft-panel bg-bt-border">
-        <div className="bg-bt-surface p-5 sm:p-7 space-y-6">
-        {cartError && (
-          <div
-            role="alert"
-            className="border border-bt-red bg-bt-red/10 px-3 py-2 text-xs text-white"
-          >
-            {cartError}
-          </div>
-        )}
-        <div className="flex flex-wrap items-center justify-between gap-3 border-b border-bt-border pb-4">
-          <div
-            id="sft-game-browser"
-            role="tablist"
-            aria-label="Game browser tabs"
-            className="flex flex-wrap items-center gap-2 max-lg:grid max-lg:w-full max-lg:grid-cols-3"
-          >
-            <button
-              type="button"
-              role="tab"
-              aria-selected={activeTab === "discounts"}
-              onClick={() => setActiveTab("discounts")}
-              className={`px-3.5 py-2 max-lg:min-h-11 max-lg:justify-center max-lg:px-2 border font-condensed font-bold uppercase tracking-wider text-sm inline-flex items-center gap-2 transition-colors cursor-pointer max-lg:min-h-11 ${
-                activeTab === "discounts"
-                  ? "bg-bt-red border-bt-red text-white"
-                  : "bg-bt-surface border-bt-border text-bt-muted hover:text-white hover:border-bt-red/60"
-              }`}
-            >
-              <Flame className="w-4 h-4" />
-              <span className="max-lg:hidden">Popular Steam Discounts</span>
-              <span className="lg:hidden">Deals</span>
-              {discounts.length > 0 && (
-                <span className="font-sans text-[11px] px-1.5 py-0.5 bg-black/25">
-                  {discounts.length}
-                </span>
-              )}
-            </button>
-
-            <button
-              type="button"
-              role="tab"
-              aria-selected={activeTab === "wishlists"}
-              onClick={() => setActiveTab("wishlists")}
-              className={`px-3.5 py-2 max-lg:min-h-11 max-lg:justify-center max-lg:px-2 border font-condensed font-bold uppercase tracking-wider text-sm inline-flex items-center gap-2 transition-colors cursor-pointer max-lg:min-h-11 ${
-                activeTab === "wishlists"
-                  ? "bg-bt-red border-bt-red text-white"
-                  : "bg-bt-surface border-bt-border text-bt-muted hover:text-white hover:border-bt-red/60"
-              }`}
-            >
-              <Gift className="w-4 h-4" />
-              <span className="max-lg:hidden">Family Wishlists</span>
-              <span className="lg:hidden">Wishlists</span>
-              {wishlists.length > 0 && (
-                <span className="font-sans text-[11px] px-1.5 py-0.5 bg-black/25">
-                  {wishlists.length}
-                </span>
-              )}
-            </button>
-
-            <button
-              type="button"
-              role="tab"
-              aria-selected={activeTab === "starred"}
-              onClick={() => setActiveTab("starred")}
-              className={`px-3.5 py-2 max-lg:min-h-11 max-lg:justify-center max-lg:px-2 border font-condensed font-bold uppercase tracking-wider text-sm inline-flex items-center gap-2 transition-colors cursor-pointer max-lg:min-h-11 ${
-                activeTab === "starred"
-                  ? "bg-bt-red border-bt-red text-white"
-                  : "bg-bt-surface border-bt-border text-bt-muted hover:text-white hover:border-bt-red/60"
-              }`}
-            >
-              <Star
-                className={`w-4 h-4 ${
-                  activeTab === "starred"
-                    ? "fill-white text-white"
-                    : "text-amber-400"
-                }`}
-              />
-              Starred ({starredGames.length})
-            </button>
           </div>
 
-          <div className="flex flex-wrap items-center gap-2 max-lg:grid max-lg:w-full max-lg:grid-cols-2">
-            <button
-              type="button"
-              onClick={() => setHideOwnedFilter((prev) => !prev)}
-              aria-pressed={hideOwnedFilter}
-              className={`px-2.5 py-1.5 max-lg:min-h-11 max-lg:text-sm border font-sans text-[10px] transition-colors cursor-pointer max-lg:min-h-11 ${
-                hideOwnedFilter
-                  ? "bg-bt-red/20 border-bt-red text-white font-bold"
-                  : "bg-bt-bg border-bt-border text-bt-muted hover:text-white hover:border-bt-red/60"
-              }`}
-            >
-              Hide Owned
-            </button>
-            <button
-              type="button"
-              onClick={() => setFamilyShareOnlyFilter((prev) => !prev)}
-              aria-pressed={familyShareOnlyFilter}
-              className={`px-2.5 py-1.5 max-lg:min-h-11 max-lg:text-sm border font-sans text-[10px] transition-colors cursor-pointer max-lg:min-h-11 ${
-                familyShareOnlyFilter
-                  ? "bg-emerald-500/20 border-emerald-500/60 text-emerald-300 font-bold"
-                  : "bg-bt-bg border-bt-border text-bt-muted hover:text-white hover:border-emerald-500/50"
-              }`}
-            >
-              Family Share Only
-            </button>
-            <label className="inline-flex items-center gap-1.5 border border-bt-border bg-bt-bg px-2 py-1 max-lg:min-h-11 max-lg:px-3 font-sans text-[11px] text-bt-muted focus-within:border-bt-red/70 font-medium">
-              Max {regionInfo.symbol}
-              <input
-                type="text"
-                inputMode="decimal"
-                value={priceCap}
-                onChange={(e) => setPriceCap(e.target.value.replace(/[^0-9.,]/g, ""))}
-                placeholder="any"
-                aria-label={`Maximum price in ${regionInfo.currency}`}
-                className="w-12 max-lg:w-auto max-lg:min-w-0 max-lg:flex-1 bg-transparent text-white placeholder:text-bt-dim outline-none"
-              />
-            </label>
-            <label className="inline-flex items-center gap-1.5 border border-bt-border bg-bt-bg px-2 py-1 max-lg:min-h-11 max-lg:px-3 font-sans text-[11px] text-bt-muted focus-within:border-bt-red/70 font-medium">
-              <ArrowUpDown className="h-3 w-3" />
-              <span className="sr-only">Sort games</span>
-              <select
-                value={sortMode}
-                onChange={(e) => setSortMode(e.target.value as SortMode)}
-                className="bg-transparent text-white outline-none cursor-pointer max-lg:min-h-11 uppercase max-lg:min-w-0 max-lg:flex-1"
-              >
-                {(Object.keys(SORT_LABELS) as SortMode[]).map((m) => (
-                  <option key={m} value={m} className="bg-bt-surface normal-case">
-                    {SORT_LABELS[m]}
-                  </option>
-                ))}
-              </select>
-            </label>
-            <span className="hidden sm:inline font-sans text-[11px] text-bt-dim pl-1 font-medium">
-              {regionInfo.code.toUpperCase()}
-            </span>
-          </div>
-        </div>
-
-        {/* Tab 1: Popular Steam Discounts */}
-        {activeTab === "discounts" && (
-          <div className="space-y-4">
+          <section aria-label="Games to pick from">
             {activeSale && (
-              <div className="p5-frame bg-bt-red">
-                <div className="relative overflow-hidden bg-gradient-to-r from-bt-red/35 via-bt-surface to-bt-surface px-4 py-3.5 sm:px-5 flex flex-wrap items-center gap-x-5 gap-y-2">
-                  <Snowflake
-                    aria-hidden="true"
-                    className="pointer-events-none absolute -right-4 -top-6 h-28 w-28 text-white/[0.05]"
-                  />
-                  <div className="flex items-center gap-3">
-                    <span className="p5-tag bg-white px-2 py-0.5">
-                      <span className="p5-unskew font-sans text-[11px] font-bold text-black">
-                        Live
-                      </span>
-                    </span>
-                    <div>
-                      <div className="font-display text-2xl leading-none tracking-wide text-white uppercase">
-                        {activeSale.name}
-                      </div>
-                      <div className="mt-1 font-sans text-[11px] text-bt-muted">
-                        Ends{" "}
-                        {activeSale.endsAt.toLocaleDateString(undefined, {
-                          day: "numeric",
-                          month: "short",
-                        })}{" "}
-                        ·{" "}
-                        <span className="text-white">
-                          {activeSale.daysLeft}{" "}
-                          {activeSale.daysLeft === 1 ? "day" : "days"} left
-                        </span>
-                      </div>
-                    </div>
-                  </div>
-                  <p className="relative max-w-md text-xs leading-relaxed text-bt-muted">
-                    Tap <Plus className="inline h-3 w-3 align-[-2px] text-white" /> on
-                    a few deals, then <span className="text-white font-semibold">Spin all</span>:
-                    the wheel splits the whole cart, balanced by money.
-                  </p>
-                </div>
+              <div className="relative isolate mb-8 flex flex-wrap items-end justify-between gap-x-12 gap-y-2 px-8 pb-10 pt-7 max-lg:mb-6 max-lg:px-4 max-lg:pb-8 max-lg:pt-5">
+                <div
+                  aria-hidden="true"
+                  className="absolute inset-0 -z-10 bg-bt-red [clip-path:polygon(0_0,100%_0,100%_calc(100%_-_20px),0_100%)]"
+                />
+                <p className="origin-left -rotate-1 font-display text-[clamp(2.5rem,4.6vw,5.5rem)] leading-[0.9] text-bt-on-accent">
+                  {activeSale.name}
+                </p>
+                <p className="max-w-[44ch] font-sans text-lg leading-snug text-bt-on-accent">
+                  {activeSale.daysLeft} {activeSale.daysLeft === 1 ? "day" : "days"} left, until{" "}
+                  {activeSale.endsAt.toLocaleDateString(undefined, {
+                    day: "numeric",
+                    month: "long",
+                  })}
+                  . Add a few deals, then spin: the wheel splits the cart by money.
+                </p>
               </div>
             )}
+
+            <div className="mb-8 flex flex-wrap items-center justify-between gap-x-8 gap-y-3 border-b border-bt-border max-lg:mb-6 max-lg:pb-4">
+              <div
+                id="sft-game-browser"
+                role="tablist"
+                aria-label="Game browser tabs"
+                className="-ml-3 flex flex-wrap max-lg:ml-0 max-lg:w-full"
+              >
+                {(
+                  [
+                    ["discounts", "Deals", discounts.length],
+                    ["wishlists", "Wishlists", wishlists.length],
+                    ["starred", "Starred", starredGames.length],
+                  ] as const
+                ).map(([tab, label, total]) => (
+                  <button
+                    key={tab}
+                    type="button"
+                    role="tab"
+                    aria-selected={activeTab === tab}
+                    onClick={() => setActiveTab(tab)}
+                    className={`min-h-14 cursor-pointer border-b-4 px-3 font-condensed text-2xl font-bold transition-colors focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-bt-red max-lg:flex-1 max-lg:px-1 max-lg:text-xl ${
+                      activeTab === tab
+                        ? "border-bt-red text-white"
+                        : "border-transparent text-bt-muted hover:text-white"
+                    }`}
+                  >
+                    {label}
+                    {total > 0 && <span className="ml-2 tabular-nums text-bt-muted">{total}</span>}
+                  </button>
+                ))}
+              </div>
+
+              <div className="flex flex-wrap items-center gap-x-5 gap-y-2 font-sans text-base text-white">
+                <label className="inline-flex min-h-11 cursor-pointer items-center gap-2.5">
+                  <input
+                    type="checkbox"
+                    checked={hideOwnedFilter}
+                    onChange={() => setHideOwnedFilter((prev) => !prev)}
+                    className="h-5 w-5 accent-bt-red"
+                  />
+                  Hide owned
+                </label>
+                <label className="inline-flex min-h-11 cursor-pointer items-center gap-2.5">
+                  <input
+                    type="checkbox"
+                    checked={familyShareOnlyFilter}
+                    onChange={() => setFamilyShareOnlyFilter((prev) => !prev)}
+                    className="h-5 w-5 accent-bt-red"
+                  />
+                  Can be shared
+                </label>
+                <label className="inline-flex min-h-11 items-center gap-1.5 border border-bt-border bg-bt-surface px-3 focus-within:border-bt-red">
+                  <span className="text-bt-muted">Up to {regionInfo.symbol}</span>
+                  <input
+                    type="text"
+                    inputMode="decimal"
+                    value={priceCap}
+                    onChange={(e) => setPriceCap(e.target.value.replace(/[^0-9.,]/g, ""))}
+                    placeholder="any"
+                    aria-label={`Maximum price in ${regionInfo.currency}`}
+                    className="w-14 bg-transparent text-base text-white outline-none placeholder:text-bt-muted"
+                  />
+                </label>
+                <select
+                  value={sortMode}
+                  onChange={(e) => setSortMode(e.target.value as SortMode)}
+                  aria-label="Sort games"
+                  className="min-h-11 cursor-pointer border border-bt-border bg-bt-surface px-3 font-condensed text-lg font-bold text-white focus:border-bt-red focus:outline-none"
+                >
+                  {(Object.keys(SORT_LABELS) as SortMode[]).map((m) => (
+                    <option key={m} value={m}>
+                      {SORT_LABELS[m]}
+                    </option>
+                  ))}
+                </select>
+              </div>
+            </div>
+
+            {activeTab === "discounts" &&
+              (discountsLoading ? (
+                <Notice loading>Getting today&apos;s deals from Steam.</Notice>
+              ) : discountsError ? (
+                <Notice action={{ label: "Try again", onClick: () => void fetchDiscounts(region) }}>
+                  {discountsError}
+                </Notice>
+              ) : discounts.length === 0 ? (
+                <Notice>
+                  Steam shows no deals for {regionInfo.label} right now. You can still check any game
+                  by name above.
+                </Notice>
+              ) : filteredDiscounts.length === 0 ? (
+                <Notice action={filtersOut}>Your filters hide all {discounts.length} deals.</Notice>
+              ) : (
+                dealGrid(filteredDiscounts)
+              ))}
+
+            {activeTab === "wishlists" && (
+              <div className="space-y-6">
+                {wishlistPrivateMembers.length > 0 && (
+                  <p className="font-sans text-base text-bt-muted">
+                    Wishlist empty or private:{" "}
+                    <strong className="font-semibold text-bt-ink">
+                      {wishlistPrivateMembers.join(", ")}
+                    </strong>
+                    .
+                  </p>
+                )}
+                {activeLibraries.length === 0 ? (
+                  <Notice>Add members to your family to see what everyone wants.</Notice>
+                ) : wishlistsLoading ? (
+                  <Notice loading>Reading everyone&apos;s Steam wishlist.</Notice>
+                ) : wishlistsError ? (
+                  <Notice
+                    action={{
+                      label: "Try again",
+                      onClick: () => void fetchWishlists(region, wishlistMembersPayload),
+                    }}
+                  >
+                    {wishlistsError}
+                  </Notice>
+                ) : wishlists.length === 0 ? (
+                  <Notice>Nobody in the family has a public wishlist with games on it.</Notice>
+                ) : filteredWishlists.length === 0 ? (
+                  <Notice action={filtersOut}>
+                    Your filters hide all {wishlists.length} wished games.
+                  </Notice>
+                ) : (
+                  dealGrid(filteredWishlists)
+                )}
+              </div>
+            )}
+
+            {activeTab === "starred" &&
+              (hydratedStarredGames.length === 0 ? (
+                <Notice>Nothing starred yet. Press the star on a game to keep it here.</Notice>
+              ) : filteredStarred.length === 0 ? (
+                <Notice action={filtersOut}>
+                  Your filters hide all {hydratedStarredGames.length} starred games.
+                </Notice>
+              ) : (
+                dealGrid(filteredStarred)
+              ))}
+
             {(hasAffiliatePartners() || Boolean(getTipJarUrl())) && (
-              <div className="border border-bt-border/80 bg-bt-surface/60 px-3.5 py-2 flex flex-wrap items-center justify-between gap-2 text-[11px] font-sans text-bt-muted">
-                <span>
-                  {hasAffiliatePartners()
-                    ? "Affiliate disclosure: Partner store links inside game details may earn a small commission at no extra cost to you."
-                    : "SteamFT is free and open source — tips help cover server and Steam API hosting."}
-                </span>
+              <p className="mt-8 font-sans text-base text-bt-muted">
+                {hasAffiliatePartners()
+                  ? "Some store links may earn SteamFT a small commission, at no extra cost to you."
+                  : "SteamFT is free and open source. Tips help pay for the server."}{" "}
                 {getTipJarUrl() && (
                   <a
                     href={getTipJarUrl()}
                     target="_blank"
                     rel="noopener noreferrer"
-                    className="inline-flex items-center gap-1 text-white hover:text-bt-red underline underline-offset-2 shrink-0"
+                    className={`text-white underline decoration-bt-red decoration-2 underline-offset-4 hover:text-bt-red ${focus}`}
                   >
-                    Support on Ko-fi <ExternalLink className="w-3 h-3" />
+                    Support on Ko-fi
                   </a>
                 )}
-              </div>
+              </p>
             )}
-            {discountsLoading ? (
-              <div className="py-12 flex flex-col items-center justify-center gap-3 text-bt-muted">
-                <Loader2 className="w-6 h-6 animate-spin text-bt-red" />
-                <span className="font-sans text-xs font-medium">
-                  Fetching live Steam discounts ({regionInfo.code.toUpperCase()})...
-                </span>
-              </div>
-            ) : discountsError ? (
-              <div className="border border-bt-red/50 bg-bt-red/10 p-4 flex flex-wrap items-center justify-between gap-3">
-                <div className="flex items-center gap-2 text-sm text-red-200">
-                  <XCircle className="w-4 h-4 text-bt-red shrink-0" />
-                  <span>{discountsError}</span>
-                </div>
-                <button
-                  type="button"
-                  onClick={() => void fetchDiscounts(region)}
-                  className="px-3 py-1.5 bg-bt-surface border border-bt-border hover:border-bt-red font-sans text-xs text-white cursor-pointer max-lg:min-h-11 font-medium"
-                >
-                  Retry
-                </button>
-              </div>
-            ) : discounts.length === 0 ? (
-              <div className="border border-bt-border bg-bt-surface/60 p-8 text-center text-sm text-bt-muted">
-                No discounted Steam titles found for {regionInfo.label} right now.
-              </div>
-            ) : filteredDiscounts.length === 0 ? (
-              <div className="border border-bt-border bg-bt-surface/60 p-8 text-center space-y-3">
-                <div className="text-sm text-bt-muted">
-                  All {discounts.length} discounts were filtered out by your active filters.
-                </div>
-                {hasBrowserFilters && (
-                  <button
-                    type="button"
-                    onClick={clearBrowserFilters}
-                    className="px-3 py-1.5 bg-bt-red text-white font-sans text-xs cursor-pointer max-lg:min-h-11 font-medium"
-                  >
-                    Clear Filters
-                  </button>
-                )}
-              </div>
-            ) : (
-              <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-5 max-lg:gap-2.5">
-                {filteredDiscounts.map((item) => (
-                  <BrowseGameCard
-                    key={item.appid}
-                    game={item}
-                    isStarred={starredAppIds.has(item.appid)}
-                    claim={claimedGames[String(item.appid)]}
-                    owners={ownedByAppId.get(item.appid) ?? []}
-                    isSelected={result?.appid === item.appid}
-                    wishedBy={wishedByAppId.get(item.appid)}
-                    avatarById={avatarById}
-                    inCart={cartCopiesByAppId.get(item.appid)?.own ?? false}
-                    cartOthers={cartCopiesByAppId.get(item.appid)?.others}
-                    budgetBlock={budgetBlockFor(item)}
-                    onInspect={inspectFromBrowser}
-                    onToggleStar={toggleStar}
-                    onToggleCart={toggleCart}
-                  />
-                ))}
-              </div>
-            )}
-          </div>
-        )}
+          </section>
 
-        {/* Tab 2: Family Wishlists */}
-        {activeTab === "wishlists" && (
-          <div className="space-y-4">
-            {wishlistPrivateMembers.length > 0 && (
-              <div className="border border-bt-border bg-bt-surface/70 px-3.5 py-2.5 flex items-center gap-2 text-xs font-sans text-bt-muted">
-                <Lock className="w-3.5 h-3.5 text-bt-dim shrink-0" />
-                <span>
-                  Private or empty Steam wishlist:{" "}
-                  <span className="text-white">
-                    {wishlistPrivateMembers.join(", ")}
-                  </span>
-                </span>
-              </div>
-            )}
-
-            {activeLibraries.length === 0 ? (
-              <div className="border border-bt-border bg-bt-surface/60 p-8 text-center text-sm text-bt-muted">
-                Add active family members to compare Steam wishlists.
-              </div>
-            ) : wishlistsLoading ? (
-              <div className="py-12 flex flex-col items-center justify-center gap-3 text-bt-muted">
-                <Loader2 className="w-6 h-6 animate-spin text-bt-red" />
-                <span className="font-sans text-xs font-medium">
-                  Scanning family Steam wishlists...
-                </span>
-              </div>
-            ) : wishlistsError ? (
-              <div className="border border-bt-red/50 bg-bt-red/10 p-4 flex flex-wrap items-center justify-between gap-3">
-                <div className="flex items-center gap-2 text-sm text-red-200">
-                  <XCircle className="w-4 h-4 text-bt-red shrink-0" />
-                  <span>{wishlistsError}</span>
-                </div>
-                <button
-                  type="button"
-                  onClick={() =>
-                    void fetchWishlists(region, wishlistMembersPayload)
-                  }
-                  className="px-3 py-1.5 bg-bt-surface border border-bt-border hover:border-bt-red font-sans text-xs text-white cursor-pointer max-lg:min-h-11 font-medium"
-                >
-                  Retry
-                </button>
-              </div>
-            ) : wishlists.length === 0 ? (
-              <div className="border border-bt-border bg-bt-surface/60 p-8 text-center text-sm text-bt-muted">
-                No public wishlist games found across your active family members.
-              </div>
-            ) : filteredWishlists.length === 0 ? (
-              <div className="border border-bt-border bg-bt-surface/60 p-8 text-center space-y-3">
-                <div className="text-sm text-bt-muted">
-                  All {wishlists.length} wishlisted titles were filtered out by your active filters.
-                </div>
-                {hasBrowserFilters && (
-                  <button
-                    type="button"
-                    onClick={clearBrowserFilters}
-                    className="px-3 py-1.5 bg-bt-red text-white font-sans text-xs cursor-pointer max-lg:min-h-11 font-medium"
-                  >
-                    Clear Filters
-                  </button>
-                )}
-              </div>
-            ) : (
-              <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-5 max-lg:gap-2.5">
-                {filteredWishlists.map((item) => (
-                  <BrowseGameCard
-                    key={item.appid}
-                    game={item}
-                    isStarred={starredAppIds.has(item.appid)}
-                    claim={claimedGames[String(item.appid)]}
-                    owners={ownedByAppId.get(item.appid) ?? []}
-                    isSelected={result?.appid === item.appid}
-                    wishedBy={item.wishedBy}
-                    wishCount={item.wishCount}
-                    avatarById={avatarById}
-                    inCart={cartCopiesByAppId.get(item.appid)?.own ?? false}
-                    cartOthers={cartCopiesByAppId.get(item.appid)?.others}
-                    budgetBlock={budgetBlockFor(item)}
-                    onInspect={inspectFromBrowser}
-                    onToggleStar={toggleStar}
-                    onToggleCart={toggleCart}
-                  />
-                ))}
-              </div>
-            )}
-          </div>
-        )}
-
-        {/* Tab 3: Starred */}
-        {activeTab === "starred" && (
-          <div className="space-y-4">
-            {hydratedStarredGames.length === 0 ? (
-              <div className="border border-bt-border bg-bt-surface/60 p-8 text-center space-y-2">
-                <div className="flex justify-center">
-                  <Star className="w-6 h-6 text-amber-400/70" />
-                </div>
-                <div className="text-sm text-bt-muted">
-                  No starred games yet. Click the{" "}
-                  <span className="text-amber-300 font-semibold">★</span> button
-                  on any game to bookmark it for later.
-                </div>
-              </div>
-            ) : filteredStarred.length === 0 ? (
-              <div className="border border-bt-border bg-bt-surface/60 p-8 text-center space-y-3">
-                <div className="text-sm text-bt-muted">
-                  All {hydratedStarredGames.length} starred games were filtered out by your active filters.
-                </div>
-                {hasBrowserFilters && (
-                  <button
-                    type="button"
-                    onClick={clearBrowserFilters}
-                    className="px-3 py-1.5 bg-bt-red text-white font-sans text-xs cursor-pointer max-lg:min-h-11 font-medium"
-                  >
-                    Clear Filters
-                  </button>
-                )}
-              </div>
-            ) : (
-              <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-5 max-lg:gap-2.5">
-                {filteredStarred.map((item) => (
-                  <BrowseGameCard
-                    key={item.appid}
-                    game={item}
-                    isStarred={true}
-                    claim={claimedGames[String(item.appid)]}
-                    owners={ownedByAppId.get(item.appid) ?? []}
-                    isSelected={result?.appid === item.appid}
-                    wishedBy={wishedByAppId.get(item.appid)}
-                    avatarById={avatarById}
-                    inCart={cartCopiesByAppId.get(item.appid)?.own ?? false}
-                    cartOthers={cartCopiesByAppId.get(item.appid)?.others}
-                    budgetBlock={budgetBlockFor(item)}
-                    onInspect={inspectFromBrowser}
-                    onToggleStar={toggleStar}
-                    onToggleCart={toggleCart}
-                  />
-                ))}
-              </div>
-            )}
-          </div>
-        )}
-        </div>
-      </div>
-
-      <section id="sft-cart" className="sft-panel bg-bt-border scroll-mt-24">
-        <div className="bg-bt-surface p-5 sm:p-7 space-y-4">
-            <h2 className="font-display text-2xl sm:text-3xl tracking-wide text-white">
-              Your cart
-            </h2>
-            <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-bt-muted">
-              <span>
-                {cartShared
-                  ? "Shared with your family. Everyone sees the same cart."
-                  : "Saved on this device only."}
-              </span>
+          <section id="sft-cart" aria-labelledby="cart-title" className="scroll-mt-24">
+            <div className="flex flex-wrap items-end justify-between gap-x-10 gap-y-2 border-b-4 border-bt-red pb-4">
+              <h3 id="cart-title" className="font-display text-6xl leading-none text-white max-lg:text-5xl">
+                Your cart
+              </h3>
               {cart.length > 0 && (
-                <span className="font-semibold text-white">
-                  Total{" "}
+                <p className="font-display text-6xl leading-none tabular-nums text-white max-lg:text-5xl">
                   {formatMoney(
-                    cart.reduce(
-                      (sum, g) => sum + (g.isFree ? 0 : g.finalPriceCents),
-                      0
-                    ),
+                    cart.reduce((sum, g) => sum + (g.isFree ? 0 : g.finalPriceCents), 0),
                     regionInfo.currency
                   )}
-                </span>
+                </p>
               )}
             </div>
+            <p className="mt-3 font-sans text-lg text-bt-muted">
+              {cartItems.length === 0
+                ? "Nothing in it yet. Add a game, then spin to split the buying between you."
+                : cartShared
+                  ? "The whole family sees this cart."
+                  : "Saved on this device only."}
+            </p>
 
-            {cartItems.length === 0 ? (
-              <div className="border border-bt-border bg-bt-surface/60 p-8 text-center space-y-2">
-                <div className="flex justify-center">
-                  <ShoppingCart className="w-6 h-6 text-bt-red/70" />
-                </div>
-                <div className="text-sm text-bt-muted">
-                  The cart is empty. Click the{" "}
-                  <span className="text-white font-semibold">+</span> button on
-                  any game to add it, then spin to split the buying between you.
-                </div>
-              </div>
-            ) : (
+            {cartItems.length > 0 && (
               <>
-                <ul className="space-y-2.5">
+                <ul className="mt-4 divide-y divide-bt-border">
                   {cartItems.map((item) => {
                     const adderAvatar =
                       (item.addedBySteamId64
                         ? avatarBySteamIdOrName.bySid.get(item.addedBySteamId64)
                         : undefined) ??
-                      avatarBySteamIdOrName.byName.get(
-                        item.addedByName.trim().toLowerCase()
-                      );
+                      avatarBySteamIdOrName.byName.get(item.addedByName.trim().toLowerCase());
                     return (
                       <li
                         key={cartItemKey(item)}
-                        className="border border-bt-border bg-bt-surface/60 overflow-hidden"
+                        className="flex items-center gap-5 py-3 max-lg:gap-3"
                       >
-                        {/* Top bar showing who added this game */}
-                        <div className="h-[2px] w-full bg-bt-red/70" />
-                        <div className="flex items-center justify-between gap-2 border-b border-bt-border/80 bg-bt-elevated/70 px-3 py-1.5">
-                          <div className="flex items-center gap-2 min-w-0">
-                            {adderAvatar ? (
-                              // eslint-disable-next-line @next/next/no-img-element
-                              <img
-                                src={adderAvatar}
-                                alt=""
-                                className="h-4 w-4 shrink-0 border border-bt-border object-cover"
-                              />
-                            ) : (
-                              <span className="inline-flex h-4 w-4 shrink-0 items-center justify-center bg-bt-bg border border-bt-border font-mono text-[9px] text-white">
-                                {initialOf(item.addedByName)}
-                              </span>
-                            )}
-                            <span className="truncate font-mono text-[10px] uppercase tracking-wider text-bt-muted">
-                              Added by{" "}
-                              <strong className="text-white font-semibold">
-                                {item.addedByName}
-                              </strong>
-                            </span>
-                          </div>
-                          <span className="font-mono text-[10px] font-semibold text-white tabular-nums shrink-0">
-                            {item.game.isFree ? "Free" : item.game.finalFormatted}
-                          </span>
-                        </div>
-
-                        <div className="flex items-center gap-3 p-2.5">
-                          {item.game.headerImage && (
-                            // eslint-disable-next-line @next/next/no-img-element
-                            <img
-                              src={item.game.headerImage}
-                              alt=""
-                              className="h-12 w-24 max-sm:h-10 max-sm:w-[86px] shrink-0 object-cover"
+                        <span className="block aspect-[460/215] w-40 shrink-0 bg-bt-surface max-lg:w-24">
+                          <StoreHeaderImage
+                            src={item.game.headerImage}
+                            alt=""
+                            appid={item.game.appid}
+                          />
+                        </span>
+                        <div className="min-w-0 flex-1">
+                          <p className="line-clamp-2 font-condensed text-xl font-bold leading-tight text-white">
+                            {item.game.name}
+                          </p>
+                          <p className="mt-0.5 flex min-w-0 items-center gap-2 font-sans text-base text-bt-muted">
+                            <MemberFace
+                              name={item.addedByName}
+                              avatarUrl={adderAvatar ?? ""}
+                              className="h-6 w-6 text-base max-lg:hidden"
                             />
-                          )}
-                          <div className="min-w-0 flex-1">
-                            <div className="truncate text-sm font-semibold text-white">
-                              {item.game.name}
-                            </div>
-                            <div className="text-[11px] text-bt-muted">
-                              {item.game.discountPercent > 0
-                                ? `-${item.game.discountPercent}% · `
-                                : ""}
-                              {item.game.familySharingSupported
-                                ? "Family Sharing supported"
-                                : "Excluded from Family Sharing"}
-                            </div>
-                          </div>
-                          {canRemoveFromCart(item) && (
-                            <button
-                              type="button"
-                              onClick={() => void askRemoveFromCart(item)}
-                              aria-label={`Remove ${item.game.name} from cart, added by ${item.addedByName}`}
-                              className="cursor-pointer border border-bt-border p-1.5 max-lg:h-11 max-lg:w-11 max-lg:inline-flex max-lg:items-center max-lg:justify-center text-bt-muted hover:border-bt-red hover:text-white transition-colors"
-                            >
-                              <X className="h-4 w-4" />
-                            </button>
-                          )}
+                            <span className="min-w-0 truncate">
+                              Added by {item.addedByName}
+                              {item.game.familySharingSupported ? "" : ". Can't be shared"}
+                            </span>
+                          </p>
                         </div>
+                        <p className="shrink-0 text-right font-condensed text-xl font-bold leading-tight tabular-nums text-white">
+                          {item.game.isFree ? "Free" : item.game.finalFormatted}
+                          {item.game.discountPercent > 0 && (
+                            <span className="block text-base text-bt-red">
+                              {item.game.discountPercent}% off
+                            </span>
+                          )}
+                        </p>
+                        {canRemoveFromCart(item) && (
+                          <button
+                            type="button"
+                            onClick={() => void askRemoveFromCart(item)}
+                            aria-label={`Remove ${item.game.name} from cart, added by ${item.addedByName}`}
+                            className={`inline-flex h-11 w-11 shrink-0 cursor-pointer items-center justify-center text-bt-muted transition-colors hover:text-bt-red ${focus}`}
+                          >
+                            <X className="h-6 w-6" />
+                          </button>
+                        )}
                       </li>
                     );
                   })}
                 </ul>
-                <div className="flex flex-wrap items-center gap-2 max-lg:grid max-lg:grid-cols-[1fr_auto]">
+                <div className="mt-6 flex flex-wrap items-center gap-x-8 gap-y-3">
                   <button
                     type="button"
                     onClick={() => {
                       setStep("budgets");
                       window.scrollTo({ top: 0 });
                     }}
-                    className="cursor-pointer min-h-12 justify-center bg-bt-red px-6 py-2 font-condensed text-lg font-bold text-white inline-flex items-center gap-2"
+                    className={mainButton}
                   >
                     Set budgets
                   </button>
                   {removableCount > 0 && (
-                    <button
-                      type="button"
-                      onClick={() => void askClearCart()}
-                      className="cursor-pointer max-lg:min-h-11 border border-bt-border px-4 py-2 max-lg:min-h-12 font-condensed text-sm font-bold uppercase tracking-wider text-bt-muted hover:border-bt-red hover:text-white transition-colors"
-                    >
+                    <button type="button" onClick={() => void askClearCart()} className={quietButton}>
                       {clearsOwnOnly ? "Clear my games" : "Clear cart"}
                     </button>
                   )}
                 </div>
               </>
             )}
+          </section>
         </div>
-      </section>
-      </>
       )}
 
       {step === "budgets" && (

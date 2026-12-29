@@ -1,6 +1,6 @@
 "use client";
 
-import { ArrowUpRight, Globe, Heart } from "lucide-react";
+import { Globe, Heart } from "lucide-react";
 import { DISCORD_BOT_INSTALL_URL, DISCORD_SERVER_URL } from "@/lib/community-links";
 import { getTipJarUrl, safeHttpsUrl } from "@/lib/monetization";
 
@@ -54,139 +54,36 @@ function SteamIcon({ className }: { className?: string }) {
   );
 }
 
+const LINKS = [
+  { label: "Add the Discord bot", href: DISCORD_BOT_INSTALL_URL, Icon: DiscordIcon },
+  { label: "BelTeez Discord", href: DISCORD_SERVER_URL, Icon: DiscordIcon },
+  { label: "Steam group", href: STEAM_GROUP_URL, Icon: SteamIcon },
+  { label: "Code on GitHub", href: GITHUB_REPO_URL, Icon: GitHubIcon },
+  { label: "BelTeez Studio", href: BELTEEZ_STUDIO_URL, Icon: Globe },
+  { label: "Support on Ko-fi", href: TIP_JAR_URL, Icon: Heart },
+];
+
 export function CommunityLinksCard() {
   return (
-    <div className="border-t border-bt-border/60 pt-5 space-y-3">
-      <div className="flex items-baseline justify-between gap-2">
-        <span className="font-sans text-xs font-semibold text-bt-muted">
-          Community
-        </span>
-        <span className="font-sans text-[11px] text-bt-dim">
-          SteamFT by BelTeez Studio
-        </span>
-      </div>
-
-      <div className="grid grid-cols-1 gap-2 sm:flex sm:flex-wrap">
-        <a
-          href={DISCORD_BOT_INSTALL_URL}
-          target="_blank"
-          rel="noopener noreferrer"
-          className="group flex items-center justify-between gap-3 bg-bt-bg/75 hover:bg-bt-elevated border border-bt-border/80 hover:border-bt-red/70 px-3 py-2.5 max-lg:min-h-12 transition-colors"
-        >
-          <span className="flex items-center gap-2 min-w-0">
-            <DiscordIcon className="h-3.5 w-3.5 text-[#5865F2] shrink-0" />
-            <span className="font-sans text-sm font-medium text-white truncate">
-              Add the Discord bot
-            </span>
-          </span>
-          <ArrowUpRight className="h-3.5 w-3.5 text-bt-dim group-hover:text-bt-red transition-colors shrink-0" />
-        </a>
-
-        <a
-          href={GITHUB_REPO_URL}
-          target="_blank"
-          rel="noopener noreferrer"
-          className="group flex items-center justify-between gap-3 bg-bt-bg/75 hover:bg-bt-elevated border border-bt-border/80 hover:border-bt-red/70 px-3 py-2.5 max-lg:min-h-12 transition-colors"
-        >
-          <span className="flex items-center gap-2 min-w-0">
-            <GitHubIcon className="h-3.5 w-3.5 text-white shrink-0" />
-            <span className="font-sans text-sm font-medium text-white truncate">
-              GitHub
-            </span>
-          </span>
-          <ArrowUpRight className="h-3.5 w-3.5 text-bt-dim group-hover:text-bt-red transition-colors shrink-0" />
-        </a>
-
-        {DISCORD_SERVER_URL ? (
-          <a
-            href={DISCORD_SERVER_URL}
-            target="_blank"
-            rel="noopener noreferrer"
-            className="group flex items-center justify-between gap-3 bg-bt-bg/75 hover:bg-bt-elevated border border-bt-border/80 hover:border-bt-red/70 px-3 py-2.5 max-lg:min-h-12 transition-colors"
-          >
-            <span className="flex items-center gap-2 min-w-0">
-              <DiscordIcon className="h-3.5 w-3.5 text-bt-red shrink-0" />
-              <span className="font-sans text-sm font-medium text-white truncate">
-                BelTeez Discord
-              </span>
-            </span>
-            <ArrowUpRight className="h-3.5 w-3.5 text-bt-dim group-hover:text-bt-red transition-colors shrink-0" />
-          </a>
-        ) : (
-          <div className="flex items-center justify-between gap-3 bg-bt-bg/40 border border-dashed border-bt-border/70 px-2.5 py-2">
-            <span className="flex items-center gap-2 min-w-0">
-              <DiscordIcon className="h-3.5 w-3.5 text-bt-dim shrink-0" />
-              <span className="font-sans text-sm font-medium text-bt-muted truncate">
-                BelTeez Studio Server
-              </span>
-            </span>
-            <span className="font-sans text-[11px] text-bt-dim shrink-0 font-medium">
-              Soon
-            </span>
-          </div>
+    <nav aria-label="Community" className="border-t border-bt-border pt-4">
+      <ul className="flex flex-wrap gap-x-8 max-sm:grid max-sm:grid-cols-2 max-sm:gap-x-4">
+        {LINKS.map(
+          ({ label, href, Icon }) =>
+            href && (
+              <li key={label}>
+                <a
+                  href={href}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="group inline-flex min-h-11 items-center gap-2.5 font-condensed text-lg font-bold text-bt-muted transition-colors hover:text-white focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-bt-red"
+                >
+                  <Icon className="h-5 w-5 shrink-0 transition-colors group-hover:text-bt-red" />
+                  {label}
+                </a>
+              </li>
+            )
         )}
-
-        {STEAM_GROUP_URL ? (
-          <a
-            href={STEAM_GROUP_URL}
-            target="_blank"
-            rel="noopener noreferrer"
-            className="group flex items-center justify-between gap-3 bg-bt-bg/75 hover:bg-bt-elevated border border-bt-border/80 hover:border-bt-red/70 px-3 py-2.5 max-lg:min-h-12 transition-colors"
-          >
-            <span className="flex items-center gap-2 min-w-0">
-              <SteamIcon className="h-3.5 w-3.5 text-sky-400 shrink-0" />
-              <span className="font-sans text-sm font-medium text-white truncate">
-                Steam group
-              </span>
-            </span>
-            <ArrowUpRight className="h-3.5 w-3.5 text-bt-dim group-hover:text-bt-red transition-colors shrink-0" />
-          </a>
-        ) : (
-          <div className="flex items-center justify-between gap-3 bg-bt-bg/40 border border-dashed border-bt-border/70 px-2.5 py-2">
-            <span className="flex items-center gap-2 min-w-0">
-              <SteamIcon className="h-3.5 w-3.5 text-bt-dim shrink-0" />
-              <span className="font-sans text-sm font-medium text-bt-muted truncate">
-                BelTeez Steam Group
-              </span>
-            </span>
-            <span className="font-sans text-[11px] text-bt-dim shrink-0 font-medium">
-              Soon
-            </span>
-          </div>
-        )}
-
-        <a
-          href={BELTEEZ_STUDIO_URL}
-          target="_blank"
-          rel="noopener noreferrer"
-          className="group flex items-center justify-between gap-3 bg-bt-bg/75 hover:bg-bt-elevated border border-bt-border/80 hover:border-bt-red/70 px-3 py-2.5 max-lg:min-h-12 transition-colors"
-        >
-          <span className="flex items-center gap-2 min-w-0">
-            <Globe className="h-3.5 w-3.5 text-bt-red shrink-0" />
-            <span className="font-sans text-sm font-medium text-white truncate">
-              BelTeez Studio
-            </span>
-          </span>
-          <ArrowUpRight className="h-3.5 w-3.5 text-bt-dim group-hover:text-bt-red transition-colors shrink-0" />
-        </a>
-
-        {TIP_JAR_URL && (
-          <a
-            href={TIP_JAR_URL}
-            target="_blank"
-            rel="noopener noreferrer"
-            className="group flex items-center justify-between gap-3 bg-bt-bg/75 hover:bg-bt-elevated border border-bt-border/80 hover:border-bt-red/70 px-3 py-2.5 max-lg:min-h-12 transition-colors"
-          >
-            <span className="flex items-center gap-2 min-w-0">
-              <Heart className="h-3.5 w-3.5 text-bt-red shrink-0" />
-              <span className="font-sans text-sm font-medium text-white truncate">
-                Support on Ko-fi
-              </span>
-            </span>
-            <ArrowUpRight className="h-3.5 w-3.5 text-bt-dim group-hover:text-bt-red transition-colors shrink-0" />
-          </a>
-        )}
-      </div>
-    </div>
+      </ul>
+    </nav>
   );
 }

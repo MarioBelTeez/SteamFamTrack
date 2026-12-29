@@ -143,12 +143,12 @@ export function CartBar({
     ...others.map((a) => `${a.name} ${allowanceLeft(a, currency)}`),
   ]
     .filter(Boolean)
-    .join(" · ");
+    .join(", ");
 
   return (
     <div className="sft-dock fixed inset-x-0 bottom-0 z-40 px-3 pb-3 sm:px-6 sm:pb-5 max-lg:px-2 max-lg:pb-2 pointer-events-none">
-      <div className="mx-auto max-w-5xl pointer-events-auto sft-panel bg-bt-red shadow-[0_18px_60px_rgba(0,0,0,0.75)]">
-        <div className="bg-bt-surface/95 backdrop-blur px-3.5 py-3 sm:px-5 max-lg:px-3 max-lg:py-2.5 flex flex-wrap items-center gap-x-4 gap-y-2.5 max-lg:gap-x-2 max-lg:gap-y-2">
+      <div className="mx-auto max-w-5xl pointer-events-auto border-2 border-bt-red bg-bt-surface shadow-[6px_6px_0_rgba(0,0,0,0.45)]">
+        <div className="px-3.5 py-3 sm:px-5 max-lg:px-3 max-lg:py-2.5 flex flex-wrap items-center gap-x-4 gap-y-2.5 max-lg:gap-x-2 max-lg:gap-y-2">
           {/* Phone: the count opens the cart list */}
           <button
             type="button"
@@ -159,28 +159,28 @@ export function CartBar({
           >
             <ShoppingCart className="h-5 w-5 text-bt-red shrink-0" />
             <span className="min-w-0 leading-tight">
-              <span className="block font-display text-lg text-white tracking-wide">
-                {items.length} {items.length === 1 ? "GAME" : "GAMES"}
+              <span className="block font-display text-2xl leading-none text-white">
+                {items.length} {items.length === 1 ? "game" : "games"}
               </span>
               <span
                 key={budgetRejectTick > 0 ? `pbar-${budgetRejectTick}` : "pbar-0"}
-                className={`block truncate font-sans text-xs text-bt-muted ${
+                className={`block truncate font-sans text-base text-bt-muted ${
                   budgetRejectTick > 0 ? "sft-shake-red" : ""
                 }`}
               >
-                {formatMoney(totalCents, currency)} total{onOpenCart ? " · View" : ""}
+                {formatMoney(totalCents, currency)} total
               </span>
             </span>
           </button>
           <div className="max-lg:hidden flex items-center gap-2.5 min-w-0">
             <ShoppingCart className="h-5 w-5 text-bt-red shrink-0" />
             <div className="leading-tight">
-              <div className="font-display text-lg text-white tracking-wide">
-                {items.length} {items.length === 1 ? "GAME" : "GAMES"}
+              <div className="font-display text-2xl leading-none text-white">
+                {items.length} {items.length === 1 ? "game" : "games"}
               </div>
               <div
                 key={budgetRejectTick > 0 ? `bar-${budgetRejectTick}` : "bar-0"}
-                className={`font-sans text-[11px] text-bt-muted px-1 -mx-1 border border-transparent ${
+                className={`font-sans text-base text-bt-muted px-1 -mx-1 border border-transparent ${
                   budgetRejectTick > 0 ? "sft-shake-red" : ""
                 }`}
               >
@@ -230,7 +230,7 @@ export function CartBar({
                 type="button"
                 onClick={onClear}
                 aria-label={clearLabel === "Clear" ? "Clear cart" : "Clear the games you added"}
-                className="px-2.5 py-2 max-lg:min-h-11 max-lg:min-w-11 max-lg:justify-center border border-bt-border bg-bt-bg font-sans text-[11px] text-bt-muted hover:text-white hover:border-bt-red/60 inline-flex items-center gap-1.5 cursor-pointer max-lg:min-h-11 font-medium"
+                className="px-4 min-h-11 min-w-11 justify-center border border-bt-border bg-bt-bg font-condensed text-lg text-bt-muted hover:text-white hover:border-bt-red/60 inline-flex items-center gap-1.5 cursor-pointer font-bold"
               >
                 <Trash2 className="h-3.5 w-3.5 max-lg:h-4 max-lg:w-4" />
                 <span className="max-sm:hidden">{clearLabel}</span>
@@ -241,7 +241,7 @@ export function CartBar({
               onClick={onSpin}
               disabled={!canSpin}
               title={canSpin ? undefined : "Add your family members first"}
-              className="p5-btn px-5 py-2.5 max-lg:min-h-11 bg-bt-red text-white font-condensed font-bold uppercase tracking-wider text-sm inline-flex items-center gap-2 cursor-pointer max-lg:min-h-11 disabled:opacity-50 disabled:cursor-not-allowed"
+              className="p5-btn px-6 min-h-11 bg-bt-red text-white font-condensed font-bold text-lg inline-flex items-center gap-2 cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
             >
               <Dices className="h-4 w-4" /> {spinLabel}
             </button>
@@ -250,20 +250,20 @@ export function CartBar({
           {showAllowanceRow && (
             <div
               key={budgetRejectTick > 0 ? `allow-${budgetRejectTick}` : "allow-0"}
-              className={`basis-full flex min-w-0 flex-wrap items-center gap-x-3 gap-y-1 border-t border-bt-border/70 pt-2 font-mono text-[11px] tabular-nums max-lg:flex-nowrap max-lg:overflow-hidden ${
+              className={`basis-full flex min-w-0 flex-wrap items-center gap-x-3 gap-y-1 border-t border-bt-border/70 pt-2 font-sans text-base tabular-nums max-lg:flex-nowrap max-lg:overflow-hidden ${
                 budgetRejectTick > 0 ? "sft-shake-red" : ""
               }`}
             >
               {showLocalSelect && localActorOptions && onSelectLocalActor && (
                 <label className="inline-flex shrink-0 items-center gap-1.5 text-bt-muted">
-                  <span className="font-sans uppercase tracking-wider text-[10px]">
+                  <span className="font-sans">
                     Adding as
                   </span>
                   <select
                     value={selfKey ?? ""}
                     onChange={(e) => onSelectLocalActor(e.target.value)}
                     aria-label="Adding as"
-                    className="h-6 max-lg:h-9 max-w-[9rem] border border-bt-border bg-bt-bg px-1.5 font-sans text-[11px] text-white outline-none focus:border-bt-red cursor-pointer"
+                    className="h-11 max-w-[9rem] border border-bt-border bg-bt-bg px-2 font-sans text-base text-white outline-none focus:border-bt-red cursor-pointer"
                   >
                     {localActorOptions.map((o) => (
                       <option key={o.key} value={o.key}>
@@ -290,7 +290,7 @@ export function CartBar({
               )}
               {self && selfLabel && (
                 <span
-                  className={`shrink-0 text-[13px] font-semibold ${
+                  className={`shrink-0 font-semibold ${
                     self.overCapCents > 0 ? "text-amber-300" : "text-white"
                   }`}
                 >
@@ -301,7 +301,7 @@ export function CartBar({
                 <p className="min-w-0 truncate text-bt-muted" title={allowanceSummary}>
                   {others.map((a, i) => (
                     <span key={a.key}>
-                      {i > 0 && <span className="text-bt-dim"> · </span>}
+                      {i > 0 && ", "}
                       <span className={a.overCapCents > 0 ? "text-amber-300" : undefined}>
                         {a.name} {allowanceLeft(a, currency)}
                       </span>

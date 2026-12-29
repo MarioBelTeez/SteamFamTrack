@@ -3,6 +3,13 @@
 import { useMemo, useState } from "react";
 import type { DragEvent, KeyboardEvent } from "react";
 import {
+  ArrowRightLeft,
+  GripVertical,
+  ShieldAlert,
+  ShieldCheck,
+} from "lucide-react";
+import { MemberFace } from "@/components/FairShareWall";
+import {
   computeSlotCooldown,
   findBestSwapPair,
   simulateRosterChange,
@@ -14,20 +21,6 @@ import {
   STEAM_REGIONS,
   TwoFamilySplitMode,
 } from "@/lib/types";
-import {
-  AlertTriangle,
-  ArrowRight,
-  ArrowRightLeft,
-  CheckCircle2,
-  Clock,
-  GripVertical,
-  RotateCcw,
-  Scale,
-  ShieldAlert,
-  ShieldCheck,
-  Sparkles,
-  Users,
-} from "lucide-react";
 
 interface SwapSimulatorProps {
   activeLibraries: MemberLibrary[];
@@ -37,12 +30,45 @@ interface SwapSimulatorProps {
 }
 
 type RosterSide = "active" | "waitlist";
-type SimulatorTab = "multi-swap" | "two-family";
 
 interface DragPayload {
   side: RosterSide;
   id: string;
 }
+
+const HATCH =
+  "repeating-linear-gradient(-52deg, rgb(var(--bt-accent-rgb) / 0.78) 0 4px, transparent 4px 10px)";
+
+const focusRing =
+  "focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-bt-red";
+
+const count = (n: number, one: string, many = `${one}s`) =>
+  `${n.toLocaleString()} ${n === 1 ? one : many}`;
+
+const SPLIT_OPTIONS: ReadonlyArray<{
+  id: TwoFamilySplitMode;
+  label: string;
+  summary: string;
+}> = [
+  {
+    id: "equal-games",
+    label: "Equal games",
+    summary:
+      "Balanced so both families end up with almost the same number of unique games.",
+  },
+  {
+    id: "equal-value",
+    label: "Equal value",
+    summary:
+      "Balanced so both families hold almost the same total store value.",
+  },
+  {
+    id: "stacked-main",
+    label: "Stacked main + B-team",
+    summary:
+      "Packs the biggest libraries into Family A and groups everyone else into Family B.",
+  },
+];
 
 export function SwapSimulator({
   activeLibraries,
@@ -50,7 +76,6 @@ export function SwapSimulator({
   region,
   includeExcluded,
 }: SwapSimulatorProps) {
-  const [simMode, setSimMode] = useState<SimulatorTab>("multi-swap");
   const [splitMode, setSplitMode] = useState<TwoFamilySplitMode>("equal-games");
   const [customActiveIds, setCustomActiveIds] = useState<string[] | null>(null);
   const [dragSource, setDragSource] = useState<DragPayload | null>(null);
@@ -73,6 +98,11 @@ export function SwapSimulator({
     return map;
   }, [allPool]);
 
+  const activeSlotsBase = useMemo(
+    () => activeLibraries.slice(0, 6),
+    [activeLibraries]
+  );
+
   const originalActiveIdSet = useMemo(
     () => new Set(activeLibraries.map((l) => l.member.id)),
     [activeLibraries]
@@ -84,7 +114,10 @@ export function SwapSimulator({
     if (region === "jp") {
       return `${sign}${sym}${Math.round(abs).toLocaleString()}`;
     }
-    return `${sign}${sym}${abs.toFixed(2)}`;
+    return `${sign}${sym}${abs.toLocaleString(undefined, {
+      minimumFractionDigits: 2,
+      maximumFractionDigits: 2,
+    })}`;
   };
 
   const formatAbsMoney = (val: number) => {
@@ -92,7 +125,19 @@ export function SwapSimulator({
     if (region === "jp") {
       return `${sym}${Math.round(abs).toLocaleString()}`;
     }
-    return `${sym}${abs.toFixed(2)}`;
+    return `${sym}${abs.toLocaleString(undefined, {
+      minimumFractionDigits: 2,
+      maximumFractionDigits: 2,
+    })}`;
+  };
+
+  // Drop cents on large or whole amounts in headlines and tight spots.
+  const shortMoney = (val: number) => {
+    const abs = Math.abs(val);
+    if (region === "jp" || abs >= 100 || Number.isInteger(abs)) {
+      return `${sym}${Math.round(abs).toLocaleString()}`;
+    }
+    return formatAbsMoney(abs);
   };
 
   const libraryStats = useMemo(() => {
@@ -102,9 +147,8 @@ export function SwapSimulator({
         (g) => includeExcluded || !g.familySharingExcluded
       );
       const rawValue =
-        Math.round(
-          eligible.reduce((sum, g) => sum + g.rawPrice, 0) * 100
-        ) / 100;
+        Math.round(eligible.reduce((sum, g) => sum + g.rawPrice, 0) * 100) /
+        100;
       map.set(lib.member.id, { gamesCount: eligible.length, rawValue });
     }
     return map;
@@ -118,13 +162,11 @@ export function SwapSimulator({
     return map;
   }, [activeLibraries]);
 
-  const bestDefaultPair = useMemo(() => {
-    return findBestSwapPair(
-      activeLibraries,
-      waitlistLibraries,
-      includeExcluded
-    );
-  }, [activeLibraries, waitlistLibraries, includeExcluded]);
+  const bestDefaultPair = useMemo(
+    () =>
+      findBestSwapPair(activeLibraries, waitlistLibraries, includeExcluded),
+    [activeLibraries, waitlistLibraries, includeExcluded]
+  );
 
   // Resolve current simulated active IDs (defaults to best 1-for-1 swap when waitlist exists).
   const resolvedSimActiveIds = useMemo(() => {
@@ -135,14 +177,14 @@ export function SwapSimulator({
       }
     }
 
-    const base = activeLibraries.slice(0, 6).map((l) => l.member.id);
+    const base = activeSlotsBase.map((l) => l.member.id);
     if (bestDefaultPair) {
       return base.map((id) =>
         id === bestDefaultPair.removeId ? bestDefaultPair.addId : id
       );
     }
     return base;
-  }, [customActiveIds, libraryById, activeLibraries, bestDefaultPair]);
+  }, [customActiveIds, libraryById, activeSlotsBase, bestDefaultPair]);
 
   const simActiveIdSet = useMemo(
     () => new Set(resolvedSimActiveIds),
@@ -174,17 +216,15 @@ export function SwapSimulator({
   );
 
   const twoFamilySplit = useMemo(
-    () =>
-      simMode === "two-family"
-        ? splitIntoTwoFamilies(allPool, splitMode, includeExcluded)
-        : null,
-    [simMode, allPool, splitMode, includeExcluded]
+    () => splitIntoTwoFamilies(allPool, splitMode, includeExcluded),
+    [allPool, splitMode, includeExcluded]
   );
 
   const removedIdSet = useMemo(
     () => new Set(simulation.removedMembers.map((m) => m.memberId)),
     [simulation.removedMembers]
   );
+
   const addedIdSet = useMemo(
     () => new Set(simulation.addedMembers.map((m) => m.memberId)),
     [simulation.addedMembers]
@@ -195,22 +235,40 @@ export function SwapSimulator({
     [simulation.removedMembers]
   );
 
+  const bestPairIdSet = useMemo(() => {
+    if (!bestDefaultPair) return null;
+    return new Set(
+      activeSlotsBase.map((l) =>
+        l.member.id === bestDefaultPair.removeId
+          ? bestDefaultPair.addId
+          : l.member.id
+      )
+    );
+  }, [bestDefaultPair, activeSlotsBase]);
+
+  const isBestPairActive =
+    bestPairIdSet !== null &&
+    resolvedSimActiveIds.length === bestPairIdSet.size &&
+    resolvedSimActiveIds.every((id) => bestPairIdSet.has(id));
+
   if (allPool.length < 2) {
     return (
-      <div className="sft-panel bg-bt-border">
-        <div className="bg-bt-surface p-10 text-center">
-          <div className="mx-auto mb-4 flex h-12 w-12 items-center justify-center border border-bt-red/40 bg-bt-red/10 text-bt-red">
-            <ArrowRightLeft className="h-6 w-6" />
-          </div>
-          <h3 className="font-display text-2xl tracking-wider uppercase text-white">
-            Need At Least 2 Members To Simulate
-          </h3>
-          <p className="mx-auto mt-2 max-w-md text-sm text-bt-muted">
-            Add friends to your family or waitlist via &ldquo;Edit Members&rdquo;
-            to simulate multi-member swaps or split into 2 balanced families.
-          </p>
-        </div>
-      </div>
+      <section
+        aria-labelledby="swap-empty-title"
+        className="border-l-4 border-bt-red bg-bt-surface px-8 py-10 max-lg:px-5 max-lg:py-8"
+      >
+        <ArrowRightLeft className="h-8 w-8 text-bt-red" aria-hidden="true" />
+        <h3
+          id="swap-empty-title"
+          className="mt-4 origin-left -rotate-1 font-display text-5xl leading-none text-white max-lg:text-4xl"
+        >
+          Need at least 2 members to simulate
+        </h3>
+        <p className="mt-3 max-w-[54ch] font-sans text-lg leading-relaxed text-bt-muted">
+          Add friends to your family or waitlist via &ldquo;Edit Members&rdquo;
+          to test member swaps or split everyone into two balanced families.
+        </p>
+      </section>
     );
   }
 
@@ -229,16 +287,66 @@ export function SwapSimulator({
       } else if (current.length < 6) {
         setCustomActiveIds([...current, memberId]);
       } else {
-        // Full 6/6 and dropped on generic active zone -> replace last slot
+        // Full 6/6 and dropped on generic active zone: replace last slot
         setCustomActiveIds([...current.slice(0, 5), memberId]);
       }
     } else {
       if (!current.includes(memberId)) return;
       const next = current.filter((id) => id !== memberId);
-      if (swapWithTargetId && !next.includes(swapWithTargetId) && next.length < 6) {
+      if (
+        swapWithTargetId &&
+        !next.includes(swapWithTargetId) &&
+        next.length < 6
+      ) {
         next.push(swapWithTargetId);
       }
       setCustomActiveIds(next);
+    }
+  };
+
+  const resetToCurrent = () => {
+    setCustomActiveIds(activeSlotsBase.map((l) => l.member.id));
+  };
+
+  const handleHeroLeaveChange = (nextLeaveId: string) => {
+    const currentJoinId = simulation.addedMembers[0]?.memberId ?? "";
+    const base = activeSlotsBase.map((l) => l.member.id);
+    if (!nextLeaveId) {
+      if (currentJoinId && base.length < 6) {
+        setCustomActiveIds([...base, currentJoinId]);
+      } else {
+        setCustomActiveIds(base);
+      }
+    } else if (currentJoinId) {
+      setCustomActiveIds(
+        base.map((id) => (id === nextLeaveId ? currentJoinId : id))
+      );
+    } else {
+      setCustomActiveIds(base.filter((id) => id !== nextLeaveId));
+    }
+  };
+
+  const handleHeroJoinChange = (nextJoinId: string) => {
+    const currentLeaveId = simulation.removedMembers[0]?.memberId ?? "";
+    const base = activeSlotsBase.map((l) => l.member.id);
+    if (!nextJoinId) {
+      if (currentLeaveId) {
+        setCustomActiveIds(base.filter((id) => id !== currentLeaveId));
+      } else {
+        setCustomActiveIds(base);
+      }
+    } else if (currentLeaveId) {
+      setCustomActiveIds(
+        base.map((id) => (id === currentLeaveId ? nextJoinId : id))
+      );
+    } else if (base.length < 6) {
+      setCustomActiveIds([...base, nextJoinId]);
+    } else {
+      const fallbackLeaveId =
+        bestDefaultPair?.removeId ?? base[base.length - 1];
+      setCustomActiveIds(
+        base.map((id) => (id === fallbackLeaveId ? nextJoinId : id))
+      );
     }
   };
 
@@ -335,6 +443,210 @@ export function SwapSimulator({
     }
   };
 
+  const hasStagedChanges =
+    simulation.removedMembers.length > 0 || simulation.addedMembers.length > 0;
+  const isSingleTrade =
+    simulation.removedMembers.length <= 1 &&
+    simulation.addedMembers.length <= 1;
+
+  const leavingLibs = simulation.removedMembers
+    .map((m) => libraryById.get(m.memberId))
+    .filter((l): l is MemberLibrary => Boolean(l));
+
+  const joiningLibs = simulation.addedMembers
+    .map((m) => libraryById.get(m.memberId))
+    .filter((l): l is MemberLibrary => Boolean(l));
+
+  const verdictTitle = !hasStagedChanges
+    ? waitlistLibraries.length > 0
+      ? "Pick a trade below"
+      : "Test who leaves"
+    : simulation.uniqueGamesDelta > 0
+      ? `You gain ${count(simulation.uniqueGamesDelta, "game")}`
+      : simulation.uniqueGamesDelta < 0
+        ? `You lose ${count(Math.abs(simulation.uniqueGamesDelta), "game")}`
+        : simulation.uniqueValueDelta > 0.005
+          ? `Worth ${shortMoney(simulation.uniqueValueDelta)} more`
+          : simulation.uniqueValueDelta < -0.005
+            ? `Worth ${shortMoney(Math.abs(simulation.uniqueValueDelta))} less`
+            : "Same library size";
+
+  const valueVerdictLine = !hasStagedChanges
+    ? `Your family holds ${count(simulation.beforeUniqueGames, "unique game")} worth ${formatAbsMoney(simulation.beforeUniqueValue)} in ${region.toUpperCase()} ${sym}.`
+    : Math.abs(simulation.uniqueValueDelta) < 0.005
+      ? `From ${simulation.beforeUniqueGames.toLocaleString()} to ${simulation.afterUniqueGames.toLocaleString()} unique games. Store value stays ${formatAbsMoney(simulation.afterUniqueValue)} in ${region.toUpperCase()} ${sym}.`
+      : `From ${simulation.beforeUniqueGames.toLocaleString()} to ${simulation.afterUniqueGames.toLocaleString()} unique games, ${formatMoney(simulation.uniqueValueDelta)} in store value (${formatAbsMoney(simulation.beforeUniqueValue)} to ${formatAbsMoney(simulation.afterUniqueValue)} in ${region.toUpperCase()} ${sym}).`;
+
+  const maxLockDays =
+    lockedRemovedMembers.length > 0
+      ? Math.max(
+          ...lockedRemovedMembers.map((m) => m.cooldown.daysUntilUnlock ?? 0)
+        )
+      : 0;
+
+  const maxSharePct = Math.max(
+    25,
+    ...simulation.shareDeltas.map((d) => Math.max(d.beforePct, d.afterPct))
+  );
+
+  const activeSplitOption =
+    SPLIT_OPTIONS.find((opt) => opt.id === splitMode) ?? SPLIT_OPTIONS[0];
+
+  const renderHeroPlinth = (
+    role: "leaving" | "joining",
+    libs: MemberLibrary[]
+  ) => {
+    const isLeaving = role === "leaving";
+    const selectId = isLeaving ? "hero-leave-select" : "hero-join-select";
+    const selectValue = isLeaving
+      ? (simulation.removedMembers[0]?.memberId ?? "")
+      : (simulation.addedMembers[0]?.memberId ?? "");
+    const selectChoices = isLeaving ? activeSlotsBase : waitlistLibraries;
+    const single = libs.length === 1 ? libs[0] : null;
+    const singleStats = single
+      ? (libraryStats.get(single.member.id) ?? {
+          gamesCount: single.games.length,
+          rawValue: 0,
+        })
+      : null;
+    const singleCooldown =
+      isLeaving && single ? cooldownByMemberId.get(single.member.id) : undefined;
+
+    return (
+      <div
+        className={`flex min-w-0 flex-col justify-between border-t-4 bg-bt-bg p-6 shadow-[12px_12px_0_rgb(0_0_0_/_0.35)] max-lg:p-5 lg:-rotate-1 ${
+          isLeaving ? "border-bt-border" : "border-bt-ink"
+        }`}
+      >
+        <div>
+          <p
+            className={`font-condensed text-lg font-bold ${
+              isLeaving ? "text-bt-muted" : "text-white"
+            }`}
+          >
+            {isLeaving ? "Leaves the family" : "Joins the family"}
+          </p>
+
+          {single && singleStats ? (
+            <div className="mt-4 flex items-center gap-4 min-w-0">
+              <MemberFace
+                name={single.member.name}
+                avatarUrl={single.avatarUrl}
+                className="h-16 w-16 text-3xl xl:h-20 xl:w-20"
+              />
+              <div className="min-w-0">
+                <p className="truncate font-display text-4xl leading-none text-white max-lg:text-3xl">
+                  {single.member.name}
+                </p>
+                <p className="mt-1.5 font-sans text-base tabular-nums text-bt-muted">
+                  {count(singleStats.gamesCount, "game")},{" "}
+                  {shortMoney(singleStats.rawValue)}
+                </p>
+                {singleCooldown && !singleCooldown.isSlotUnlocked && (
+                  <p className="mt-1 font-condensed text-base font-bold tabular-nums text-bt-red">
+                    Seat locked for{" "}
+                    {count(singleCooldown.daysUntilUnlock ?? 0, "day")}
+                  </p>
+                )}
+              </div>
+            </div>
+          ) : libs.length > 1 ? (
+            <div className="mt-4 min-w-0">
+              <div className="flex flex-wrap gap-2">
+                {libs.map((lib) => (
+                  <MemberFace
+                    key={lib.member.id}
+                    name={lib.member.name}
+                    avatarUrl={lib.avatarUrl}
+                    className="h-12 w-12 text-xl"
+                  />
+                ))}
+              </div>
+              <p className="mt-3 font-display text-3xl leading-none text-white">
+                {count(libs.length, "member")} {isLeaving ? "leaving" : "joining"}
+              </p>
+              <p className="mt-1.5 break-words font-sans text-base text-bt-muted">
+                {libs.map((l) => l.member.name).join(", ")}
+              </p>
+            </div>
+          ) : (
+            <div className="mt-4 min-w-0">
+              <p className="font-display text-4xl leading-none text-white max-lg:text-3xl">
+                {isLeaving ? "Nobody leaving" : "Nobody joining"}
+              </p>
+              <p className="mt-1.5 font-sans text-base text-bt-muted">
+                {isLeaving
+                  ? activeSlotsBase.length < 6
+                    ? "Your family has an open seat."
+                    : "Pick someone below to test a trade."
+                  : waitlistLibraries.length === 0
+                    ? 'Add waitlist friends via "Edit Members" to swap someone in.'
+                    : "Pick someone from the waitlist."}
+              </p>
+            </div>
+          )}
+        </div>
+
+        <div className="mt-5 border-t border-bt-border pt-4">
+          {isSingleTrade && selectChoices.length > 0 ? (
+            <div className="min-w-0">
+              <label
+                htmlFor={selectId}
+                className="block font-sans text-base text-bt-muted"
+              >
+                {isLeaving ? "Pick who leaves" : "Pick who joins"}
+              </label>
+              <select
+                id={selectId}
+                value={selectValue}
+                onChange={(e) =>
+                  isLeaving
+                    ? handleHeroLeaveChange(e.target.value)
+                    : handleHeroJoinChange(e.target.value)
+                }
+                className={`mt-2 min-h-11 w-full min-w-0 max-w-full cursor-pointer border-2 border-bt-border bg-bt-surface px-3 py-2 font-condensed text-lg font-bold text-white transition-colors hover:border-bt-red ${focusRing}`}
+              >
+                <option value="" className="bg-bt-surface text-white">
+                  {isLeaving
+                    ? activeSlotsBase.length < 6
+                      ? "Nobody (use open seat)"
+                      : "Nobody leaving"
+                    : "Nobody joining"}
+                </option>
+                {selectChoices.map((lib) => {
+                  const st = libraryStats.get(lib.member.id) ?? {
+                    gamesCount: lib.games.length,
+                    rawValue: 0,
+                  };
+                  return (
+                    <option
+                      key={lib.member.id}
+                      value={lib.member.id}
+                      className="bg-bt-surface text-white"
+                    >
+                      {lib.member.name} ({count(st.gamesCount, "game")},{" "}
+                      {shortMoney(st.rawValue)})
+                    </option>
+                  );
+                })}
+              </select>
+            </div>
+          ) : !isSingleTrade ? (
+            <p className="font-sans text-base text-bt-muted">
+              Multi-member trade staged. Drag or click cards below to change it.
+            </p>
+          ) : (
+            <p className="font-sans text-base text-bt-muted">
+              {isLeaving
+                ? "No active members loaded yet."
+                : "No waitlist friends loaded yet."}
+            </p>
+          )}
+        </div>
+      </div>
+    );
+  };
+
   const renderRosterColumn = (
     side: RosterSide,
     libs: MemberLibrary[],
@@ -344,679 +656,781 @@ export function SwapSimulator({
     const isActiveSide = side === "active";
 
     return (
-      <div className="sft-panel bg-bt-border">
-        <div className="bg-bt-surface p-4 sm:p-5 space-y-3.5 h-full">
-          <div className="flex flex-wrap items-center justify-between gap-2 border-b border-bt-border pb-3">
-            <div className="flex items-center gap-2.5">
-              <span
-                aria-hidden="true"
-                className={`h-5 w-1 ${
-                  isActiveSide ? "bg-bt-red" : "bg-emerald-500"
-                }`}
-              />
-              <h3 className="font-display text-xl tracking-wider uppercase text-white leading-none">
-                {heading}
-              </h3>
-            </div>
-            <span className="font-sans text-[11px] text-bt-muted font-medium">
-              <span className="max-lg:hidden">Drag multiple or click to move</span>
-              <span className="lg:hidden">Tap a card to move it</span>
-            </span>
-          </div>
+      <div className="min-w-0">
+        <div
+          className={`flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1 border-b-4 pb-3 ${
+            isActiveSide ? "border-bt-red" : "border-bt-border"
+          }`}
+        >
+          <h4 className="font-display text-4xl leading-none text-white">
+            {heading}
+          </h4>
+          <span className="font-condensed text-xl font-bold tabular-nums text-bt-muted">
+            {libs.length} of 6 seats
+          </span>
+        </div>
 
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
-            {Array.from({ length: 6 }, (_, idx) => {
-              const slotNumber = String(idx + 1).padStart(2, "0");
-              const lib = libs[idx];
-              const emptyTargetId = `__empty__${side}-${slotNumber}`;
+        <p className="mt-3 font-sans text-base text-bt-muted">
+          <span className="max-lg:hidden">
+            Drag between lists or click a member to move them.
+          </span>
+          <span className="lg:hidden">Tap a member to move them across.</span>
+        </p>
 
-              if (!lib) {
-                const isEmptyHovered =
-                  dragOverTarget?.side === side &&
-                  dragOverTarget?.id === emptyTargetId;
-                return (
-                  <div
-                    key={emptyTargetId}
-                    onDragOver={(e) => handleDragOver(side, emptyTargetId, e)}
-                    onDragLeave={(e) => handleDragLeave(side, emptyTargetId, e)}
-                    onDrop={(e) => handleDrop(side, emptyTargetId, e)}
-                    className={`border border-dashed p-3.5 flex flex-col justify-between min-h-[126px] transition-colors ${
-                      isEmptyHovered
-                        ? isActiveSide
-                          ? "border-bt-red bg-bt-red/15"
-                          : "border-emerald-400 bg-emerald-500/15"
-                        : "border-bt-border/80 bg-bt-bg/60"
-                    }`}
-                  >
-                    <span className="font-sans text-[11px] font-semibold text-bt-dim tabular-nums">
-                      Slot {slotNumber}
-                    </span>
-                    <span className="font-condensed text-xs font-bold uppercase tracking-wider text-bt-muted">
-                      {isEmptyHovered ? "DROP TO MOVE HERE" : emptyLabel}
-                    </span>
-                  </div>
-                );
-              }
+        <div className="mt-4 space-y-2.5">
+          {libs.map((lib) => {
+            const memberId = lib.member.id;
+            const isNewlyAdded =
+              isActiveSide && !originalActiveIdSet.has(memberId);
+            const isNewlyRemoved =
+              !isActiveSide && originalActiveIdSet.has(memberId);
+            const isDragging =
+              dragSource?.side === side && dragSource?.id === memberId;
+            const isValidDrop = dragSource !== null && dragSource.side !== side;
+            const isDropHovered =
+              dragOverTarget?.side === side && dragOverTarget?.id === memberId;
 
-              const memberId = lib.member.id;
-              const isNewlyAdded =
-                isActiveSide && !originalActiveIdSet.has(memberId);
-              const isNewlyRemoved =
-                !isActiveSide && originalActiveIdSet.has(memberId);
-              const isDragging =
-                dragSource?.side === side && dragSource?.id === memberId;
-              const isValidDrop =
-                dragSource !== null && dragSource.side !== side;
-              const isDropHovered =
-                dragOverTarget?.side === side &&
-                dragOverTarget?.id === memberId;
+            const stats = libraryStats.get(memberId) ?? {
+              gamesCount: lib.games.length,
+              rawValue: 0,
+            };
+            const cooldown = cooldownByMemberId.get(memberId);
 
-              const stats = libraryStats.get(memberId) ?? {
-                gamesCount: lib.games.length,
-                rawValue: 0,
-              };
-              const cooldown = cooldownByMemberId.get(memberId);
-              const initials = (lib.member.name || lib.personaName || "??")
-                .slice(0, 2)
-                .toUpperCase();
-
-              const frameClass = isDropHovered
-                ? isActiveSide
-                  ? "bg-bt-red ring-2 ring-white/80"
-                  : "bg-emerald-400 ring-2 ring-white/80"
+            const rowClass = isDropHovered
+              ? "border-l-bt-red bg-bt-elevated outline-2 outline-bt-red"
+              : isNewlyRemoved
+                ? "border-l-bt-red bg-bt-surface hover:bg-bt-elevated"
                 : isNewlyAdded
-                ? "bg-emerald-500"
-                : isNewlyRemoved
-                ? "bg-bt-red"
-                : isValidDrop
-                ? isActiveSide
-                  ? "bg-bt-red/70"
-                  : "bg-emerald-500/70"
-                : isActiveSide
-                ? "bg-bt-border hover:bg-bt-red/60"
-                : "bg-bt-border hover:bg-emerald-500/60";
+                  ? "border-l-bt-ink bg-bt-elevated hover:border-l-bt-red"
+                  : isValidDrop
+                    ? "border-l-bt-red bg-bt-surface"
+                    : "border-l-bt-border bg-bt-surface hover:border-l-bt-red hover:bg-bt-elevated";
 
-              return (
-                <div
-                  key={memberId}
-                  role="button"
-                  tabIndex={0}
-                  draggable
-                  onClick={() => handleCardSelect(side, memberId)}
-                  onKeyDown={(e) => handleCardKeyDown(side, memberId, e)}
-                  onDragStart={(e) => handleDragStart(side, memberId, e)}
-                  onDragOver={(e) => handleDragOver(side, memberId, e)}
-                  onDragLeave={(e) => handleDragLeave(side, memberId, e)}
-                  onDrop={(e) => handleDrop(side, memberId, e)}
-                  onDragEnd={handleDragEnd}
-                  className={`sft-panel cursor-grab active:cursor-grabbing transition-all select-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-bt-red ${frameClass} ${
-                    isDragging ? "opacity-45 scale-[0.98]" : ""
-                  }`}
-                >
-                  <div className="bg-bt-bg p-3.5 h-full flex flex-col justify-between gap-3 min-h-[126px]">
-                    <div className="flex items-center justify-between gap-2">
-                      <span className="inline-flex items-center gap-1 font-sans text-[11px] font-semibold text-bt-dim tabular-nums">
-                        <GripVertical className="h-3 w-3 text-bt-dim" />
-                        {slotNumber}
+            return (
+              <div
+                key={memberId}
+                role="button"
+                tabIndex={0}
+                draggable
+                aria-label={`${lib.member.name}, ${count(stats.gamesCount, "game")}, ${formatAbsMoney(stats.rawValue)}. ${
+                  isActiveSide
+                    ? "Move to waitlist"
+                    : "Move into the active family"
+                }`}
+                onClick={() => handleCardSelect(side, memberId)}
+                onKeyDown={(e) => handleCardKeyDown(side, memberId, e)}
+                onDragStart={(e) => handleDragStart(side, memberId, e)}
+                onDragOver={(e) => handleDragOver(side, memberId, e)}
+                onDragLeave={(e) => handleDragLeave(side, memberId, e)}
+                onDrop={(e) => handleDrop(side, memberId, e)}
+                onDragEnd={handleDragEnd}
+                className={`flex min-h-[70px] cursor-grab items-center justify-between gap-3 border border-bt-border border-l-4 px-4 py-3 select-none transition-[background-color,border-color,opacity,transform] duration-200 active:cursor-grabbing ${rowClass} ${focusRing} ${
+                  isDragging ? "scale-[0.99] opacity-45" : ""
+                }`}
+              >
+                <div className="flex min-w-0 flex-1 items-center gap-3">
+                  <GripVertical
+                    aria-hidden="true"
+                    className="h-5 w-5 shrink-0 text-bt-muted max-lg:hidden"
+                  />
+                  <MemberFace
+                    name={lib.member.name}
+                    avatarUrl={lib.avatarUrl}
+                    className="h-11 w-11 text-lg"
+                  />
+                  <div className="min-w-0 flex-1">
+                    <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1">
+                      <span className="max-w-full truncate font-condensed text-xl font-bold leading-tight text-white">
+                        {lib.member.name}
                       </span>
-
-                      <div className="flex items-center gap-1.5">
-                        {cooldown && !cooldown.isSlotUnlocked && (
-                          <span className="font-sans text-[11px] font-semibold text-amber-400 tabular-nums">
-                            {cooldown.daysUntilUnlock}D LOCK
-                          </span>
-                        )}
-                        {isNewlyAdded && (
-                          <span className="p5-tag bg-emerald-500 px-1.5 py-0.5 font-condensed text-[9px] font-bold uppercase tracking-widest text-bt-bg">
-                            <span className="p5-unskew inline-block">IN</span>
-                          </span>
-                        )}
-                        {isNewlyRemoved && (
-                          <span className="p5-tag bg-bt-red px-1.5 py-0.5 font-condensed text-[9px] font-bold uppercase tracking-widest text-white">
-                            <span className="p5-unskew inline-block">OUT</span>
-                          </span>
-                        )}
-                      </div>
-                    </div>
-
-                    <div className="flex items-center gap-2.5 min-w-0">
-                      {lib.avatarUrl ? (
-                        // eslint-disable-next-line @next/next/no-img-element
-                        <img
-                          src={lib.avatarUrl}
-                          alt={lib.member.name}
-                          width={34}
-                          height={34}
-                          className={`h-8 w-8 shrink-0 object-cover border ${
-                            isNewlyAdded
-                              ? "border-emerald-400"
-                              : isNewlyRemoved
-                              ? "border-bt-red"
-                              : "border-bt-border"
-                          }`}
-                        />
-                      ) : (
-                        <div className="flex h-8 w-8 shrink-0 items-center justify-center border border-bt-border bg-bt-surface font-sans text-xs font-bold text-bt-muted">
-                          {initials}
-                        </div>
+                      {isNewlyAdded && (
+                        <span className="bg-bt-ink px-2 py-0.5 font-condensed text-base font-bold leading-none text-bt-bg">
+                          Joining
+                        </span>
                       )}
-                      <div className="min-w-0">
-                        <div className="font-sans text-sm font-semibold text-white truncate">
-                          {lib.member.name}
-                        </div>
-                        <div className="font-mono text-[11px] tabular-nums text-bt-muted">
-                          {stats.gamesCount} games
-                        </div>
-                      </div>
+                      {isNewlyRemoved && (
+                        <span className="bg-bt-red px-2 py-0.5 font-condensed text-base font-bold leading-none text-bt-on-accent">
+                          Leaving
+                        </span>
+                      )}
                     </div>
-
-                    <div className="flex items-center justify-between gap-2 border-t border-bt-border/80 pt-2">
-                      <span className="font-sans text-[11px] text-bt-dim font-medium">
-                        Raw
-                      </span>
-                      <span className="font-mono text-xs font-bold tabular-nums text-emerald-400">
-                        {formatAbsMoney(stats.rawValue)}
-                      </span>
-                    </div>
+                    <p className="mt-0.5 font-sans text-base tabular-nums text-bt-muted">
+                      {count(stats.gamesCount, "game")}
+                      {cooldown && !cooldown.isSlotUnlocked && (
+                        <span className="ml-2.5 font-semibold text-bt-red">
+                          Locked {count(cooldown.daysUntilUnlock ?? 0, "day")}
+                        </span>
+                      )}
+                    </p>
                   </div>
                 </div>
+
+                <span className="shrink-0 font-condensed text-xl font-bold tabular-nums text-white">
+                  {formatAbsMoney(stats.rawValue)}
+                </span>
+              </div>
+            );
+          })}
+
+          {libs.length < 6 &&
+            (() => {
+              const openCount = 6 - libs.length;
+              const emptyTargetId = `__empty__${side}`;
+              const isEmptyHovered =
+                dragOverTarget?.side === side &&
+                dragOverTarget?.id === emptyTargetId;
+              return (
+                <div
+                  key={emptyTargetId}
+                  onDragOver={(e) => handleDragOver(side, emptyTargetId, e)}
+                  onDragLeave={(e) => handleDragLeave(side, emptyTargetId, e)}
+                  onDrop={(e) => handleDrop(side, emptyTargetId, e)}
+                  className={`flex min-h-16 items-center justify-between gap-3 border border-dashed px-4 py-4 transition-colors duration-200 ${
+                    isEmptyHovered
+                      ? "border-bt-red bg-bt-elevated text-white"
+                      : "border-bt-border bg-bt-bg text-bt-muted"
+                  }`}
+                >
+                  <span className="font-condensed text-lg font-bold">
+                    {isEmptyHovered
+                      ? "Drop to move here"
+                      : `${count(openCount, emptyLabel)}`}
+                  </span>
+                </div>
               );
-            })}
-          </div>
+            })()}
         </div>
       </div>
     );
   };
 
   return (
-    <div className="space-y-6">
-      {/* Top Mode Switcher: Multi-Swap Simulator vs. 2-Family Fair Splitter */}
-      <div className="sft-panel bg-bt-border">
-        <div className="bg-bt-surface px-5 py-4 flex flex-wrap items-center justify-between gap-4">
-          <div className="flex flex-wrap items-center gap-2">
-            <button
-              type="button"
-              onClick={() => setSimMode("multi-swap")}
-              className={`cursor-pointer max-lg:min-h-11 inline-flex items-center gap-2 px-3.5 py-2 max-lg:min-h-11 font-condensed text-xs font-bold uppercase tracking-wider border transition-colors ${
-                simMode === "multi-swap"
-                  ? "bg-bt-red border-bt-red text-white"
-                  : "bg-bt-bg border-bt-border text-bt-muted hover:text-white hover:border-bt-red/60"
-              }`}
+    <div className="space-y-16 max-lg:space-y-12">
+      {/* 1. HERO: The trade itself (who leaves, who joins, and the verdict in huge words). */}
+      <section
+        aria-labelledby="swap-verdict-title"
+        className="relative isolate overflow-x-clip"
+      >
+        <div
+          aria-hidden="true"
+          className="absolute inset-0 -z-10 bg-bt-red [clip-path:polygon(0_0,100%_0,100%_calc(100%_-_44px),0_100%)] max-lg:[clip-path:polygon(0_0,100%_0,100%_calc(100%_-_20px),0_100%)]"
+        />
+        <div className="px-10 pb-20 pt-12 max-lg:px-5 max-lg:pb-14 max-lg:pt-8">
+          <div aria-live="polite">
+            <h3
+              id="swap-verdict-title"
+              className="origin-left -rotate-2 text-balance break-words font-display text-[clamp(3.25rem,6.6vw,8rem)] leading-[0.88] text-bt-on-accent"
             >
-              <ArrowRightLeft className="h-3.5 w-3.5" />
-              Multi-Swap Simulator
-            </button>
-            <button
-              type="button"
-              onClick={() => setSimMode("two-family")}
-              className={`cursor-pointer max-lg:min-h-11 inline-flex items-center gap-2 px-3.5 py-2 max-lg:min-h-11 font-condensed text-xs font-bold uppercase tracking-wider border transition-colors ${
-                simMode === "two-family"
-                  ? "bg-bt-red border-bt-red text-white"
-                  : "bg-bt-bg border-bt-border text-bt-muted hover:text-white hover:border-bt-red/60"
-              }`}
-            >
-              <Scale className="h-3.5 w-3.5" />
-              2-Family Fair Splitter ({Math.min(12, allPool.length)} Members)
-            </button>
+              {verdictTitle}
+            </h3>
+            <p className="mt-5 max-w-[60ch] font-sans text-xl leading-snug text-bt-on-accent tabular-nums max-lg:mt-4 max-lg:text-lg">
+              {valueVerdictLine}
+            </p>
           </div>
 
-          {simMode === "multi-swap" ? (
-            <div className="flex flex-wrap items-center gap-2">
-              <span className="font-sans text-[11px] text-bt-muted font-medium">
-                Staged:{" "}
-                <span className="text-bt-red font-semibold">
-                  {simulation.removedMembers.length} OUT
-                </span>{" "}
-                ·{" "}
-                <span className="text-emerald-400 font-semibold">
-                  {simulation.addedMembers.length} IN
-                </span>
+          <div className="mt-9 grid items-stretch gap-5 lg:grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] max-lg:mt-6">
+            {renderHeroPlinth("leaving", leavingLibs)}
+
+            <div
+              aria-hidden="true"
+              className="flex items-center justify-center px-1 max-lg:py-1"
+            >
+              <span className="inline-flex h-14 w-14 -rotate-3 items-center justify-center bg-bt-bg text-bt-red shadow-[6px_6px_0_rgb(0_0_0_/_0.35)]">
+                <ArrowRightLeft className="h-7 w-7" />
               </span>
-              {bestDefaultPair && (
+            </div>
+
+            {renderHeroPlinth("joining", joiningLibs)}
+          </div>
+
+          <div className="mt-8 flex flex-wrap items-center gap-x-6 gap-y-3 max-lg:mt-6">
+            {bestDefaultPair && !isBestPairActive ? (
+              <>
                 <button
                   type="button"
                   onClick={() => setCustomActiveIds(null)}
-                  className="cursor-pointer max-lg:min-h-11 inline-flex items-center gap-1.5 border border-bt-border bg-bt-bg hover:border-emerald-500/70 px-2.5 py-1.5 max-lg:min-h-11 font-sans text-[11px] text-bt-muted hover:text-white transition-colors font-medium"
+                  className="inline-flex min-h-13 cursor-pointer items-center bg-bt-bg px-8 py-3 font-condensed text-xl font-bold text-white transition-transform duration-200 [clip-path:polygon(12px_0,100%_0,calc(100%_-_12px)_100%,0_100%)] hover:-translate-y-0.5 focus-visible:underline focus-visible:decoration-2 focus-visible:underline-offset-4"
                 >
-                  <Sparkles className="h-3 w-3 text-emerald-400" />
-                  Best 1-for-1
+                  Use the best one-for-one swap
                 </button>
-              )}
+                {hasStagedChanges && (
+                  <button
+                    type="button"
+                    onClick={resetToCurrent}
+                    className="inline-flex min-h-11 cursor-pointer items-center font-condensed text-xl font-bold text-bt-on-accent underline decoration-2 underline-offset-4 transition-opacity duration-200 hover:opacity-80 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-bt-on-accent"
+                  >
+                    Reset to current family
+                  </button>
+                )}
+              </>
+            ) : hasStagedChanges ? (
+              <>
+                <button
+                  type="button"
+                  onClick={resetToCurrent}
+                  className="inline-flex min-h-13 cursor-pointer items-center bg-bt-bg px-8 py-3 font-condensed text-xl font-bold text-white transition-transform duration-200 [clip-path:polygon(12px_0,100%_0,calc(100%_-_12px)_100%,0_100%)] hover:-translate-y-0.5 focus-visible:underline focus-visible:decoration-2 focus-visible:underline-offset-4"
+                >
+                  Reset to current family
+                </button>
+                {isBestPairActive && (
+                  <span className="font-sans text-lg font-medium text-bt-on-accent">
+                    Showing the strongest one-for-one swap for your library.
+                  </span>
+                )}
+              </>
+            ) : null}
+          </div>
+        </div>
+      </section>
+
+      {/* 2. SEAT COOLDOWN CHECK */}
+      <section aria-labelledby="cooldown-title">
+        {lockedRemovedMembers.length === 0 ? (
+          <div className="flex flex-wrap items-baseline justify-between gap-x-8 gap-y-3 border-y-2 border-bt-border py-6">
+            <div className="flex items-start gap-3.5 min-w-0">
+              <ShieldCheck
+                aria-hidden="true"
+                className="mt-1 h-6 w-6 shrink-0 text-white"
+              />
+              <div className="min-w-0">
+                <h3
+                  id="cooldown-title"
+                  className="font-display text-4xl leading-none text-white max-lg:text-3xl"
+                >
+                  {simulation.removedMembers.length === 0
+                    ? "No active members removed yet"
+                    : "Every seat is free to change"}
+                </h3>
+                <p className="mt-2 font-sans text-lg text-bt-muted">
+                  {simulation.removedMembers.length === 0
+                    ? "Pick a trade above or drag people between lists below."
+                    : "Everyone leaving has cleared Steam's 1-year seat cooldown."}
+                </p>
+              </div>
+            </div>
+            <p className="shrink-0 font-condensed text-xl font-bold tabular-nums text-white">
+              No seat gets locked
+            </p>
+          </div>
+        ) : (
+          <div className="grid gap-x-10 gap-y-5 border-l-8 border-bt-red bg-bt-surface px-8 py-7 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.6fr)] max-lg:px-5 max-lg:py-6">
+            <div className="min-w-0">
+              <div className="flex items-center gap-2.5 text-bt-red">
+                <ShieldAlert aria-hidden="true" className="h-6 w-6 shrink-0" />
+                <span className="font-condensed text-xl font-bold">
+                  1-year seat cooldown
+                </span>
+              </div>
+              <h3
+                id="cooldown-title"
+                className="mt-2 origin-left -rotate-1 font-display text-5xl leading-none tabular-nums text-bt-red max-lg:text-4xl"
+              >
+                {count(maxLockDays, "day")} locked
+              </h3>
+              <p className="mt-2 font-sans text-lg text-white">
+                {count(lockedRemovedMembers.length, "seat")} cannot be refilled
+                yet.
+              </p>
+            </div>
+            <ul className="space-y-3 self-center font-sans text-lg leading-relaxed text-bt-muted">
+              {lockedRemovedMembers.map((m) => (
+                <li key={m.memberId}>
+                  <strong className="font-semibold text-white">{m.name}</strong>{" "}
+                  joined{" "}
+                  <span className="tabular-nums text-white">
+                    {m.cooldown.joinDate}
+                  </span>
+                  , locking that seat until{" "}
+                  <strong className="font-semibold tabular-nums text-white">
+                    {m.cooldown.slotUnlockDate}
+                  </strong>{" "}
+                  (
+                  <strong className="font-semibold tabular-nums text-bt-red">
+                    {count(m.cooldown.daysUntilUnlock ?? 0, "day")} left
+                  </strong>
+                  ).
+                </li>
+              ))}
+            </ul>
+          </div>
+        )}
+      </section>
+
+      {/* 3. MULTI-MEMBER ROSTER BUILDER */}
+      <section aria-labelledby="roster-trade-title">
+        <div className="mb-8 flex flex-wrap items-end justify-between gap-x-8 gap-y-4 max-lg:mb-6">
+          <div className="min-w-0">
+            <h3
+              id="roster-trade-title"
+              className="origin-left -rotate-1 font-display text-5xl leading-none text-white max-lg:text-4xl"
+            >
+              Build a multi-member trade
+            </h3>
+            <p className="mt-2 font-sans text-lg text-bt-muted tabular-nums">
+              Trying out:{" "}
+              <strong className="font-semibold text-bt-red">
+                {simulation.removedMembers.length} leaving
+              </strong>
+              ,{" "}
+              <strong className="font-semibold text-white">
+                {simulation.addedMembers.length} joining
+              </strong>
+              .
+            </p>
+          </div>
+
+          <div className="flex flex-wrap items-center gap-3">
+            {bestDefaultPair && (
               <button
                 type="button"
-                onClick={() =>
-                  setCustomActiveIds(
-                    activeLibraries.slice(0, 6).map((l) => l.member.id)
-                  )
-                }
-                className="cursor-pointer max-lg:min-h-11 inline-flex items-center gap-1.5 border border-bt-border bg-bt-bg hover:border-bt-red/70 px-2.5 py-1.5 max-lg:min-h-11 font-sans text-[11px] text-bt-muted hover:text-white transition-colors font-medium"
+                aria-pressed={isBestPairActive}
+                onClick={() => setCustomActiveIds(null)}
+                className={`inline-flex min-h-11 cursor-pointer items-center border px-4 py-2 font-condensed text-lg font-bold transition-colors duration-200 ${focusRing} ${
+                  isBestPairActive
+                    ? "border-bt-red bg-bt-elevated text-white"
+                    : "border-bt-border bg-bt-surface text-bt-muted hover:border-bt-red hover:text-white"
+                }`}
               >
-                <RotateCcw className="h-3 w-3" />
-                Reset
+                Best one-for-one
               </button>
-            </div>
-          ) : (
-            <div className="flex flex-wrap items-center gap-1.5">
-              {(
-                [
-                  { id: "equal-games", label: "Equal Games" },
-                  { id: "equal-value", label: "Equal Value" },
-                  { id: "stacked-main", label: "Stacked Main + B-Team" },
-                ] as const
-              ).map((opt) => (
-                <button
-                  key={opt.id}
-                  type="button"
-                  onClick={() => setSplitMode(opt.id)}
-                  className={`cursor-pointer max-lg:min-h-11 px-3 py-1.5 font-sans text-[10px] border transition-colors ${
-                    splitMode === opt.id
-                      ? "bg-emerald-500/20 border-emerald-400 text-emerald-300 font-semibold"
-                      : "bg-bt-bg border-bt-border text-bt-muted hover:text-white"
-                  }`}
-                >
-                  {opt.label}
-                </button>
-              ))}
-            </div>
+            )}
+            <button
+              type="button"
+              onClick={resetToCurrent}
+              className={`inline-flex min-h-11 cursor-pointer items-center border border-bt-border bg-bt-surface px-4 py-2 font-condensed text-lg font-bold text-bt-muted transition-colors duration-200 hover:border-bt-red hover:text-white ${focusRing}`}
+            >
+              Reset
+            </button>
+          </div>
+        </div>
+
+        <div className="grid grid-cols-1 gap-10 lg:grid-cols-2 max-lg:gap-8">
+          {renderRosterColumn(
+            "active",
+            displayedActive,
+            "In the family",
+            "open family seat"
+          )}
+          {renderRosterColumn(
+            "waitlist",
+            displayedWaitlist,
+            "Waitlist",
+            "open waitlist spot"
           )}
         </div>
-      </div>
+      </section>
 
-      {simMode === "two-family" && twoFamilySplit ? (
-        <div className="space-y-5">
-          {/* Split Summary Banner */}
-          <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-            <div className="sft-panel bg-bt-border">
-              <div className="bg-bt-surface p-4">
-                <div className="font-sans text-[11px] text-bt-muted font-medium">
-                  Split objective
+      {/* 4. SHARE SHIFT IMPACT */}
+      <section aria-labelledby="share-shift-title">
+        <div className="mb-6 flex flex-wrap items-end justify-between gap-x-8 gap-y-2">
+          <h3
+            id="share-shift-title"
+            className="origin-left -rotate-1 font-display text-5xl leading-none text-white max-lg:text-4xl"
+          >
+            How everyone&apos;s share shifts
+          </h3>
+          <p className="font-sans text-base text-bt-muted">
+            Full store prices, no discounts, in {region.toUpperCase()} {sym}
+          </p>
+        </div>
+
+        {simulation.shareDeltas.length === 0 ? (
+          <p className="border-t-2 border-bt-border py-6 font-sans text-lg text-bt-muted">
+            Move at least one member into the family to see how shares divide.
+          </p>
+        ) : (
+          <>
+            {/* Mobile stacked list (no horizontal scroll at 390px) */}
+            <ol className="divide-y divide-bt-border border-t-2 border-bt-border font-sans md:hidden">
+          {simulation.shareDeltas.map((d) => {
+            const isRemoved = removedIdSet.has(d.memberId);
+            const isAdded = addedIdSet.has(d.memberId);
+            const lib = libraryById.get(d.memberId);
+            const beforeW = Math.min(100, (d.beforePct / maxSharePct) * 100);
+            const afterW = Math.min(100, (d.afterPct / maxSharePct) * 100);
+
+            return (
+              <li key={d.memberId} className="py-4">
+                <div className="flex items-center justify-between gap-3">
+                  <div className="flex min-w-0 items-center gap-3">
+                    <MemberFace
+                      name={d.name}
+                      avatarUrl={lib?.avatarUrl ?? ""}
+                      className="h-10 w-10 text-base"
+                    />
+                    <div className="min-w-0">
+                      <span
+                        className={`block truncate font-condensed text-xl font-bold leading-tight ${
+                          isRemoved
+                            ? "text-bt-muted line-through"
+                            : "text-white"
+                        }`}
+                      >
+                        {d.name}
+                      </span>
+                      {(isRemoved || isAdded) && (
+                        <span
+                          className={`mt-0.5 inline-block font-condensed text-base font-bold leading-none ${
+                            isRemoved ? "text-bt-red" : "text-white"
+                          }`}
+                        >
+                          {isRemoved ? "Leaving" : "Joining"}
+                        </span>
+                      )}
+                    </div>
+                  </div>
+
+                  <span
+                    className={`shrink-0 font-condensed text-xl font-bold tabular-nums ${
+                      d.deltaPct > 0
+                        ? "text-white"
+                        : d.deltaPct < 0
+                          ? "text-bt-red"
+                          : "text-bt-muted"
+                    }`}
+                  >
+                    {d.deltaPct > 0 ? "+" : ""}
+                    {d.deltaPct.toFixed(1)}%
+                  </span>
                 </div>
-                <div className="mt-1.5 font-display text-2xl tracking-wider uppercase text-white">
-                  {splitMode === "equal-games"
-                    ? "BALANCED UNIQUE GAMES"
-                    : splitMode === "equal-value"
-                    ? "BALANCED CATALOG VALUE"
-                    : "STACKED MAIN + B-TEAM"}
+
+                <p className="mt-2 font-sans text-base tabular-nums text-bt-muted">
+                  {d.beforePct.toFixed(1)}% before,{" "}
+                  <strong className="font-semibold text-white">
+                    {d.afterPct.toFixed(1)}% after
+                  </strong>
+                </p>
+
+                <div
+                  aria-hidden="true"
+                  className="relative mt-2 h-3 w-full bg-bt-surface"
+                >
+                  {d.deltaPct < -0.05 ? (
+                    <>
+                      <span
+                        className="absolute inset-y-0 left-0 bg-bt-ink"
+                        style={{ width: `${afterW}%` }}
+                      />
+                      <span
+                        className="absolute inset-y-0"
+                        style={{
+                          left: `${afterW}%`,
+                          width: `${Math.max(beforeW - afterW, 0)}%`,
+                          backgroundImage: HATCH,
+                        }}
+                      />
+                    </>
+                  ) : d.deltaPct > 0.05 ? (
+                    <>
+                      <span
+                        className="absolute inset-y-0 left-0 bg-bt-dim"
+                        style={{ width: `${beforeW}%` }}
+                      />
+                      <span
+                        className="absolute inset-y-0 bg-bt-ink"
+                        style={{
+                          left: `${beforeW}%`,
+                          width: `${Math.max(afterW - beforeW, 0)}%`,
+                        }}
+                      />
+                    </>
+                  ) : (
+                    <span
+                      className="absolute inset-y-0 left-0 bg-bt-dim"
+                      style={{ width: `${afterW}%` }}
+                    />
+                  )}
                 </div>
-              </div>
+              </li>
+            );
+          })}
+        </ol>
+
+        {/* Desktop table with inline shift bars */}
+        <div className="overflow-x-auto max-md:hidden">
+          <table className="w-full border-collapse text-left font-sans text-base">
+            <thead className="border-b-2 border-bt-border align-bottom">
+              <tr>
+                <th
+                  scope="col"
+                  className="py-3 pr-4 font-condensed text-lg font-bold text-bt-muted"
+                >
+                  Member
+                </th>
+                <th
+                  scope="col"
+                  className="px-4 py-3 text-right font-condensed text-lg font-bold text-bt-muted"
+                >
+                  Before
+                </th>
+                <th
+                  scope="col"
+                  className="px-4 py-3 text-right font-condensed text-lg font-bold text-bt-muted"
+                >
+                  After
+                </th>
+                <th
+                  scope="col"
+                  className="w-56 px-4 py-3 font-condensed text-lg font-bold text-bt-muted xl:w-72"
+                >
+                  Shift
+                </th>
+                <th
+                  scope="col"
+                  className="py-3 pl-4 text-right font-condensed text-lg font-bold text-bt-muted"
+                >
+                  Change
+                </th>
+              </tr>
+            </thead>
+            <tbody className="divide-y divide-bt-border">
+              {simulation.shareDeltas.map((d) => {
+                const isRemoved = removedIdSet.has(d.memberId);
+                const isAdded = addedIdSet.has(d.memberId);
+                const lib = libraryById.get(d.memberId);
+                const beforeW = Math.min(100, (d.beforePct / maxSharePct) * 100);
+                const afterW = Math.min(100, (d.afterPct / maxSharePct) * 100);
+
+                return (
+                  <tr
+                    key={d.memberId}
+                    className="transition-colors duration-200 hover:bg-bt-surface"
+                  >
+                    <th scope="row" className="py-4 pr-4 font-normal">
+                      <span className="flex items-center gap-3">
+                        <MemberFace
+                          name={d.name}
+                          avatarUrl={lib?.avatarUrl ?? ""}
+                          className="h-10 w-10 text-base"
+                        />
+                        <span
+                          className={`max-w-[18ch] truncate font-condensed text-xl font-bold 2xl:max-w-none ${
+                            isRemoved
+                              ? "text-bt-muted line-through"
+                              : "text-white"
+                          }`}
+                        >
+                          {d.name}
+                        </span>
+                        {isRemoved && (
+                          <span className="bg-bt-red px-2 py-0.5 font-condensed text-base font-bold leading-none text-bt-on-accent">
+                            Leaving
+                          </span>
+                        )}
+                        {isAdded && (
+                          <span className="bg-bt-ink px-2 py-0.5 font-condensed text-base font-bold leading-none text-bt-bg">
+                            Joining
+                          </span>
+                        )}
+                      </span>
+                    </th>
+                    <td className="whitespace-nowrap px-4 py-4 text-right tabular-nums text-bt-muted">
+                      {d.beforePct.toFixed(1)}%
+                    </td>
+                    <td className="whitespace-nowrap px-4 py-4 text-right font-semibold tabular-nums text-white">
+                      {d.afterPct.toFixed(1)}%
+                    </td>
+                    <td className="px-4 py-4">
+                      <div
+                        aria-hidden="true"
+                        className="relative h-4 w-full bg-bt-surface"
+                      >
+                        {d.deltaPct < -0.05 ? (
+                          <>
+                            <span
+                              className="absolute inset-y-0 left-0 bg-bt-ink"
+                              style={{ width: `${afterW}%` }}
+                            />
+                            <span
+                              className="absolute inset-y-0"
+                              style={{
+                                left: `${afterW}%`,
+                                width: `${Math.max(beforeW - afterW, 0)}%`,
+                                backgroundImage: HATCH,
+                              }}
+                            />
+                          </>
+                        ) : d.deltaPct > 0.05 ? (
+                          <>
+                            <span
+                              className="absolute inset-y-0 left-0 bg-bt-dim"
+                              style={{ width: `${beforeW}%` }}
+                            />
+                            <span
+                              className="absolute inset-y-0 bg-bt-ink"
+                              style={{
+                                left: `${beforeW}%`,
+                                width: `${Math.max(afterW - beforeW, 0)}%`,
+                              }}
+                            />
+                          </>
+                        ) : (
+                          <span
+                            className="absolute inset-y-0 left-0 bg-bt-dim"
+                            style={{ width: `${afterW}%` }}
+                          />
+                        )}
+                      </div>
+                    </td>
+                    <td
+                      className={`whitespace-nowrap py-4 pl-4 text-right font-condensed text-xl font-bold tabular-nums ${
+                        d.deltaPct > 0
+                          ? "text-white"
+                          : d.deltaPct < 0
+                            ? "text-bt-red"
+                            : "text-bt-muted"
+                      }`}
+                    >
+                      {d.deltaPct > 0 ? "+" : ""}
+                      {d.deltaPct.toFixed(1)}%
+                    </td>
+                  </tr>
+                );
+              })}
+            </tbody>
+          </table>
+        </div>
+          </>
+        )}
+      </section>
+
+      {/* 5. TWO-FAMILY FAIR SPLITTER */}
+      {twoFamilySplit && (
+        <section aria-labelledby="two-family-title" className="pt-2">
+          <div className="flex flex-wrap items-end justify-between gap-x-8 gap-y-5">
+            <div className="min-w-0">
+              <h3
+                id="two-family-title"
+                className="origin-left -rotate-2 font-display text-5xl leading-none text-white max-lg:text-4xl"
+              >
+                Split into two families
+              </h3>
+              <p className="mt-2 font-sans text-lg text-bt-muted">
+                Best way to split {count(Math.min(12, allPool.length), "member")}{" "}
+                into two Steam Families of up to 6.
+              </p>
             </div>
-            <div className="sft-panel bg-bt-border">
-              <div className="bg-bt-surface p-4">
-                <div className="font-sans text-[11px] text-bt-muted font-medium">
-                  Games gap (A vs B)
-                </div>
-                <div className="mt-1.5 font-display text-2xl tracking-wider uppercase text-emerald-400 tabular-nums">
-                  {twoFamilySplit.gamesGap} GAMES
-                </div>
-              </div>
-            </div>
-            <div className="sft-panel bg-bt-border">
-              <div className="bg-bt-surface p-4">
-                <div className="font-sans text-[11px] text-bt-muted font-medium">
-                  Value gap (A vs B)
-                </div>
-                <div className="mt-1.5 font-display text-2xl tracking-wider uppercase text-amber-300 tabular-nums">
-                  {formatAbsMoney(twoFamilySplit.valueGap)}
-                </div>
-              </div>
+
+            <div
+              role="group"
+              aria-label="Split goal"
+              className="flex flex-wrap items-center gap-2"
+            >
+              {SPLIT_OPTIONS.map((opt) => {
+                const active = splitMode === opt.id;
+                return (
+                  <button
+                    key={opt.id}
+                    type="button"
+                    aria-pressed={active}
+                    onClick={() => setSplitMode(opt.id)}
+                    className={`min-h-11 cursor-pointer border-b-4 px-4 py-2 font-condensed text-lg font-bold transition-colors duration-200 ${focusRing} ${
+                      active
+                        ? "border-bt-red bg-bt-elevated text-white"
+                        : "border-bt-border bg-bt-surface text-bt-muted hover:border-bt-red hover:text-white"
+                    }`}
+                  >
+                    {opt.label}
+                  </button>
+                );
+              })}
             </div>
           </div>
 
-          {/* Family A & Family B Cards */}
-          <div className="grid grid-cols-1 xl:grid-cols-2 gap-5">
+          {/* Gap verdict strip */}
+          <div
+            aria-live="polite"
+            className="mt-7 border-y-2 border-bt-red py-7 max-lg:py-5"
+          >
+            <p className="text-balance font-display text-[clamp(2.25rem,4.5vw,4.75rem)] leading-[0.94] tabular-nums text-white">
+              Gap between families: {count(twoFamilySplit.gamesGap, "game")} and{" "}
+              {formatAbsMoney(twoFamilySplit.valueGap)}
+            </p>
+            <p className="mt-3 max-w-[62ch] font-sans text-lg leading-relaxed text-bt-muted">
+              {activeSplitOption.summary} Combined pool holds{" "}
+              <strong className="font-semibold tabular-nums text-white">
+                {count(twoFamilySplit.combinedUniqueGames, "unique game")}
+              </strong>
+              .
+            </p>
+          </div>
+
+          {/* Family A & Family B rosters */}
+          <div className="mt-8 grid grid-cols-1 gap-8 lg:grid-cols-2">
             {(
               [
                 {
-                  title: "FAMILY A",
-                  accent: "bg-bt-red",
+                  title: "Family A",
+                  topBorder: "border-bt-red",
                   group: twoFamilySplit.familyA,
                 },
                 {
-                  title: "FAMILY B",
-                  accent: "bg-emerald-500",
+                  title: "Family B",
+                  topBorder: "border-bt-ink",
                   group: twoFamilySplit.familyB,
                 },
               ] as const
-            ).map(({ title, accent, group }) => (
-              <div key={title} className="sft-panel bg-bt-border">
-                <div className="bg-bt-surface p-5 space-y-4 h-full">
-                  <div className="flex flex-wrap items-center justify-between gap-3 border-b border-bt-border pb-3">
-                    <div className="flex items-center gap-2.5">
-                      <span className={`tier-rail h-6 w-1 ${accent}`} />
-                      <div>
-                        <h3 className="font-display text-2xl tracking-wider uppercase text-white leading-none">
-                          {title} · {group.members.length} / 6
-                        </h3>
-                        <span className="font-sans text-[11px] text-bt-muted tabular-nums font-medium">
-                          {group.uniqueGamesCount} unique games ·{" "}
-                          <span className="text-emerald-400 font-semibold">
-                            {formatAbsMoney(group.uniqueCatalogValue)}
-                          </span>
-                        </span>
-                      </div>
-                    </div>
-                    <Users className="h-4 w-4 text-bt-dim" />
-                  </div>
-
-                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                    {group.members.map((lib) => {
-                      const stats = libraryStats.get(lib.member.id) ?? {
-                        gamesCount: lib.games.length,
-                        rawValue: 0,
-                      };
-                      const initials = (
-                        lib.member.name ||
-                        lib.personaName ||
-                        "??"
-                      )
-                        .slice(0, 2)
-                        .toUpperCase();
-                      return (
-                        <div
-                          key={lib.member.id}
-                          className="border border-bt-border bg-bt-bg p-3 flex items-center justify-between gap-2.5"
-                        >
-                          <div className="flex items-center gap-2.5 min-w-0">
-                            {lib.avatarUrl ? (
-                              // eslint-disable-next-line @next/next/no-img-element
-                              <img
-                                src={lib.avatarUrl}
-                                alt={lib.member.name}
-                                width={32}
-                                height={32}
-                                className="h-8 w-8 shrink-0 object-cover border border-bt-border"
-                              />
-                            ) : (
-                              <div className="flex h-8 w-8 shrink-0 items-center justify-center border border-bt-border bg-bt-surface font-sans text-xs font-bold text-bt-muted">
-                                {initials}
-                              </div>
-                            )}
-                            <div className="min-w-0">
-                              <div className="font-sans text-sm font-semibold text-white truncate">
-                                {lib.member.name}
-                              </div>
-                              <div className="font-mono text-[10px] text-bt-muted tabular-nums">
-                                {stats.gamesCount} games
-                              </div>
-                            </div>
-                          </div>
-                          <span className="font-mono text-xs font-bold tabular-nums text-emerald-400 shrink-0">
-                            {formatAbsMoney(stats.rawValue)}
-                          </span>
-                        </div>
-                      );
-                    })}
-                  </div>
+            ).map(({ title, topBorder, group }) => (
+              <div
+                key={title}
+                className={`border-t-4 bg-bt-surface p-7 max-lg:p-5 ${topBorder}`}
+              >
+                <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
+                  <h4 className="font-display text-4xl leading-none text-white">
+                    {title}
+                  </h4>
+                  <span className="font-condensed text-xl font-bold tabular-nums text-bt-muted">
+                    {group.members.length} of 6 seats
+                  </span>
                 </div>
+
+                <p className="mt-3 font-sans text-xl tabular-nums text-bt-muted">
+                  <strong className="font-semibold text-white">
+                    {count(group.uniqueGamesCount, "unique game")}
+                  </strong>{" "}
+                  worth{" "}
+                  <strong className="font-semibold text-white">
+                    {formatAbsMoney(group.uniqueCatalogValue)}
+                  </strong>
+                </p>
+
+                <ul className="mt-5 divide-y divide-bt-border border-t border-bt-border">
+                  {group.members.map((lib) => {
+                    const stats = libraryStats.get(lib.member.id) ?? {
+                      gamesCount: lib.games.length,
+                      rawValue: 0,
+                    };
+                    return (
+                      <li
+                        key={lib.member.id}
+                        className="flex items-center justify-between gap-3 py-3.5"
+                      >
+                        <div className="flex min-w-0 items-center gap-3">
+                          <MemberFace
+                            name={lib.member.name}
+                            avatarUrl={lib.avatarUrl}
+                            className="h-10 w-10 text-base"
+                          />
+                          <div className="min-w-0">
+                            <span className="block truncate font-condensed text-xl font-bold leading-tight text-white">
+                              {lib.member.name}
+                            </span>
+                            <span className="block font-sans text-base tabular-nums text-bt-muted">
+                              {count(stats.gamesCount, "game")}
+                            </span>
+                          </div>
+                        </div>
+                        <span className="shrink-0 font-condensed text-xl font-bold tabular-nums text-white">
+                          {formatAbsMoney(stats.rawValue)}
+                        </span>
+                      </li>
+                    );
+                  })}
+                </ul>
               </div>
             ))}
           </div>
-        </div>
-      ) : (
-        <>
-          {/* Cooldown Alert Banner */}
-          {lockedRemovedMembers.length === 0 ? (
-            <div className="border-y border-r border-emerald-500/35 border-l-4 border-l-emerald-400 bg-emerald-500/10 px-5 py-4">
-              <div className="flex flex-wrap items-center justify-between gap-3">
-                <div className="flex items-start gap-3">
-                  <ShieldCheck className="mt-0.5 h-5 w-5 shrink-0 text-emerald-400" />
-                  <div>
-                    <div className="font-condensed text-xs font-bold uppercase tracking-[0.18em] text-emerald-300">
-                      {simulation.removedMembers.length === 0
-                        ? "No Active Members Removed"
-                        : "Staged Slots Ready For Swap"}
-                    </div>
-                    <p className="mt-0.5 text-sm text-white">
-                      {simulation.removedMembers.length === 0
-                        ? "Drag or click cards below to stage one or multiple swaps."
-                        : "Every removed member has cleared the 1-year cooldown."}
-                    </p>
-                  </div>
-                </div>
-                <span className="inline-flex items-center gap-1.5 border border-emerald-500/40 bg-emerald-500/15 px-3 py-1 font-sans text-xs font-semibold text-emerald-300">
-                  <CheckCircle2 className="h-3.5 w-3.5" />
-                  0 DAYS LOCKED
-                </span>
-              </div>
-            </div>
-          ) : (
-            <div className="border-y border-r border-amber-500/35 border-l-4 border-l-bt-red bg-bt-red/10 px-5 py-4">
-              <div className="flex flex-wrap items-center justify-between gap-3">
-                <div className="flex items-start gap-3">
-                  <ShieldAlert className="mt-0.5 h-5 w-5 shrink-0 text-amber-400" />
-                  <div>
-                    <div className="flex items-center gap-2">
-                      <AlertTriangle className="h-3.5 w-3.5 text-bt-red" />
-                      <span className="font-condensed text-xs font-bold uppercase tracking-[0.18em] text-amber-300">
-                        1-Year Slot Cooldown Active ({lockedRemovedMembers.length}{" "}
-                        {lockedRemovedMembers.length === 1 ? "Slot" : "Slots"})
-                      </span>
-                    </div>
-                    <div className="mt-1 space-y-1 text-sm text-white">
-                      {lockedRemovedMembers.map((m) => (
-                        <p key={m.memberId}>
-                          <span className="font-semibold">{m.name}</span>{" "}
-                          (joined{" "}
-                          <span className="font-mono tabular-nums text-amber-200">
-                            {m.cooldown.joinDate}
-                          </span>
-                          ) locks slot until{" "}
-                          <span className="font-mono font-bold tabular-nums text-amber-300">
-                            {m.cooldown.slotUnlockDate}
-                          </span>{" "}
-                          (
-                          <span className="font-mono font-semibold tabular-nums text-bt-red">
-                            {m.cooldown.daysUntilUnlock}d remaining
-                          </span>
-                          ).
-                        </p>
-                      ))}
-                    </div>
-                  </div>
-                </div>
-                <span className="p5-tag bg-bt-red px-3 py-1 font-sans text-xs font-bold tabular-nums text-white">
-                  <span className="p5-unskew inline-block">
-                    {Math.max(
-                      ...lockedRemovedMembers.map(
-                        (m) => m.cooldown.daysUntilUnlock ?? 0
-                      )
-                    )}
-                    D MAX LOCK
-                  </span>
-                </span>
-              </div>
-            </div>
-          )}
-
-          {/* Result KPIs */}
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-            <div className="sft-panel bg-bt-border">
-              <div className="bg-bt-surface p-5">
-                <div className="flex items-center justify-between gap-2">
-                  <span className="font-condensed text-xs font-bold uppercase tracking-[0.2em] text-bt-muted">
-                    Unique Catalog Net Change (Delta)
-                  </span>
-                  <span className="font-sans text-[11px] tabular-nums text-bt-muted font-medium">
-                    {simulation.beforeUniqueGames} →{" "}
-                    {simulation.afterUniqueGames}
-                  </span>
-                </div>
-
-                <div className="mt-3 flex items-baseline gap-3">
-                  <span
-                    className={`font-display text-4xl sm:text-5xl tracking-wide tabular-nums leading-none ${
-                      simulation.uniqueGamesDelta >= 0
-                        ? "text-emerald-400"
-                        : "text-bt-red"
-                    }`}
-                  >
-                    {simulation.uniqueGamesDelta >= 0 ? "+" : ""}
-                    {simulation.uniqueGamesDelta} GAMES
-                  </span>
-                </div>
-
-                <div className="mt-3 flex items-center gap-2 border-t border-bt-border pt-2.5 font-mono text-xs tabular-nums text-bt-muted">
-                  <span>{simulation.beforeUniqueGames} before</span>
-                  <ArrowRight className="h-3.5 w-3.5 text-bt-red" />
-                  <span className="font-semibold text-white">
-                    {simulation.afterUniqueGames} unique titles after
-                  </span>
-                </div>
-              </div>
-            </div>
-
-            <div className="sft-panel bg-bt-border">
-              <div className="bg-bt-surface p-5">
-                <div className="flex items-center justify-between gap-2">
-                  <span className="font-condensed text-xs font-bold uppercase tracking-[0.2em] text-bt-muted">
-                    Regional Value Net Change (Delta)
-                  </span>
-                  <span className="font-sans text-[11px] tabular-nums text-bt-muted font-medium">
-                    {region.toUpperCase()} RAW PRICE
-                  </span>
-                </div>
-
-                <div className="mt-3 flex items-baseline gap-3">
-                  <span
-                    className={`font-display text-4xl sm:text-5xl tracking-wide tabular-nums leading-none ${
-                      simulation.uniqueValueDelta >= 0
-                        ? "text-emerald-400"
-                        : "text-bt-red"
-                    }`}
-                  >
-                    {formatMoney(simulation.uniqueValueDelta)}
-                  </span>
-                </div>
-
-                <div className="mt-3 flex items-center gap-2 border-t border-bt-border pt-2.5 font-mono text-xs tabular-nums text-bt-muted">
-                  <span>{formatAbsMoney(simulation.beforeUniqueValue)}</span>
-                  <ArrowRight className="h-3.5 w-3.5 text-bt-red" />
-                  <span className="font-semibold text-white">
-                    {formatAbsMoney(simulation.afterUniqueValue)} catalog value
-                  </span>
-                </div>
-              </div>
-            </div>
-          </div>
-
-          {/* Before -> After % Share Impact Table */}
-          <div className="sft-panel bg-bt-border">
-            <div className="bg-bt-surface overflow-hidden">
-              <div className="flex flex-wrap items-center justify-between gap-3 border-b border-bt-border px-5 py-4">
-                <div className="flex items-center gap-2.5">
-                  <span aria-hidden="true" className="h-5 w-1 bg-bt-red" />
-                  <h3 className="font-display text-xl tracking-wider uppercase text-white leading-none">
-                    Contribution % Share Shift
-                  </h3>
-                </div>
-                <span className="inline-flex items-center gap-1.5 font-sans text-xs text-bt-muted font-medium">
-                  <Clock className="h-3.5 w-3.5 text-bt-red" />
-                  Live multi-swap simulation
-                </span>
-              </div>
-
-              <div className="overflow-x-auto">
-                <table className="w-full text-left border-collapse">
-                  <thead>
-                    <tr className="border-b border-bt-border bg-bt-bg/70 font-condensed text-[11px] font-bold uppercase tracking-[0.18em] text-bt-muted">
-                      <th className="px-5 py-2.5 max-sm:px-3">Member</th>
-                      <th className="px-4 py-2.5 max-sm:px-2 text-right">Before</th>
-                      <th className="px-2 py-2.5 text-center w-8 max-sm:hidden"></th>
-                      <th className="px-4 py-2.5 max-sm:px-2 text-right">After</th>
-                      <th className="px-5 py-2.5 max-sm:px-3 text-right">
-                        <span className="max-sm:hidden">Net Change (Delta)</span>
-                        <span className="sm:hidden">Change</span>
-                      </th>
-                    </tr>
-                  </thead>
-                  <tbody className="divide-y divide-bt-border/60 text-sm">
-                    {simulation.shareDeltas.map((d) => {
-                      const isRemoved = removedIdSet.has(d.memberId);
-                      const isAdded = addedIdSet.has(d.memberId);
-                      return (
-                        <tr
-                          key={d.memberId}
-                          className={`transition-colors hover:bg-bt-elevated/60 ${
-                            isRemoved
-                              ? "bg-bt-red/5"
-                              : isAdded
-                              ? "bg-emerald-500/5"
-                              : ""
-                          }`}
-                        >
-                          <td className="px-5 py-3 max-sm:px-3">
-                            <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1">
-                              <span
-                                className={`font-medium max-lg:[overflow-wrap:anywhere] ${
-                                  isRemoved
-                                    ? "text-bt-muted line-through"
-                                    : "text-white"
-                                }`}
-                              >
-                                {d.name}
-                              </span>
-                              {isRemoved && (
-                                <span className="p5-tag bg-bt-red px-2 py-0.5 font-condensed text-[10px] font-bold uppercase tracking-widest text-white">
-                                  <span className="p5-unskew inline-block">
-                                    OUT
-                                  </span>
-                                </span>
-                              )}
-                              {isAdded && (
-                                <span className="p5-tag bg-emerald-500 px-2 py-0.5 font-condensed text-[10px] font-bold uppercase tracking-widest text-bt-bg">
-                                  <span className="p5-unskew inline-block">
-                                    IN
-                                  </span>
-                                </span>
-                              )}
-                            </div>
-                          </td>
-                          <td className="px-4 py-3 max-sm:px-2 text-right font-mono text-xs tabular-nums text-bt-muted">
-                            {d.beforePct.toFixed(1)}%
-                          </td>
-                          <td className="px-2 py-3 text-center text-bt-muted max-sm:hidden">
-                            <ArrowRight className="mx-auto h-3.5 w-3.5 text-bt-red/80" />
-                          </td>
-                          <td className="px-4 py-3 max-sm:px-2 text-right font-mono text-sm font-semibold tabular-nums text-white">
-                            {d.afterPct.toFixed(1)}%
-                          </td>
-                          <td
-                            className={`px-5 py-3 max-sm:px-3 text-right font-mono text-xs font-semibold tabular-nums ${
-                              d.deltaPct > 0
-                                ? "text-emerald-400"
-                                : d.deltaPct < 0
-                                ? "text-bt-red"
-                                : "text-bt-muted"
-                            }`}
-                          >
-                            {d.deltaPct > 0 ? "+" : ""}
-                            {d.deltaPct.toFixed(1)}%
-                          </td>
-                        </tr>
-                      );
-                    })}
-                  </tbody>
-                </table>
-              </div>
-            </div>
-          </div>
-
-          {/* Side-by-Side IN THE FAMILY (Left) & WAITLIST (Right) Drag-and-Drop Cards */}
-          <div className="grid grid-cols-1 xl:grid-cols-2 gap-5">
-            {renderRosterColumn(
-              "active",
-              displayedActive,
-              `IN THE FAMILY · ${displayedActive.length} / 6`,
-              "OPEN FAMILY SLOT"
-            )}
-            {renderRosterColumn(
-              "waitlist",
-              displayedWaitlist,
-              `WAITLIST · ${displayedWaitlist.length} / 6`,
-              "OPEN WAITLIST"
-            )}
-          </div>
-        </>
+        </section>
       )}
     </div>
   );

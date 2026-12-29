@@ -450,7 +450,7 @@ export function FamilyLeaderboard({
           <div className="min-w-0">
             <h3
               id="ladder-title"
-              className="origin-left -rotate-2 text-balance break-words font-display text-[clamp(3rem,6vw,7rem)] leading-[0.88] text-white"
+              className="origin-left -rotate-2 lg:mt-10 text-balance break-words font-display text-[clamp(3rem,6vw,7rem)] leading-[0.88] text-white"
             >
               {ladder[0] ? `${ladder[0].name} is on top` : "Nobody here yet"}
             </h3>
