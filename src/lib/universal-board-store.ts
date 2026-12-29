@@ -1,6 +1,6 @@
 import { analyzeFamily } from "./analyzer";
 import type { SteamFamDb } from "./family-access";
-import { fetchMemberLibrariesLive } from "./steam";
+import { fetchMemberLibrariesLive, parseSteamIdentifier, resolveSteamId64 } from "./steam";
 import type { FamilyMemberInput, MemberLibrary } from "./types";
 import {
   buildBoard,
@@ -119,6 +119,28 @@ export async function forgetOldCounts(db: SteamFamDb): Promise<void> {
     .lt("updated_at", new Date(Date.now() - KEEP_DAYS * DAY_MS).toISOString());
 }
 
+/** Custom Steam links already looked up, so reading the boards doesn't ask Steam every time. */
+const customLinks = new Map<string, string>();
+
+/** Older families saved some members by link only, without the Steam ID next to it. */
+async function steamIdOf(member: { steam_id64: string | null; steam_input: string | null }) {
+  if (member.steam_id64) return member.steam_id64;
+  const input = member.steam_input?.trim();
+  if (!input) return null;
+  const parsed = parseSteamIdentifier(input);
+  if (parsed.type === "steamid64") return parsed.value;
+  const seen = customLinks.get(input);
+  const apiKey = process.env.STEAM_API_KEY?.trim();
+  if (seen || !apiKey) return seen ?? null;
+  try {
+    const id = await resolveSteamId64(input, apiKey);
+    customLinks.set(input, id);
+    return id;
+  } catch {
+    return null;
+  }
+}
+
 interface EntryRow {
   kind: BoardKind;
   subject_id: string;
@@ -136,7 +158,7 @@ export async function readBoards(
   viewer: string | null
 ): Promise<LeaderboardsPayload> {
   const since = new Date(Date.now() - SHOW_DAYS * DAY_MS).toISOString();
-  const [entries, hiddenRows, families, members] = await Promise.all([
+  const [entries, hiddenRows, families, memberRows] = await Promise.all([
     allRows<EntryRow>((from, to) =>
       db
         .from("leaderboard_entries")
@@ -158,15 +180,19 @@ export async function readBoards(
     allRows<{ id: string; name: string; owner_steam_id64: string | null }>((from, to) =>
       db.from("families").select("id, name, owner_steam_id64").order("id").range(from, to)
     ),
-    allRows<{ family_id: string; steam_id64: string | null }>((from, to) =>
+    allRows<{ family_id: string; steam_id64: string | null; steam_input: string | null }>((from, to) =>
       db
         .from("family_members")
-        .select("family_id, steam_id64")
+        .select("family_id, steam_id64, steam_input")
         .eq("is_waitlist", false)
         .order("id")
         .range(from, to)
     ),
   ]);
+
+  const members = await Promise.all(
+    memberRows.map(async (m) => ({ familyId: m.family_id, steamId: await steamIdOf(m) }))
+  );
 
   const hidden = { player: new Set<string>(), family: new Set<string>() };
   for (const h of hiddenRows) hidden[h.kind].add(h.subject_id);
@@ -190,7 +216,7 @@ export async function readBoards(
   return {
     ready: entries.length > 0,
     players: buildBoard(rowsOf("player"), {
-      known: new Set(members.flatMap((m) => m.steam_id64 ?? [])),
+      known: new Set(members.flatMap((m) => m.steamId ?? [])),
       hidden: hidden.player,
       mine: new Set(viewer ? [viewer] : []),
     }),
@@ -199,7 +225,7 @@ export async function readBoards(
       hidden: hidden.family,
       mine: new Set([
         ...owned.map((f) => f.id),
-        ...(viewer ? members.filter((m) => m.steam_id64 === viewer).map((m) => m.family_id) : []),
+        ...(viewer ? members.filter((m) => m.steamId === viewer).map((m) => m.familyId) : []),
       ]),
     }),
     me: {
