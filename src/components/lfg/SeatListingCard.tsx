@@ -34,7 +34,7 @@ interface ListingState {
 
 const RETURN_TO = "/";
 const btn =
-  "cursor-pointer inline-flex items-center gap-1.5 border border-bt-border bg-bt-elevated px-3 py-1.5 font-condensed text-xs font-bold uppercase tracking-wider text-white hover:border-bt-red transition-colors disabled:opacity-40";
+  "cursor-pointer inline-flex items-center gap-1.5 border border-bt-border bg-bt-elevated px-3 py-1.5 font-condensed text-base font-bold uppercase tracking-wider text-white hover:border-bt-red transition-colors disabled:opacity-40";
 const primary =
   "cursor-pointer inline-flex w-full items-center justify-center gap-2 bg-bt-red px-4 py-2.5 font-condensed text-sm font-bold uppercase tracking-wider text-white hover:bg-bt-red-hover transition-colors disabled:opacity-40 disabled:cursor-not-allowed";
 
@@ -197,13 +197,13 @@ export function SeatListingCard({
         <button type="button" onClick={toggle} className="cursor-pointer max-lg:min-h-11 flex w-full items-center justify-between gap-2 text-left">
           <span className="flex items-center gap-2">
             <UserPlus className="h-4 w-4 text-bt-red" />
-            <span className="font-condensed text-sm font-bold uppercase tracking-[0.18em] text-white">{title}</span>
+            <span className="font-condensed text-lg font-bold text-white">{title}</span>
           </span>
           {open ? <ChevronUp className="h-4 w-4 text-bt-muted" /> : <ChevronDown className="h-4 w-4 text-bt-muted" />}
         </button>
 
         {!open && !state?.listing && (
-          <p className="text-xs text-bt-muted">
+          <p className="text-base text-bt-muted">
             {isFull
               ? "Full family? Let players in your country who want your games find you when you want to swap a member."
               : "Let players in your country who want your games find your family."}
@@ -213,11 +213,11 @@ export function SeatListingCard({
         {open && (
           <div className="space-y-4">
             {loading && (
-              <div className="flex items-center gap-2 text-xs text-bt-muted">
+              <div className="flex items-center gap-2 text-base text-bt-muted">
                 <Loader2 className="h-4 w-4 animate-spin" /> Checking your members on Steam...
               </div>
             )}
-            {error && <div role="alert" className="border border-bt-red/60 bg-bt-red/10 px-3 py-2 text-xs text-white">{error}</div>}
+            {error && <div role="alert" className="border border-bt-red/60 bg-bt-red/10 px-3 py-2 text-base text-white">{error}</div>}
 
             {state && state.listing && !editing && (
               <div className="space-y-3 text-sm text-bt-muted">
@@ -244,23 +244,23 @@ export function SeatListingCard({
             {state && (!state.listing || editing) && (
               <>
                 <div className="space-y-2">
-                  <div className="font-condensed text-xs font-bold uppercase tracking-[0.18em] text-white">Whose games count</div>
-                  <p className="text-xs text-bt-muted">
+                  <div className="font-condensed text-lg font-bold text-white">Whose games count</div>
+                  <p className="text-base text-bt-muted">
                     {sharingCount} of {state.members.length} members share their games. Members who haven&apos;t confirmed
                     or aren&apos;t public keep their seat, but their games are left out.
                   </p>
-                  <ul className="space-y-1 text-xs">
+                  <ul className="space-y-1 text-base">
                     {state.members.map((m) => (
                       <li key={`${m.steamId64}-${m.name}`} className="flex flex-wrap items-center gap-2 text-bt-muted">
                         {m.sharing ? <Check className="h-3.5 w-3.5 text-emerald-400" /> : <X className="h-3.5 w-3.5 text-bt-muted" />}
                         <span className={m.sharing ? "text-white" : ""}>{m.name}</span>
                         {!m.confirmed && (
-                          <span className="border border-amber-400/50 px-1.5 py-0.5 font-condensed text-[10px] font-bold uppercase tracking-wider text-amber-300">
+                          <span className="border border-amber-400/50 px-1.5 py-0.5 font-condensed text-sm font-bold text-amber-300">
                             Waiting for confirmation
                           </span>
                         )}
                         {m.confirmed && !m.sharing && (
-                          <span className="border border-bt-border px-1.5 py-0.5 font-condensed text-[10px] font-bold uppercase tracking-wider text-bt-muted">
+                          <span className="border border-bt-border px-1.5 py-0.5 font-condensed text-sm font-bold text-bt-muted">
                             Game details private
                           </span>
                         )}
@@ -272,7 +272,7 @@ export function SeatListingCard({
                   )}
                   {pendingMembers.length > 0 && (
                     <div className="space-y-2 pt-1">
-                      <p className="text-xs text-bt-muted">
+                      <p className="text-base text-bt-muted">
                         To add their games, send the invite link to each pending member. They sign in with Steam and confirm.
                       </p>
                       <InviteLinkControls
@@ -288,7 +288,7 @@ export function SeatListingCard({
                 </div>
 
                 {missingDates.length > 0 && (
-                  <div className="space-y-2 border border-amber-400/50 bg-amber-400/10 px-3 py-2 text-xs text-white">
+                  <div className="space-y-2 border border-amber-400/50 bg-amber-400/10 px-3 py-2 text-base text-white">
                     <p>
                       Add join dates to list: <span className="font-semibold">{missingDates.map((m) => m.name).join(", ")}</span>.
                     </p>
@@ -303,17 +303,17 @@ export function SeatListingCard({
                 )}
 
                 <div className="space-y-2">
-                  <div className="font-condensed text-xs font-bold uppercase tracking-[0.18em] text-white">Store country</div>
+                  <div className="font-condensed text-lg font-bold text-white">Store country</div>
                   <CountryPicker value={country} onChange={setCountry} />
                 </div>
 
                 {isFull ? (
                   <div className="space-y-2">
-                    <div className="font-condensed text-xs font-bold uppercase tracking-[0.18em] text-white">Members to replace</div>
-                    <p className="text-xs text-bt-dim">
+                    <div className="font-condensed text-lg font-bold text-white">Members to replace</div>
+                    <p className="text-base text-bt-dim">
                       Pick one or more. Only you can see who. Each vacated seat unlocks one year after that member joined.
                     </p>
-                    <ul className="space-y-1.5 text-xs text-bt-muted">
+                    <ul className="space-y-1.5 text-base text-bt-muted">
                       {state.members.map((m) => (
                         <li key={`${m.steamId64}-${m.name}-pick`}>
                           <label className="flex flex-wrap items-center gap-2">
@@ -329,7 +329,7 @@ export function SeatListingCard({
                             <span className="text-white">{m.name}</span>
                             <span>{m.joinDate ? `joined ${m.joinDate}` : "no join date"}</span>
                             {m.steamId64 !== null && m.steamId64 === state.suggestedReplaceSteamId64 && (
-                              <span className="border border-bt-border px-1.5 py-0.5 font-condensed text-[10px] font-bold uppercase tracking-wider text-bt-muted">
+                              <span className="border border-bt-border px-1.5 py-0.5 font-condensed text-sm font-bold text-bt-muted">
                                 Lowest contribution
                               </span>
                             )}
@@ -338,9 +338,9 @@ export function SeatListingCard({
                       ))}
                     </ul>
                     {replacePreview.length === 0 ? (
-                      <p className="text-xs text-white">Pick the members you want to replace.</p>
+                      <p className="text-base text-white">Pick the members you want to replace.</p>
                     ) : (
-                      <ul className="space-y-0.5 text-xs text-white">
+                      <ul className="space-y-0.5 text-base text-white">
                         {replacePreview.map((p) => (
                           <li key={p.name}>
                             {replacePreview.length > 1 && <span className="text-bt-muted">{p.name}: </span>}
@@ -353,7 +353,7 @@ export function SeatListingCard({
                         ))}
                       </ul>
                     )}
-                    <label className="flex items-start gap-2 text-xs text-bt-muted">
+                    <label className="flex items-start gap-2 text-base text-bt-muted">
                       <input type="checkbox" className="mt-0.5" checked={notify} onChange={(e) => setNotify(e.target.checked)} />
                       <span>
                         <span className="text-white">Tell them.</span> They will see a notice in their SteamFT inbox. Off by default.
@@ -362,11 +362,11 @@ export function SeatListingCard({
                   </div>
                 ) : (
                   <div className="space-y-2">
-                    <div className="font-condensed text-xs font-bold uppercase tracking-[0.18em] text-white">Open seats</div>
-                    <p className="text-xs text-bt-dim">Copy the dates from Steam&apos;s family management page.</p>
+                    <div className="font-condensed text-lg font-bold text-white">Open seats</div>
+                    <p className="text-base text-bt-dim">Copy the dates from Steam&apos;s family management page.</p>
                     <JoinDateGuide />
                     {seats.map((seat, i) => (
-                      <div key={i} className="flex flex-wrap items-center gap-2 text-xs text-bt-muted">
+                      <div key={i} className="flex flex-wrap items-center gap-2 text-base text-bt-muted">
                         <span className="w-14 text-white">Seat {i + 1}</span>
                         <label className="flex items-center gap-1">
                           <input
@@ -402,7 +402,7 @@ export function SeatListingCard({
                   </div>
                 )}
 
-                <div className="space-y-2 text-xs text-bt-muted">
+                <div className="space-y-2 text-base text-bt-muted">
                   {!state.discord.linked ? (
                     <a href={discordHref} className={btn}>Link Discord</a>
                   ) : state.discord.belteezMember !== true ? (

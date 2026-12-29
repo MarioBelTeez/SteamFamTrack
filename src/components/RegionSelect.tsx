@@ -191,8 +191,8 @@ export function RegionSelect({
             setOpen(true);
           }
         }}
-        className={`cursor-pointer max-lg:min-h-11 inline-flex items-center justify-between gap-2 bg-bt-bg border border-bt-border font-mono text-xs text-white hover:border-bt-red transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-bt-red ${
-          compact ? "px-2.5 py-1.5" : "px-3 py-1.5"
+        className={`cursor-pointer min-h-11 inline-flex items-center justify-between gap-2.5 bg-bt-surface border border-bt-border font-condensed text-base font-bold text-white hover:border-bt-red transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-bt-red ${
+          compact ? "px-3" : "px-3.5"
         }`}
       >
         <span className="inline-flex items-center gap-2">
@@ -211,7 +211,7 @@ export function RegionSelect({
           id={listboxId}
           role="listbox"
           aria-label={ariaLabel}
-          className="absolute left-0 sm:left-auto sm:right-0 z-50 mt-1.5 min-w-[215px] border border-bt-red/70 bg-bt-surface shadow-2xl py-1"
+          className="absolute left-0 sm:left-auto sm:right-0 z-50 mt-1.5 min-w-[250px] border border-bt-red/70 bg-bt-surface shadow-2xl py-1"
         >
           {options.map((r, idx) => {
             const selected = r.code === current.code;
@@ -232,7 +232,7 @@ export function RegionSelect({
                     onChange(r.code);
                   }
                 }}
-                className={`cursor-pointer max-lg:min-h-11 w-full flex items-center justify-between gap-2.5 px-3 py-2 text-left font-mono text-xs transition-colors focus-visible:outline-none focus-visible:bg-bt-elevated focus-visible:text-white ${
+                className={`cursor-pointer min-h-11 w-full flex items-center justify-between gap-2.5 px-3 py-2 text-left font-sans text-base transition-colors focus-visible:outline-none focus-visible:bg-bt-elevated focus-visible:text-white ${
                   selected
                     ? "bg-bt-red/20 text-white border-l-2 border-l-bt-red"
                     : "text-bt-muted hover:bg-bt-elevated hover:text-white"
@@ -242,7 +242,7 @@ export function RegionSelect({
                   <RegionFlag code={r.code} />
                   <span>{r.label}</span>
                 </span>
-                <span className="text-[10px] text-bt-dim">{r.symbol}</span>
+                <span className="text-base text-bt-muted">{r.symbol}</span>
               </button>
             );
           })}

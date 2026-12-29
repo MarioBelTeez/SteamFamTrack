@@ -82,14 +82,12 @@ import {
   ArrowRightLeft,
   ArrowUpRight,
   BarChart3,
-  Bookmark,
   Calendar,
   ChevronRight,
   Eye,
   FlaskConical,
   Grid3X3,
   Loader2,
-  Lock,
   LogIn,
   Menu,
   MoreHorizontal,
@@ -104,6 +102,7 @@ import {
   Users,
   Check,
   Globe,
+  SlidersHorizontal,
 } from "lucide-react";
 
 const TAB_ICONS: Record<TabId, typeof BarChart3> = {
@@ -267,8 +266,8 @@ export function FamilyDashboard({
   const [meLoaded, setMeLoaded] = useState(false);
   const [discordActivityLoading, setDiscordActivityLoading] = useState(false);
   const isPhone = useIsPhone();
-  // "menu" is the profile panel (a side drawer on computers); the other two are phone-only sheets.
-  const [phoneSheet, setPhoneSheet] = useState<"menu" | "more" | "region" | null>(
+  // "menu" (profile) and "manage" (the family) are side drawers on computers; the rest are phone-only sheets.
+  const [phoneSheet, setPhoneSheet] = useState<"menu" | "manage" | "more" | "region" | null>(
     null
   );
   const [discordUnlinked, setDiscordUnlinked] = useState<{
@@ -947,12 +946,6 @@ export function FamilyDashboard({
 
   const activeGroup = groupOfTab(activeTab);
   const activeRegion = STEAM_REGIONS[region];
-  const upNextMember = analysis?.fairness?.upNextMemberId
-    ? analysis.fairness.members.find(
-        (m) => m.memberId === analysis.fairness.upNextMemberId
-      ) ?? analysis.fairness.members.find((m) => m.isUpNext)
-    : undefined;
-
   const myStats = soloStats(
     analysis,
     activeLibraries,
@@ -1014,6 +1007,9 @@ export function FamilyDashboard({
         : null;
   const toolButton =
     "inline-flex min-h-11 cursor-pointer items-center gap-2 border border-bt-border bg-bt-surface px-3.5 font-condensed text-base font-bold text-white transition-colors hover:border-bt-red disabled:cursor-not-allowed disabled:opacity-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-bt-red";
+
+  const railRow =
+    "flex min-h-12 w-full cursor-pointer items-center justify-between gap-3 border-l-4 px-3 py-2 text-left transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-bt-red";
 
   const profilePanel = (
     <ProfilePanel
@@ -1135,274 +1131,108 @@ export function FamilyDashboard({
     </svg>
   );
 
-  /** The family status cards: the desktop rail shows them beside the stage, phones in the More sheet. */
+  /** Seats, families and owner tools: a side drawer on computers, part of the More sheet on phones. */
   const renderFamilyRail = (after: () => void = () => {}) => (
     <>
-      {/* 2. Family Status & 6-Slot Meter Card */}
-      <div className="sft-panel bg-bt-border">
-        <div className="bg-bt-surface p-4 space-y-4">
-          <div className="flex items-center justify-between gap-2">
-            <span className="font-sans text-[11px] text-bt-muted font-medium">
-              Active slots
-            </span>
-            <span className="font-sans text-xs font-medium text-white">
-              <span className="text-bt-red">{members.length}</span> / 6
-            </span>
+      <div className="space-y-5">
+        <div>
+          <p className="font-condensed text-xl font-bold text-white">
+            {members.length} of {MAX_FAMILY_SEATS} seats taken
+          </p>
+          <div aria-hidden="true" className="mt-2 grid grid-cols-6 gap-1">
+            {Array.from({ length: MAX_FAMILY_SEATS }, (_, idx) => (
+              <span
+                key={idx}
+                className={`h-3 -skew-x-12 ${idx < members.length ? "bg-bt-red" : "bg-bt-border"}`}
+              />
+            ))}
           </div>
+          <p className="mt-2.5 font-sans text-base text-bt-muted">
+            {waitlist.length === 0
+              ? "Nobody on the waitlist."
+              : `${waitlist.length} on the waitlist.`}
+          </p>
+        </div>
 
-          {/* 6-Segment Visual Slot Bar */}
-          <div
-            className="grid grid-cols-6 gap-1.5"
-            role="img"
-            aria-label={`${members.length} of 6 active Steam Family slots occupied`}
-          >
-            {Array.from({ length: 6 }, (_, idx) => {
-              const filled = idx < members.length;
-              return (
-                <div
-                  key={idx}
-                  className={`h-2.5 transition-colors ${
-                    filled ? "bg-bt-red" : "bg-bt-border/60"
-                  }`}
-                />
-              );
-            })}
-          </div>
-
-          {/* Waitlist & Catalog Count */}
-          <div className="flex items-center justify-between gap-2 pt-0.5">
-            <div className="inline-flex items-center gap-2 bg-bt-elevated border border-bt-border px-2.5 py-1">
-              <span className="font-sans text-[11px] text-bt-muted font-medium">
-                Waitlist
-              </span>
-              <span className="font-sans text-xs font-medium text-white">
-                {waitlist.length}
-              </span>
-            </div>
-
+        <div className="flex items-center justify-between gap-4 border-y border-bt-border py-4">
+          <div className="min-w-0">
+            <span
+              id="include-excluded-label"
+              className="block font-condensed text-lg font-bold leading-tight text-white"
+            >
+              Count games that can&apos;t be shared
+            </span>
             {analysis && (
-              <span className="font-sans text-[11px] text-bt-dim">
-                {analysis.uniqueGamesCount} unique
+              <span className="mt-0.5 block font-sans text-base text-bt-muted">
+                {analysis.excludedGamesCount} in this family
               </span>
             )}
           </div>
-
-          {/* Include Excluded Titles Toggle */}
-          <div className="border-t border-bt-border pt-3.5 flex items-center justify-between gap-3">
-            <div className="min-w-0">
-              <span
-                id="include-excluded-label"
-                className="block font-condensed text-xs font-bold uppercase tracking-wider text-white"
-              >
-                Include excluded titles
-              </span>
-              <span className="block font-sans text-[11px] text-bt-dim mt-0.5">
-                {analysis
-                  ? `${analysis.excludedGamesCount} non-shareable in catalog`
-                  : "Non-Family-Sharing games"}
-              </span>
-            </div>
-            <button
-              type="button"
-              role="switch"
-              aria-checked={includeExcluded}
-              aria-labelledby="include-excluded-label"
-              onClick={() => {
-                setLoading(true);
-                setIncludeExcluded((prev) => !prev);
-              }}
-              className={`sft-hit cursor-pointer relative inline-flex h-5 w-10 shrink-0 items-center border p-0.5 transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-bt-red ${
-                includeExcluded
-                  ? "bg-bt-red border-bt-red"
-                  : "bg-bt-bg border-bt-border hover:border-bt-muted"
+          <button
+            type="button"
+            role="switch"
+            aria-checked={includeExcluded}
+            aria-labelledby="include-excluded-label"
+            onClick={() => {
+              setLoading(true);
+              setIncludeExcluded((prev) => !prev);
+            }}
+            className={`sft-hit relative inline-flex h-7 w-14 shrink-0 cursor-pointer items-center border p-1 transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-bt-red ${
+              includeExcluded
+                ? "border-bt-red bg-bt-red"
+                : "border-bt-dim bg-bt-bg hover:border-bt-muted"
+            }`}
+          >
+            <span
+              className={`h-[18px] w-[18px] transition-transform ${
+                includeExcluded ? "translate-x-7 bg-bt-on-accent" : "translate-x-0 bg-bt-muted"
               }`}
-            >
-              <span
-                className={`h-3.5 w-3.5 transition-transform ${
-                  includeExcluded
-                    ? "translate-x-[18px] bg-bt-on-accent"
-                    : "translate-x-0 bg-bt-muted"
-                }`}
-              />
-            </button>
-          </div>
+            />
+          </button>
         </div>
       </div>
 
-      {/* 3. Quick Fairness Spotlight */}
-      {analysis?.fairness?.upNextMemberName && (
-        <div className="p5-frame bg-bt-red/70">
-          <div className="bg-bt-surface bg-gradient-to-br from-bt-red/10 via-bt-surface to-bt-surface p-4 space-y-3">
-            <div className="p5-tag bg-bt-red px-2 py-0.5">
-              <span className="p5-unskew font-sans text-[11px] font-medium text-white">
-                Up next to contribute
-              </span>
-            </div>
-
-            <div className="font-condensed text-2xl leading-none text-white truncate font-bold">
-              {analysis.fairness.upNextMemberName}
-            </div>
-
-            <div className="grid grid-cols-2 gap-2 bg-bt-bg/85 border border-bt-border p-2.5">
-              <div>
-                <span className="block font-sans text-[11px] text-bt-dim font-medium">
-                  Current
-                </span>
-                <span className="font-mono text-sm font-medium text-bt-red">
-                  {upNextMember
-                    ? `${upNextMember.sharePercent.toFixed(1)}%`
-                    : "—"}
-                </span>
-              </div>
-              <div className="border-l border-bt-border pl-2.5">
-                <span className="block font-sans text-[11px] text-bt-dim font-medium">
-                  Equal target
-                </span>
-                <span className="font-mono text-sm font-medium text-white">
-                  {analysis.fairness.expectedSharePercent.toFixed(1)}%
-                </span>
-              </div>
-            </div>
-
-            {activeTab !== "board" && (
-              <button
-                type="button"
-                onClick={() => {
-                    showTab("board");
-                    after();
-                  }}
-                className="cursor-pointer max-lg:min-h-11 w-full flex items-center justify-between gap-2 bg-bt-elevated border border-bt-border hover:border-bt-red px-3 py-1.5 max-lg:min-h-11 font-condensed text-xs font-bold uppercase tracking-wider text-white transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-bt-red"
-              >
-                <span>Open Contribution Board</span>
-                <ArrowUpRight className="h-3.5 w-3.5 text-bt-red" />
-              </button>
-            )}
-          </div>
-        </div>
-      )}
-
-      {/* 4. Your Families & Preview Sandbox Switcher */}
-      {steamUser &&
-        (myActiveFamily || waitlistedFamilies.length > 0) && (
-          <div className="bg-bt-surface border border-bt-border p-3.5 space-y-2.5">
-            <div className="flex items-center justify-between gap-2 pb-2 border-b border-bt-border/80">
-              <span className="inline-flex items-center gap-1.5 font-sans text-[11px] text-bt-muted font-medium">
-                <Bookmark className="h-3 w-3 text-bt-red" />
-                Your families
-              </span>
-              <span className="font-sans text-[11px] text-bt-dim">
-                {(myActiveFamily ? 1 : 0) + waitlistedFamilies.length}
-              </span>
-            </div>
-
-            <div className="space-y-1.5">
-              {myActiveFamily && (
+      {steamUser && (myActiveFamily || waitlistedFamilies.length > 0) && (
+        <div>
+          <p className="mb-2 font-condensed text-xl font-bold text-white">Your families</p>
+          <div className="space-y-1">
+            {[
+              ...(myActiveFamily ? [{ fam: myActiveFamily, status: "Your seat" }] : []),
+              ...waitlistedFamilies.map((fam) => ({ fam, status: "Waitlist" })),
+            ].map(({ fam, status }) => {
+              const isCurrent = !isPreviewMode && activeSavedFamily?.slug === fam.slug;
+              return (
                 <button
+                  key={fam.slug}
                   type="button"
                   onClick={() => {
-                    loadSavedFamily(myActiveFamily);
+                    loadSavedFamily(fam);
                     after();
                   }}
-                  aria-current={
-                    !isPreviewMode &&
-                    activeSavedFamily?.slug === myActiveFamily.slug
-                      ? "page"
-                      : undefined
-                  }
-                  className={`cursor-pointer max-lg:min-h-11 w-full text-left group flex items-center justify-between gap-2 px-2.5 py-2 max-lg:min-h-12 transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-bt-red ${
-                    !isPreviewMode &&
-                    activeSavedFamily?.slug === myActiveFamily.slug
-                      ? "bg-bt-elevated border-l-[3px] border-l-bt-red border-y border-r border-y-bt-border border-r-bt-border text-white"
-                      : "bg-bt-bg/70 hover:bg-bt-elevated border border-bt-border/80 hover:border-bt-red/60 text-bt-muted hover:text-white"
-                  }`}
+                  aria-current={isCurrent ? "page" : undefined}
+                  className={`${railRow} ${isCurrent ? "border-bt-red bg-bt-elevated" : "border-transparent hover:border-bt-dim hover:bg-bt-elevated"}`}
                 >
-                  <span className="min-w-0">
-                    <span className="block font-condensed text-xs font-bold uppercase tracking-wider text-white truncate">
-                      {myActiveFamily.name}
-                    </span>
-                    <span className="block font-sans text-[11px] text-bt-dim truncate">
-                      /f/{myActiveFamily.slug}
-                    </span>
+                  <span className="min-w-0 truncate font-condensed text-lg font-bold text-white">
+                    {fam.name}
                   </span>
-                  <span className="shrink-0 bg-bt-red/15 border border-bt-red/50 px-1.5 py-0.5 font-sans text-[11px] text-bt-red font-medium">
-                    Active
-                  </span>
+                  <span className="shrink-0 font-sans text-base text-bt-muted">{status}</span>
                 </button>
-              )}
-
-              {waitlistedFamilies.map((fam) => {
-                const isCurrent =
-                  !isPreviewMode &&
-                  activeSavedFamily?.slug === fam.slug;
-                return (
-                  <button
-                    key={fam.slug}
-                    type="button"
-                    onClick={() => {
-                      loadSavedFamily(fam);
-                      after();
-                    }}
-                    aria-current={isCurrent ? "page" : undefined}
-                    className={`cursor-pointer max-lg:min-h-11 w-full text-left group flex items-center justify-between gap-2 px-2.5 py-2 max-lg:min-h-12 transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-bt-red ${
-                      isCurrent
-                        ? "bg-bt-elevated border-l-[3px] border-l-bt-red border-y border-r border-y-bt-border border-r-bt-border text-white"
-                        : "bg-bt-bg/70 hover:bg-bt-elevated border border-bt-border/80 hover:border-bt-red/60 text-bt-muted hover:text-white"
-                    }`}
-                  >
-                    <span className="min-w-0">
-                      <span className="block font-condensed text-xs font-bold uppercase tracking-wider text-white truncate">
-                        {fam.name}
-                      </span>
-                      <span className="block font-sans text-[11px] text-bt-dim truncate">
-                        /f/{fam.slug}
-                      </span>
-                    </span>
-                    <span className="shrink-0 bg-bt-bg border border-bt-border px-1.5 py-0.5 font-sans text-[11px] text-bt-muted font-medium">
-                      Waitlist
-                    </span>
-                  </button>
-                );
-              })}
-
-              <button
-                type="button"
-                onClick={() => {
-                    enterPreviewSandbox();
-                    after();
-                  }}
-                className={`cursor-pointer max-lg:min-h-11 w-full text-left group flex items-center justify-between gap-2 px-2.5 py-2 max-lg:min-h-12 transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-bt-red ${
-                  !activeSavedFamily
-                    ? "bg-bt-elevated border-l-[3px] border-l-amber-400 border-y border-r border-y-bt-border border-r-bt-border text-white"
-                    : "bg-bt-bg/70 hover:bg-bt-elevated border border-bt-border/80 hover:border-amber-400/60 text-bt-muted hover:text-white"
-                }`}
-              >
-                <span className="flex items-center gap-2 min-w-0">
-                  <FlaskConical className="h-3.5 w-3.5 shrink-0 text-amber-400" />
-                  <span className="font-condensed text-xs font-bold uppercase tracking-wider truncate">
-                    Preview Sandbox
-                  </span>
-                </span>
-                <ArrowUpRight className="h-3.5 w-3.5 shrink-0 text-bt-dim group-hover:text-amber-400 transition-colors" />
-              </button>
-            </div>
+              );
+            })}
+            <button
+              type="button"
+              onClick={() => {
+                enterPreviewSandbox();
+                after();
+              }}
+              aria-current={!activeSavedFamily ? "page" : undefined}
+              className={`${railRow} ${!activeSavedFamily ? "border-bt-red bg-bt-elevated" : "border-transparent hover:border-bt-dim hover:bg-bt-elevated"}`}
+            >
+              <span className="font-condensed text-lg font-bold text-white">Preview sandbox</span>
+              <span className="shrink-0 font-sans text-base text-bt-muted">Try things out</span>
+            </button>
           </div>
-        )}
-
-      {/* 5. Owner Delete Family / Preview Reset */}
-      {activeSavedFamily && isOwner && (
-        <button
-          type="button"
-          onClick={handleDeleteFamily}
-          disabled={deletingFamily}
-          className="cursor-pointer max-lg:min-h-11 w-full inline-flex items-center justify-center gap-2 bg-bt-surface border border-bt-border hover:border-bt-red/70 hover:bg-bt-red/10 px-3.5 py-2 max-lg:min-h-11 font-condensed text-xs font-bold uppercase tracking-wider text-bt-muted hover:text-bt-red transition-colors disabled:opacity-50 disabled:cursor-not-allowed focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-bt-red"
-        >
-          {deletingFamily ? (
-            <Loader2 className="h-3.5 w-3.5 animate-spin text-bt-red" />
-          ) : (
-            <Trash2 className="h-3.5 w-3.5 text-bt-red" />
-          )}
-          <span>Delete Family</span>
-        </button>
+        </div>
       )}
 
       {!activeSavedFamily && (
@@ -1412,10 +1242,10 @@ export function FamilyDashboard({
             handleResetToLaunchpad();
             after();
           }}
-          className="cursor-pointer max-lg:min-h-11 w-full inline-flex items-center justify-center gap-2 bg-bt-surface border border-bt-border hover:border-bt-red/70 hover:bg-bt-elevated px-3.5 py-2.5 max-lg:min-h-11 font-condensed text-xs font-bold uppercase tracking-wider text-bt-muted hover:text-white transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-bt-red"
+          className={`${toolButton} w-full justify-center`}
         >
-          <RotateCcw className="h-3.5 w-3.5 text-bt-red" />
-          <span>Start New Family</span>
+          <RotateCcw className="h-4 w-4 text-bt-red" />
+          Start new family
         </button>
       )}
 
@@ -1434,6 +1264,26 @@ export function FamilyDashboard({
           slug={activeSavedFamily.slug}
           rosterKey={members.map((m) => m.steamUrlOrId).join("|")}
         />
+      )}
+
+      {activeSavedFamily && isOwner && (
+        <button
+          type="button"
+          onClick={() => {
+            // Close first, or this panel would stay open over the start screen afterwards.
+            after();
+            void handleDeleteFamily();
+          }}
+          disabled={deletingFamily}
+          className={`${toolButton} w-full justify-center text-bt-muted hover:text-bt-red`}
+        >
+          {deletingFamily ? (
+            <Loader2 className="h-4 w-4 animate-spin text-bt-red" />
+          ) : (
+            <Trash2 className="h-4 w-4 text-bt-red" />
+          )}
+          Delete family
+        </button>
       )}
     </>
   );
@@ -1809,15 +1659,7 @@ export function FamilyDashboard({
             )}
           </div>
 
-          <div className="grid grid-cols-1 xl:grid-cols-[310px_minmax(0,1fr)] 2xl:grid-cols-[340px_minmax(0,1fr)] gap-6 lg:gap-8">
-            {/* Left sticky family rail (desktop; phones get it in the More sheet) */}
-            {!isPhone && (
-            <aside className="max-xl:order-last max-lg:hidden xl:sticky xl:top-[90px] xl:self-start space-y-5">
-              {renderFamilyRail()}
-            </aside>
-            )}
-
-            {/* Right Main Stage */}
+          <div>
             <section className="min-w-0 space-y-6">
               {/* Phone command strip: region, roster and refresh in thumb reach */}
               <div className="lg:hidden space-y-2">
@@ -1870,8 +1712,8 @@ export function FamilyDashboard({
                 )}
               </div>
               {/* Active View Section Header Bar */}
-              <div className="flex flex-wrap items-end justify-between gap-4 border-b border-bt-border pb-4 max-lg:pb-3">
-                <h2 className="min-w-0 font-display text-3xl sm:text-4xl leading-none tracking-wider uppercase text-white truncate max-lg:whitespace-normal">
+              <div className="flex flex-wrap items-end justify-between gap-x-8 gap-y-4">
+                <h2 className="min-w-0 font-display text-6xl leading-[0.9] text-white max-lg:text-5xl">
                   {TAB_LABELS[activeTab]}
                 </h2>
 
@@ -1894,6 +1736,15 @@ export function FamilyDashboard({
                       Edit roster
                     </button>
                   )}
+                  <button
+                    type="button"
+                    onClick={() => setPhoneSheet("manage")}
+                    aria-haspopup="dialog"
+                    className={toolButton}
+                  >
+                    <SlidersHorizontal className="h-4 w-4 text-bt-red" />
+                    Manage family
+                  </button>
                   {!activeSavedFamily && hasDatabase && (
                     <button type="button" onClick={() => setSaveModalOpen(true)} className={toolButton}>
                       <Save className="h-4 w-4 text-bt-red" />
@@ -2020,38 +1871,36 @@ export function FamilyDashboard({
                     {activeTab === "board" && (
                       <>
                         {lockedSlots.length > 0 && activeLockedSlots(lockedSlots).length > 0 && (
-                          <div className="mb-4 border border-amber-500/40 bg-amber-500/[0.06] px-4 py-3 flex flex-wrap items-center justify-between gap-2 text-xs">
-                            <div className="flex flex-wrap items-center gap-2">
-                              <Lock className="h-3.5 w-3.5 text-amber-300 shrink-0" />
-                              <span className="font-condensed font-bold uppercase tracking-wider text-amber-300">
-                                {activeLockedSlots(lockedSlots).length} Locked{" "}
+                          <div className="flex flex-wrap items-center justify-between gap-x-6 gap-y-1 border-l-4 border-amber-400 bg-bt-surface px-5 py-3">
+                            <p className="font-sans text-base text-bt-muted">
+                              <strong className="font-semibold text-white">
                                 {activeLockedSlots(lockedSlots).length === 1
-                                  ? "Seat"
-                                  : "Seats"}
-                              </span>
-                              <span className="text-bt-muted">
-                                ({members.length + activeLockedSlots(lockedSlots).length}/
-                                {MAX_FAMILY_SEATS} occupied) ·{" "}
-                                {activeLockedSlots(lockedSlots)
-                                  .map(
-                                    (s) =>
-                                      `${s.formerName} unlocks ${s.unlocksAt} (${daysUntilUnlock(s.unlocksAt)}d left)`
-                                  )
-                                  .join(" · ")}
-                              </span>
-                            </div>
+                                  ? "1 seat is locked."
+                                  : `${activeLockedSlots(lockedSlots).length} seats are locked.`}
+                              </strong>{" "}
+                              {activeLockedSlots(lockedSlots)
+                                .map(
+                                  (s) =>
+                                    `${s.formerName}'s seat opens ${s.unlocksAt}, ${daysUntilUnlock(s.unlocksAt)} days left.`
+                                )
+                                .join(" ")}
+                            </p>
                             {isOwner && (
                               <button
                                 type="button"
                                 onClick={() => setEditorOpen(true)}
-                                className="font-mono text-[10px] uppercase tracking-wider text-amber-300 hover:text-white underline cursor-pointer max-lg:min-h-11 max-lg:inline-flex max-lg:min-h-11 max-lg:items-center"
+                                className="inline-flex min-h-11 cursor-pointer items-center font-condensed text-lg font-bold text-white underline decoration-bt-red decoration-2 underline-offset-4 hover:text-bt-red focus-visible:outline-2 focus-visible:outline-bt-red"
                               >
-                                Manage seats
+                                Edit roster
                               </button>
                             )}
                           </div>
                         )}
-                      <ContributionBoard analysis={analysis} />
+                      <ContributionBoard
+                          analysis={analysis}
+                          buyHref={pathForTab("checker", addressSlug)}
+                          onBuyClick={(e) => onTabLinkClick(e, "checker")}
+                        />
                       </>
                     )}
                     {activeTab === "overlap" && (
@@ -2253,6 +2102,15 @@ export function FamilyDashboard({
             })}
           </div>
         </PhoneSheet>
+      )}
+
+      {!isPhone && phoneSheet === "manage" && (
+        <SideDrawer label="Manage family" onClose={closePhoneSheet}>
+          <h2 className="mb-7 origin-left -rotate-2 pr-10 font-display text-4xl leading-none text-white">
+            Manage family
+          </h2>
+          <div className="space-y-8">{renderFamilyRail(closePhoneSheet)}</div>
+        </SideDrawer>
       )}
 
       {phoneSheet === "menu" &&

@@ -42,25 +42,25 @@ export function MemberConfirmationsCard({ slug, rosterKey }: { slug: string; ros
         <div className="flex items-center justify-between gap-2">
           <span className="flex items-center gap-2">
             <ShieldCheck className="h-4 w-4 text-bt-red" />
-            <span className="font-condensed text-sm font-bold uppercase tracking-[0.18em] text-white">
+            <span className="font-condensed text-lg font-bold text-white">
               Member confirmations
             </span>
           </span>
           <span
-            className={`font-sans text-xs font-bold ${pendingCount > 0 ? "text-amber-300" : "text-emerald-400"}`}
+            className={`font-sans text-base font-bold ${pendingCount > 0 ? "text-amber-300" : "text-emerald-400"}`}
           >
             {confirmedCount} / {state.members.length}
           </span>
         </div>
-        <ul className="space-y-1.5 text-xs">
+        <ul className="space-y-1.5 text-base">
           {state.members.map((m, i) => (
             <li key={`${m.steamId64 ?? "none"}-${i}`} className="flex items-center gap-2 text-white">
               {m.confirmed ? (
-                <span className="inline-flex w-[68px] shrink-0 items-center gap-1 font-condensed text-[10px] font-bold uppercase tracking-wider text-emerald-400">
+                <span className="inline-flex w-[84px] shrink-0 items-center gap-1 font-condensed text-sm font-bold text-emerald-400">
                   <Check className="h-3.5 w-3.5" /> Confirmed
                 </span>
               ) : (
-                <span className="inline-flex w-[68px] shrink-0 justify-center border border-amber-400/50 bg-amber-400/10 py-0.5 font-condensed text-[10px] font-bold uppercase tracking-wider text-amber-300">
+                <span className="inline-flex w-[84px] shrink-0 justify-center border border-amber-400/50 bg-amber-400/10 py-0.5 font-condensed text-sm font-bold text-amber-300">
                   Pending
                 </span>
               )}
@@ -70,7 +70,7 @@ export function MemberConfirmationsCard({ slug, rosterKey }: { slug: string; ros
         </ul>
         {pendingCount > 0 && (
           <>
-            <p className="text-xs text-bt-muted">
+            <p className="text-base text-bt-muted">
               Send the invite link to each pending member. They sign in with Steam and confirm.
               On LFG, only confirmed members&apos; games count toward your family. Tracking works either way.
             </p>
