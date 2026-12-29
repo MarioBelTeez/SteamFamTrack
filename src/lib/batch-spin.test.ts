@@ -254,3 +254,16 @@ describe("summarizeBatch", () => {
     );
   });
 });
+
+describe("a free game when some people have no money left", () => {
+  const members = [
+    { memberId: "a", name: "A", baseDelta: 0, budgetCents: 2000 },
+    { memberId: "b", name: "B", baseDelta: 0, budgetCents: 0 },
+  ];
+  const free = [{ appid: 1, name: "Free", priceCents: 0, ownerIds: [] }];
+  it("leaves people without a chance off the wheel, and never picks them", () => {
+    const [spin] = spinBatch(free, members, { excludeOwners: true, rng: () => 1 });
+    assert.equal(spin.memberId, "a");
+    assert.deepEqual(Object.keys(spin.odds), ["a"]);
+  });
+});

@@ -21,24 +21,33 @@ export function useSpinRun(
   played: boolean[],
   /** When a live spin started, in `now` time. Null for a spin on this screen only. */
   liveStartedAtMs: number | null,
-  now: () => number
+  now: () => number,
+  /** Go straight to the results. */
+  startSkipped = false
 ): { position: SpinPosition; skip: () => void } {
   const [startAt] = useState(() =>
     liveStartedAtMs === null ? now() + LOCAL_LEAD_MS : liveStartedAtMs + LIVE_LEAD_MS
   );
-  const [skipped, setSkipped] = useState(prefersReducedMotion);
+  const [skipped, setSkipped] = useState(() => startSkipped || prefersReducedMotion());
   const [position, setPosition] = useState(() => spinPosition(now() - startAt, played));
 
   useEffect(() => {
     if (skipped) return;
-    let timer = window.setTimeout(function tick() {
+    let timer = window.setTimeout(tick, 0);
+    function tick() {
+      window.clearTimeout(timer);
       const elapsed = now() - startAt;
       const next = spinPosition(elapsed, played);
       setPosition(next);
       if (next.phase === "done") return;
       timer = window.setTimeout(tick, msUntilNextPhase(elapsed, played) + 5);
-    }, 0);
-    return () => window.clearTimeout(timer);
+    }
+    // Phones stop timers while locked, so catch up as soon as the page is back.
+    document.addEventListener("visibilitychange", tick);
+    return () => {
+      window.clearTimeout(timer);
+      document.removeEventListener("visibilitychange", tick);
+    };
   }, [skipped, startAt, played, now]);
 
   const skip = useCallback(() => setSkipped(true), []);

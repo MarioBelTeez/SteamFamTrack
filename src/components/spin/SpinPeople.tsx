@@ -103,7 +103,13 @@ export function SpinPeople({
   const hasBudgets = members.some((m) => (m.budgetCents ?? 0) > 0);
 
   return (
-    <ul className="spin-people" data-many={members.length > 6 || undefined}>
+    <ul
+      className="spin-people"
+      aria-label="Everyone in the spin"
+      data-many={members.length > 6 || undefined}
+      // Scrollable with the keyboard when the list is long.
+      tabIndex={members.length > 6 ? 0 : undefined}
+    >
       {members.map((m, i) => {
         const spentCents = settled.reduce(
           (sum, a) => sum + (a.memberId === m.memberId ? a.priceCents : 0),

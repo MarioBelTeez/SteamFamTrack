@@ -177,10 +177,13 @@ export function spinBatch(
       return { ...base, memberId: null, odds: {}, skipReason: "over-budget" as const };
     }
 
-    const odds = budgeted ? budgetOdds(able, left, factors) : batchOdds(able, deltas, scale);
+    const chances = budgeted ? budgetOdds(able, left, factors) : batchOdds(able, deltas, scale);
+    // A free game while others still have money: no slice, so no chance either.
+    const onWheel = able.filter((m) => chances[m.memberId] > 0);
+    const odds = Object.fromEntries(onWheel.map((m) => [m.memberId, chances[m.memberId]]));
     let roll = rng();
-    let winner = able[able.length - 1];
-    for (const m of able) {
+    let winner = onWheel[onWheel.length - 1];
+    for (const m of onWheel) {
       roll -= odds[m.memberId];
       if (roll < 0) {
         winner = m;

@@ -73,9 +73,10 @@ const ON_AIR_GRACE_MS = 30_000;
 /** True while a live spin should open by itself on a family member's screen. */
 export function isSpinOnAir(startedAtMs: number, played: boolean[], nowMs: number): boolean {
   if (!Number.isFinite(startedAtMs)) return false;
-  return (
-    spinPosition(nowMs - startedAtMs - LIVE_LEAD_MS - ON_AIR_GRACE_MS, played).phase !== "done"
-  );
+  const elapsed = nowMs - startedAtMs - LIVE_LEAD_MS - ON_AIR_GRACE_MS;
+  // Without a single wheel there is still a receipt to show.
+  if (!played.some(Boolean)) return elapsed < 0;
+  return spinPosition(elapsed, played).phase !== "done";
 }
 
 /** How long until `spinPosition` moves on. 0 once it is done. */

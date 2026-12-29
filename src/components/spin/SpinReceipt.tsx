@@ -33,7 +33,7 @@ export function SpinReceipt({
   const totalCents = summary.reduce((sum, p) => sum + p.totalCents, 0);
 
   return (
-    <section className="spin-receipt">
+    <section className="spin-receipt" aria-labelledby={titleId} tabIndex={0}>
       <h2 id={titleId}>
         Who buys <span>what</span>
       </h2>

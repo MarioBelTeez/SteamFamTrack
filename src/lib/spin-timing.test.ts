@@ -71,3 +71,10 @@ describe("isSpinOnAir", () => {
     assert.equal(isSpinOnAir(NaN, [true], start), false);
   });
 });
+
+describe("a live spin where nobody can buy anything", () => {
+  it("still opens for the family, on the receipt", () => {
+    assert.equal(isSpinOnAir(1_000_000, [false, false], 1_005_000), true);
+    assert.equal(isSpinOnAir(1_000_000, [false, false], 1_040_000), false);
+  });
+});

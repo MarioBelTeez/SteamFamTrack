@@ -87,6 +87,7 @@ interface LocalSpin {
   id: string;
   assignments: BatchAssignment[];
   members: BatchMember[];
+  people: Map<string, BatchPerson>;
   headerImages: Map<number, string>;
   claimed: boolean;
 }
@@ -227,7 +228,7 @@ function saveClaimedToStorage(claimed: ClaimedGamesMap): void {
 interface BrowseBudgetBlock {
   /** "Over budget" */
   label: string;
-  /** "€4.00 left" / "Set it in the Cart tab" */
+  /** "€4.00 left" / "Set it in Budgets" */
   detail: string;
 }
 
@@ -840,7 +841,7 @@ export function GameCheckerCard({
         label: gameBudgetBlockLabel(block, pickForOtherName),
         detail:
           block.reason === "no-budget"
-            ? "set it in the Cart tab"
+            ? "set it in Budgets"
             : `${formatMoney(block.shortCents, regionCurrency)} short`,
       };
     },
@@ -1545,10 +1546,13 @@ export function GameCheckerCard({
               ? fairnessMember?.deltaFromAverageValue ?? 0
               : 0,
           budgetCents:
-            cartBudgets[budgetKeyForMember({ memberId: lib.member.id, steamId64: lib.steamId64 })] ?? 0,
+            // Turned off, budgets are hidden, so they can't decide anything either.
+            effectiveEventMode
+              ? (cartBudgets[budgetKeyForMember({ memberId: lib.member.id, steamId64: lib.steamId64 })] ?? 0)
+              : 0,
         };
       }),
-    [activeLibraries, fairness, rouletteMode, cartBudgets]
+    [activeLibraries, fairness, rouletteMode, cartBudgets, effectiveEventMode]
   );
 
   const batchPeople = useMemo(() => {
@@ -1592,7 +1596,6 @@ export function GameCheckerCard({
     const assignments = spinBatch(games, batchMembers, {
       excludeOwners: excludeOwnersFromRoulette,
     });
-    setReceiptOf(null);
 
     if (liveSpinEnabled) {
       const headerImages: Record<string, string> = {};
@@ -1616,6 +1619,7 @@ export function GameCheckerCard({
       id: `local-${Date.now()}`,
       assignments,
       members: batchMembers,
+      people: batchPeople,
       headerImages: new Map(cart.map((g) => [g.appid, g.headerImage])),
       claimed: false,
     });
@@ -1637,7 +1641,7 @@ export function GameCheckerCard({
   const lastSpinId = (liveSpinEnabled ? lastLiveSpin?.spinId : batch?.id) ?? null;
   const activeModalAssignments = (liveSpin ?? localSpin)?.assignments ?? null;
   const activeModalPeople = useMemo(() => {
-    if (!liveSpin) return batchPeople;
+    if (!liveSpin) return localSpin?.people ?? batchPeople;
     const map = new Map<string, BatchPerson>();
     for (const m of liveSpin.members) {
       map.set(m.memberId, {
@@ -1647,7 +1651,7 @@ export function GameCheckerCard({
       });
     }
     return map;
-  }, [liveSpin, batchPeople]);
+  }, [liveSpin, localSpin, batchPeople]);
   const liveHeaderImages = useMemo(() => {
     const map = new Map<number, string>();
     for (const [k, v] of Object.entries(liveSpin?.headerImages ?? {})) {
@@ -1678,10 +1682,9 @@ export function GameCheckerCard({
     // Only the copies that were just claimed leave the cart; anything a family member added
     // while the spin was open stays.
     removeClaimedFromCart(
-      activeModalAssignments.map((a) => ({
-        appid: a.appid,
-        addedBySteamId64: a.addedBy,
-      }))
+      activeModalAssignments
+        .filter((a) => a.memberId)
+        .map((a) => ({ appid: a.appid, addedBySteamId64: a.addedBy }))
     );
     if (liveSpin) {
       void markLiveSpinClaimed(liveSpin.spinId);

@@ -122,8 +122,8 @@ export function SpinScreen({
   const [inActivity] = useState(isDiscordActivityEnvironment);
 
   const played = useMemo(() => assignments.map((a) => Boolean(a.memberId)), [assignments]);
-  const run = useSpinRun(played, liveSpin ? Date.parse(liveSpin.startedAt) : null, now);
-  const done = startOnReceipt || run.position.phase === "done";
+  const run = useSpinRun(played, liveSpin ? Date.parse(liveSpin.startedAt) : null, now, startOnReceipt);
+  const done = run.position.phase === "done";
   const stage = done ? assignments.length : run.position.stage;
   const landed = !done && run.position.phase === "hold";
   const current: BatchAssignment | undefined = assignments[stage];
@@ -137,12 +137,20 @@ export function SpinScreen({
   );
   const memberOrder = useMemo(() => members.map((m) => m.memberId), [members]);
   const claimsSaved = saved || claimed;
+  const anyBought = played.some(Boolean);
 
   useEffect(() => {
     const dialog = dialogRef.current;
     if (dialog && !dialog.open) dialog.showModal();
     return () => dialog?.close();
   }, []);
+
+  // The button that had focus is gone once the results are in.
+  useEffect(() => {
+    dialogRef.current
+      ?.querySelector<HTMLElement>(done ? ".spin-receipt" : ".spin-main")
+      ?.focus({ preventScroll: true });
+  }, [done]);
 
   function resultText(): string {
     const lines = ["🎰 SteamFT spin: who buys what"];
@@ -206,7 +214,12 @@ export function SpinScreen({
                 inActivity={inActivity}
               />
               <div className="spin-plate">
-                <h2 id={titleId}>{current.name}</h2>
+                <h2
+                  id={titleId}
+                  data-long={current.name.length > 50 ? "very" : current.name.length > 24 ? "yes" : undefined}
+                >
+                  {current.name}
+                </h2>
                 <p>
                   {current.priceCents > 0 ? formatMoney(current.priceCents, currency) : "Free"}, game{" "}
                   {stage + 1} of {assignments.length}
@@ -214,12 +227,13 @@ export function SpinScreen({
               </div>
               <div className={`spin-won ${landed ? "is-in" : ""}`} role="status">
                 {landed && winner && (
-                  <div>
-                    <Avatar person={winner} size={96} />
-                    <span>
-                      {winner.name} <em>buys it</em>
-                    </span>
-                  </div>
+                  <>
+                    <span className="sr-only">{current.name}: </span>
+                    <div>
+                      <Avatar person={winner} size={96} />
+                      <span className="spin-won-name">{winner.name}</span> <em>buys it</em>
+                    </div>
+                  </>
                 )}
               </div>
             </section>
@@ -252,11 +266,11 @@ export function SpinScreen({
           />
 
           {done ? (
-            <div className="spin-actions">
+            <div key="done" className="spin-actions">
               <button
                 type="button"
                 className="spin-main"
-                disabled={!assignments.some((a) => a.memberId)}
+                disabled={!anyBought}
                 onClick={() =>
                   setSharing(
                     buildSpinShareModel({
@@ -273,7 +287,7 @@ export function SpinScreen({
               </button>
               <button
                 type="button"
-                disabled={claimsSaved}
+                disabled={claimsSaved || !anyBought}
                 onClick={() => {
                   onSaveClaims();
                   setSaved(true);
@@ -298,7 +312,7 @@ export function SpinScreen({
               {error && <p role="alert">{error}</p>}
             </div>
           ) : (
-            <div className="spin-actions">
+            <div key="spinning" className="spin-actions">
               <button type="button" className="spin-main" onClick={run.skip}>
                 Skip to results
               </button>

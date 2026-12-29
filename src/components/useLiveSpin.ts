@@ -34,12 +34,16 @@ export function useLiveSpin(opts: {
   serverNow: () => number;
 } {
   const { familySlug, enabled } = opts;
-  const [spin, setSpin] = useState<LiveSpinState | null>(null);
+  /** The family's latest spin, and the one on screen: they differ while an old receipt is open. */
+  const [lastSpin, setLastSpin] = useState<LiveSpinState | null>(null);
+  const [openSpin, setOpenSpin] = useState<LiveSpinState | null>(null);
   const [starting, setStarting] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const [openId, setOpenId] = useState<string | null>(null);
   /** The last spin that opened by itself. It does that once, so closing it is final. */
   const openedRef = useRef<string | null>(null);
+  /** Requests get a number; an answer older than the last one used is out of date. */
+  const requestRef = useRef(0);
+  const usedRef = useRef(0);
   const clockRef = useRef({ offsetMs: 0, tripMs: Infinity });
 
   const serverNow = useCallback(() => Date.now() + clockRef.current.offsetMs, []);
@@ -57,18 +61,27 @@ export function useLiveSpin(opts: {
     : null;
 
   const applyServerSpin = useCallback(
-    (raw: unknown) => {
+    (raw: unknown, request: number) => {
+      if (request < usedRef.current) return;
+      usedRef.current = request;
       const parsed = parseLiveSpinState(raw);
-      if (!parsed || parsed.status === "closed") {
-        setSpin(null);
+      if (!parsed) {
+        setLastSpin(null);
         return;
       }
       // Only the status of a spin ever changes. Keeping the rest as it was stops every poll
       // from looking like a new spin.
-      setSpin((prev) => {
-        if (prev?.spinId !== parsed.spinId) return parsed;
-        return prev.status === parsed.status ? prev : { ...prev, status: parsed.status };
-      });
+      const refresh = (prev: LiveSpinState | null) =>
+        prev?.spinId === parsed.spinId && prev.status !== parsed.status
+          ? { ...prev, status: parsed.status }
+          : prev;
+      if (parsed.status === "closed") {
+        setLastSpin(null);
+        setOpenSpin((prev) => (prev?.spinId === parsed.spinId ? null : prev));
+        return;
+      }
+      setLastSpin((prev) => (prev?.spinId === parsed.spinId ? refresh(prev) : parsed));
+      setOpenSpin(refresh);
       const played = parsed.assignments.map((a) => Boolean(a.memberId));
       if (
         openedRef.current !== parsed.spinId &&
@@ -76,7 +89,7 @@ export function useLiveSpin(opts: {
         isSpinOnAir(Date.parse(parsed.startedAt), played, serverNow())
       ) {
         openedRef.current = parsed.spinId;
-        setOpenId(parsed.spinId);
+        setOpenSpin(parsed);
       }
     },
     [serverNow]
@@ -89,6 +102,7 @@ export function useLiveSpin(opts: {
 
     async function poll() {
       if (document.visibilityState !== "visible") return;
+      const request = ++requestRef.current;
       try {
         const sentAt = Date.now();
         const res = await fetch(url as string, { cache: "no-store" });
@@ -96,7 +110,7 @@ export function useLiveSpin(opts: {
         const data = (await res.json()) as { spin?: unknown; now?: unknown };
         if (cancelled) return;
         readClock(data.now, sentAt);
-        applyServerSpin(data.spin);
+        applyServerSpin(data.spin, request);
       } catch {
         // Ignore transient network errors
       }
@@ -105,7 +119,10 @@ export function useLiveSpin(opts: {
     void poll();
     const timer = window.setInterval(() => void poll(), LIVE_SPIN_POLL_MS);
     const onVisible = () => {
-      if (document.visibilityState === "visible") void poll();
+      if (document.visibilityState !== "visible") return;
+      // The device's clock may have been corrected while it slept.
+      clockRef.current.tripMs = Infinity;
+      void poll();
     };
     document.addEventListener("visibilitychange", onVisible);
     return () => {
@@ -139,9 +156,11 @@ export function useLiveSpin(opts: {
         }
         const parsed = parseLiveSpinState(data.spin);
         if (parsed) {
+          // Polls sent before this answer may still carry the previous spin.
+          usedRef.current = ++requestRef.current;
           openedRef.current = parsed.spinId;
-          setSpin(parsed);
-          setOpenId(parsed.spinId);
+          setLastSpin(parsed);
+          setOpenSpin(parsed);
         }
         return parsed;
       } catch {
@@ -165,7 +184,7 @@ export function useLiveSpin(opts: {
         });
         if (res.ok) {
           const data = (await res.json()) as { spin?: unknown };
-          applyServerSpin(data.spin);
+          applyServerSpin(data.spin, ++requestRef.current);
         }
       } catch {
         // Ignore
@@ -174,8 +193,8 @@ export function useLiveSpin(opts: {
     [url, applyServerSpin]
   );
 
-  const dismiss = useCallback(() => setOpenId(null), []);
-  const reopen = useCallback(() => setOpenId(spin?.spinId ?? null), [spin]);
+  const dismiss = useCallback(() => setOpenSpin(null), []);
+  const reopen = useCallback(() => setOpenSpin(lastSpin), [lastSpin]);
 
   useEffect(() => {
     if (!error) return;
@@ -184,8 +203,8 @@ export function useLiveSpin(opts: {
   }, [error]);
 
   return {
-    liveSpin: enabled && spin && spin.spinId === openId ? spin : null,
-    lastSpin: enabled ? spin : null,
+    liveSpin: enabled ? openSpin : null,
+    lastSpin: enabled ? lastSpin : null,
     reopen,
     starting,
     error,

@@ -386,7 +386,7 @@ export function useFamilyCart(opts: {
           ? "Sign in with Steam or Discord so your picks count against your own budget."
           : userOnRoster === false
             ? NOT_ON_ROSTER_MESSAGE +
-              (isOwner ? " As the owner you can also use 'Add for a member who isn't signed in' in the Cart tab." : "")
+              (isOwner ? " As the owner you can also use 'Add for a member who isn't signed in' in Budgets." : "")
             : null;
         if (problem) {
           setBudgetRejectTick((t) => t + 1);
