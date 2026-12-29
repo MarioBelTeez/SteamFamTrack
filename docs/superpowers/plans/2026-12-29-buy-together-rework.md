@@ -99,4 +99,4 @@
 - [ ] Sample family in a browser: phone 390, 1440 and 2560 wide, in red, steam blue and daylight.
 - [ ] Two viewers on one live spin show the same game and winner.
 - [ ] Review by an AI that did not write it. Fix what is real.
-- [ ] Push the branch for a preview link. Mario tries it, including inside Discord. Going live needs a yes.
+- [ ] Push the branch for a preview link. The owner tries it, including inside Discord. Going live needs a yes.

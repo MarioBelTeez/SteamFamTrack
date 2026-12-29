@@ -95,7 +95,7 @@ It needs a saved family with a shared cart, as today. Everyone else gets the sam
 - A spin inside Discord shows the pictures.
 - Every feature in today's seven tabs can be reached from the new menu.
 - On a phone nothing scrolls sideways and no button covers the list.
-- Mario has tried a preview link and said yes. Only then does it go live.
+- The owner has tried a preview link and said yes. Only then does it go live.
 
 ## Not in this part
 
