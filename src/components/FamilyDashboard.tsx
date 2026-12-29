@@ -25,6 +25,7 @@ import {
 import { MemberEditorModal } from "@/components/MemberEditorModal";
 import { MonthlyHistory } from "@/components/MonthlyHistory";
 import { OverlapAndCatalog } from "@/components/OverlapAndCatalog";
+import { FamilySetup } from "@/components/setup/FamilySetup";
 import { RegionSelect } from "@/components/RegionSelect";
 import { SaveFamilyModal } from "@/components/SaveFamilyModal";
 import { SiteFooter } from "@/components/SiteFooter";
@@ -1705,6 +1706,26 @@ export function FamilyDashboard({
             <StartScreen signedIn={Boolean(steamUser)} onTrack={handleStartTrack} />
             </div>
           </>
+        ) : !hasActiveRoster && startChoice === "track" && !hasSavedFamilies ? (
+          <FamilySetup
+            region={region}
+            onRegionChange={(nextRegion) => {
+              setRegion(nextRegion);
+              persistRegionPreference(nextRegion, { syncFamily: false });
+            }}
+            hasApiKey={hasApiKey}
+            steamUser={steamUser}
+            onSteamSignIn={
+              isDiscordActivity
+                ? (e) => {
+                    void handleDiscordSteamSignIn(e);
+                  }
+                : undefined
+            }
+            loading={loading}
+            error={error}
+            onLaunch={handleLaunchFamily}
+          />
         ) : !hasActiveRoster ? (
           <FamilyLaunchpad
             initialRegion={region}
@@ -1720,7 +1741,6 @@ export function FamilyDashboard({
                 : undefined
             }
             hasApiKey={hasApiKey}
-            variant={startChoice === "track" && !hasSavedFamilies ? "guided" : "default"}
             steamUser={steamUser}
             discordLink={discordLink}
             canUseDiscordAuth={canUseDiscordAuth}
