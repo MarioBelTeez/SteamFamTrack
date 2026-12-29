@@ -124,6 +124,15 @@ const GROUP_ICONS: Record<NavGroupId, typeof BarChart3> = {
   more: MoreHorizontal,
 };
 
+/** Everything leans up to the right, neighbours by different amounts. */
+const GROUP_TILTS: Record<NavGroupId, string> = {
+  family: "-rotate-4",
+  games: "-rotate-1",
+  buy: "-rotate-3",
+  ranking: "-rotate-6",
+  more: "-rotate-2",
+};
+
 interface MemberWarning {
   memberId: string;
   memberName: string;
@@ -1472,9 +1481,9 @@ export function FamilyDashboard({
                     href={pathForTab(group.tabs[0], addressSlug)}
                     onClick={(e) => onTabLinkClick(e, isActive ? activeTab : group.tabs[0])}
                     aria-current={groupCurrent(group)}
-                    className={`group relative inline-flex h-11 -rotate-3 items-center whitespace-nowrap px-5 font-condensed text-[21px] font-bold leading-none transition-[color,rotate] duration-200 hover:-rotate-[5deg] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-bt-red xl:px-6 ${
-                      isActive ? "text-bt-on-accent" : "text-bt-muted hover:text-white"
-                    }`}
+                    className={`group relative inline-flex h-11 items-center whitespace-nowrap px-5 font-condensed text-[21px] font-bold leading-none transition-[color,rotate] duration-200 hover:rotate-0 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-bt-red xl:px-6 ${
+                      GROUP_TILTS[group.id]
+                    } ${isActive ? "text-bt-on-accent" : "text-bt-muted hover:text-white"}`}
                   >
                     {/* The slant is on its own layer so it does not clip the focus outline */}
                     {isActive && (
