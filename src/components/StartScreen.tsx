@@ -389,24 +389,27 @@ export function StartScreen({
               for who buys next.
             </p>
 
-            <div className="flex flex-col gap-3 max-w-md">
+            <div className="flex max-w-md flex-col items-start gap-5 pt-2">
+              {/* The cut is on the inner span, because a cut element clips its own shadow. */}
               <a
                 href={TRACK_HREF}
                 onClick={(e) => {
                   e.preventDefault();
                   onTrack();
                 }}
-                className="p5-btn group flex items-center justify-between gap-3 bg-bt-red px-6 py-4 font-display text-2xl sm:text-3xl tracking-wider uppercase text-white hover:bg-bt-red-hover transition-colors"
+                className="group block w-full origin-left -rotate-3 drop-shadow-[7px_7px_0_rgb(var(--bt-accent-rgb)/0.45)] transition-[translate,rotate] duration-200 hover:-translate-y-1 hover:-rotate-2 focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-bt-red"
               >
-                <span>Track my family</span>
-                <ArrowRight className="h-6 w-6 shrink-0 transition-transform group-hover:translate-x-1" />
+                <span className="block bg-bt-red px-7 py-4 font-display text-3xl leading-tight text-bt-on-accent transition-colors [clip-path:polygon(14px_0,100%_0,calc(100%_-_14px)_100%,0_100%)] group-hover:bg-bt-red-hover sm:text-4xl">
+                  Track my family
+                </span>
               </a>
               <Link
                 href="/lfg"
-                className="p5-btn group flex items-center justify-between gap-3 border border-bt-border bg-bt-elevated px-6 py-3 font-display text-xl sm:text-2xl tracking-wider uppercase text-white hover:border-bt-red transition-colors"
+                className="group ml-5 block origin-left -rotate-1 drop-shadow-[5px_5px_0_rgb(var(--bt-accent-rgb)/0.6)] transition-[translate,rotate] duration-200 hover:-translate-y-1 hover:-rotate-2 focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-bt-red"
               >
-                <span>No family yet? Find one</span>
-                <ArrowRight className="h-5 w-5 shrink-0 text-bt-red transition-transform group-hover:translate-x-1" />
+                <span className="block bg-bt-elevated px-7 py-3 font-display text-2xl leading-tight text-white [clip-path:polygon(12px_0,100%_0,calc(100%_-_12px)_100%,0_100%)]">
+                  No family yet? Find one
+                </span>
               </Link>
             </div>
 
