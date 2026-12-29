@@ -271,14 +271,15 @@ function teaserText(t: LfgTeaser): string {
 function LfgTeasers({ teasers }: { teasers: LfgTeaser[] }) {
   if (teasers.length === 0) return null;
   return (
-    <Link href="/lfg" className="group block max-w-md space-y-2">
+    <div className="max-w-md space-y-2">
       <div className="font-condensed text-xs font-bold uppercase tracking-[0.18em] text-bt-muted">
         Looking for a family right now
       </div>
       {teasers.map((t, i) => (
-        <div
+        <Link
           key={i}
-          className="flex items-center gap-3 border border-bt-border bg-bt-surface/85 px-3 py-2 transition-colors group-hover:border-bt-red"
+          href="/lfg"
+          className="flex items-center gap-3 border border-bt-border bg-bt-surface/85 px-3 py-2 transition-colors hover:border-bt-red focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-bt-red"
         >
           <span className="bg-bt-red px-1.5 py-0.5 font-mono text-[11px] font-bold text-white">
             {t.country}
@@ -291,9 +292,9 @@ function LfgTeasers({ teasers }: { teasers: LfgTeaser[] }) {
               {formatCount(t.gamesOwned)} games
             </span>
           ) : null}
-        </div>
+        </Link>
       ))}
-    </Link>
+    </div>
   );
 }
 
