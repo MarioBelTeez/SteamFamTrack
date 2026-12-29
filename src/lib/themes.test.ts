@@ -33,6 +33,14 @@ describe("themes registry", () => {
     assert.equal(getThemeById("catppuccin-latte").mode, "light");
   });
 
+  it("makes BelTeez red the default", () => {
+    assert.equal(DEFAULT_THEME_ID, "belteez-crimson");
+    const { tokens } = getThemeById(DEFAULT_THEME_ID);
+    assert.equal(tokens.accent, "#E50000");
+    assert.equal(tokens.accentHover, "#FF1A1A");
+    assert.equal(tokens.accentRgb, "229 0 0");
+  });
+
   it("generates a self-contained bootstrap script referencing every theme", () => {
     const script = buildThemeInitScript();
     for (const theme of APP_THEMES) {

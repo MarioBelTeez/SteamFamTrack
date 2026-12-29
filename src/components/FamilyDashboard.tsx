@@ -51,6 +51,14 @@ import {
 } from "@/components/ThemePicker";
 import { isValidThemeId, type ThemeId } from "@/lib/themes";
 import {
+  NAV_GROUPS,
+  TAB_LABELS,
+  groupOfTab,
+  type NavGroup,
+  type NavGroupId,
+  type TabId,
+} from "@/lib/dashboard-nav";
+import {
   activeLockedSlots,
   daysUntilUnlock,
   MAX_FAMILY_SEATS,
@@ -97,83 +105,23 @@ import {
   Globe,
 } from "lucide-react";
 
-type TabId =
-  | "board"
-  | "overlap"
-  | "simulator"
-  | "history"
-  | "checker"
-  | "leaderboard"
-  | "themes";
+const TAB_ICONS: Record<TabId, typeof BarChart3> = {
+  board: BarChart3,
+  history: Calendar,
+  overlap: Grid3X3,
+  checker: ShoppingCart,
+  leaderboard: Trophy,
+  simulator: ArrowRightLeft,
+  themes: Palette,
+};
 
-interface NavItem {
-  id: TabId;
-  index: string;
-  label: string;
-  /** Phone tab bar / More sheet label. */
-  short: string;
-  sectionTitle: string;
-  icon: typeof BarChart3;
-}
-
-const NAV_ITEMS: NavItem[] = [
-  {
-    id: "board",
-    short: "Board",
-    index: "01",
-    label: "Contribution Board",
-    sectionTitle: "CONTRIBUTION BOARD",
-    icon: BarChart3,
-  },
-  {
-    id: "overlap",
-    short: "Library",
-    index: "02",
-    label: "Overlap & Catalog",
-    sectionTitle: "OVERLAP & CATALOG",
-    icon: Grid3X3,
-  },
-  {
-    id: "simulator",
-    short: "Swap sim",
-    index: "03",
-    label: "Waitlist & Swap Simulator",
-    sectionTitle: "WAITLIST & SWAP SIMULATOR",
-    icon: ArrowRightLeft,
-  },
-  {
-    id: "history",
-    short: "History",
-    index: "04",
-    label: "Monthly Deltas",
-    sectionTitle: "MONTHLY DELTAS",
-    icon: Calendar,
-  },
-  {
-    id: "checker",
-    short: "Cart",
-    index: "05",
-    label: "Game & Discount Checker",
-    sectionTitle: "GAME & DISCOUNT CHECKER",
-    icon: Search,
-  },
-  {
-    id: "leaderboard",
-    short: "Awards",
-    index: "06",
-    label: "Family Leaderboard",
-    sectionTitle: "FAMILY LEADERBOARD & AWARDS",
-    icon: Trophy,
-  },
-  {
-    id: "themes",
-    short: "Themes",
-    index: "07",
-    label: "Themes",
-    sectionTitle: "THEMES & APPEARANCE",
-    icon: Palette,
-  },
-];
+const GROUP_ICONS: Record<NavGroupId, typeof BarChart3> = {
+  family: BarChart3,
+  games: Grid3X3,
+  buy: ShoppingCart,
+  ranking: Trophy,
+  more: MoreHorizontal,
+};
 
 interface MemberWarning {
   memberId: string;
@@ -195,9 +143,6 @@ type AccountSavedFamily = SavedFamilyData & {
   ownerSteamId64?: string | null;
   userRole?: "owner" | "active" | "waitlist";
 };
-
-/** Phone bottom tab bar; the rest of NAV_ITEMS live in the More sheet. */
-const PHONE_TAB_IDS: TabId[] = ["board", "overlap", "checker", "leaderboard"];
 
 const REGION_STORAGE_KEY = "steamfam_preferred_region";
 const PUBLIC_SITE_URL =
@@ -916,8 +861,7 @@ export function FamilyDashboard({
   const canUseDiscordAuth =
     !isDiscordActivity && hasDatabase && discordOAuthConfigured;
 
-  const activeNav =
-    NAV_ITEMS.find((item) => item.id === activeTab) ?? NAV_ITEMS[0];
+  const activeGroup = groupOfTab(activeTab);
   const activeRegion = STEAM_REGIONS[region];
   const upNextMember = analysis?.fairness?.upNextMemberId
     ? analysis.fairness.members.find(
@@ -1064,7 +1008,14 @@ export function FamilyDashboard({
     setPhoneSheet(null);
     window.scrollTo({ top: 0 });
   };
-  const moreTabActive = !PHONE_TAB_IDS.includes(activeTab);
+  const openGroup = (group: NavGroup) => {
+    if (group.id !== activeGroup.id) setActiveTab(group.tabs[0]);
+  };
+  const groupCurrent = (group: NavGroup) => {
+    if (group.id !== activeGroup.id) return undefined;
+    return group.tabs.length > 1 ? "true" : "page";
+  };
+  const moreTabActive = activeGroup.id === "more";
 
   /** The SteamFT mark. Each copy needs its own gradient id: a hidden header's gradient would not paint. */
   const renderBrandMark = (gradientId: string, className = "h-9 w-9 shrink-0") => (
@@ -1815,78 +1766,86 @@ export function FamilyDashboard({
             onLaunch={handleLaunchFamily}
           />
         ) : (
+          <>
+          {/* Five sections across the top on computers; phones use the bottom bar */}
+          <div
+            className={`mb-6 space-y-2 max-lg:mb-3 ${
+              activeGroup.tabs.length > 1 ? "" : "max-lg:hidden"
+            }`}
+          >
+            <nav
+              aria-label="Dashboard sections"
+              className="max-lg:hidden flex flex-wrap items-stretch gap-1 border-b border-bt-border pb-2"
+            >
+              {NAV_GROUPS.map((group) => {
+                const isActive = activeGroup.id === group.id;
+                return (
+                  <button
+                    key={group.id}
+                    type="button"
+                    onClick={() => openGroup(group)}
+                    aria-current={groupCurrent(group)}
+                    className={`relative min-h-11 cursor-pointer px-7 py-2 font-condensed text-[21px] font-bold leading-none transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-bt-red ${
+                      isActive ? "text-bt-on-accent" : "text-bt-muted hover:text-white"
+                    }`}
+                  >
+                    {/* The slant is on its own layer so it does not clip the focus outline */}
+                    {isActive && (
+                      <span
+                        aria-hidden="true"
+                        className="absolute inset-0 bg-bt-red [clip-path:polygon(12px_0,100%_0,calc(100%_-_12px)_100%,0_100%)]"
+                      />
+                    )}
+                    <span className="relative">{group.label}</span>
+                  </button>
+                );
+              })}
+            </nav>
+
+            {activeGroup.tabs.length > 1 && (
+              <nav
+                aria-label={`${activeGroup.label} pages`}
+                className="flex flex-wrap items-center gap-x-1"
+              >
+                {activeGroup.tabs.map((tab) => {
+                  const isActive = activeTab === tab;
+                  return (
+                    <button
+                      key={tab}
+                      type="button"
+                      onClick={() => setActiveTab(tab)}
+                      aria-current={isActive ? "page" : undefined}
+                      className={`inline-flex min-h-11 cursor-pointer items-center gap-2 border-b-[3px] px-3 font-condensed text-base font-bold transition-colors focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-bt-red ${
+                        isActive
+                          ? "border-bt-red text-white"
+                          : "border-transparent text-bt-muted hover:text-white"
+                      }`}
+                    >
+                      {TAB_LABELS[tab]}
+                      {tab === "history" && snapshots.length > 0 && (
+                        <span className="border border-bt-border bg-bt-bg px-1.5 py-0.5 font-sans text-[11px] text-white">
+                          {snapshots.length}
+                        </span>
+                      )}
+                    </button>
+                  );
+                })}
+                {activeGroup.id === "more" && (
+                  <Link
+                    href="/lfg"
+                    className="inline-flex min-h-11 items-center gap-1.5 border-b-[3px] border-transparent px-3 font-condensed text-base font-bold text-bt-muted transition-colors hover:text-white focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-bt-red"
+                  >
+                    Find a family
+                  </Link>
+                )}
+              </nav>
+            )}
+          </div>
+
           <div className="grid grid-cols-1 xl:grid-cols-[310px_minmax(0,1fr)] 2xl:grid-cols-[340px_minmax(0,1fr)] gap-6 lg:gap-8">
-            {/* Left Sticky Command Rail (desktop; phones get the tab bar + More sheet) */}
+            {/* Left sticky family rail (desktop; phones get it in the More sheet) */}
             {!isPhone && (
             <aside className="max-lg:hidden xl:sticky xl:top-24 xl:self-start space-y-5">
-              {/* 1. Tactical Navigation Stack */}
-              <nav
-                aria-label="Dashboard sections"
-                className="bg-bt-surface border border-bt-border p-1.5"
-              >
-                <div className="hidden xl:flex items-center justify-between px-2.5 pt-1.5 pb-2 mb-1 border-b border-bt-border/80">
-                  <span className="font-sans text-[11px] text-bt-dim font-medium">
-                    Navigation · modules
-                  </span>
-                  <span className="font-sans text-[11px] text-bt-red">
-                    {activeNav.index}/{String(NAV_ITEMS.length).padStart(2, "0")}
-                  </span>
-                </div>
-
-                <div className="flex xl:flex-col gap-1.5 overflow-x-auto xl:overflow-visible tier-rail pb-1.5 xl:pb-0">
-                  {NAV_ITEMS.map((item) => {
-                    const Icon = item.icon;
-                    const isActive = activeTab === item.id;
-                    return (
-                      <button
-                        key={item.id}
-                        type="button"
-                        onClick={() => setActiveTab(item.id)}
-                        aria-current={isActive ? "page" : undefined}
-                        className={`cursor-pointer max-lg:min-h-11 shrink-0 xl:shrink group flex items-center justify-between gap-3 px-3 py-2.5 text-left transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-bt-red ${
-                          isActive
-                            ? "bg-bt-elevated text-white border-l-[3px] border-l-bt-red border-y border-r border-y-bt-border border-r-bt-border"
-                            : "bg-transparent text-bt-muted hover:text-white hover:bg-bt-elevated/60 border-l-[3px] border-l-transparent border-y border-r border-y-transparent border-r-transparent"
-                        }`}
-                      >
-                        <span className="flex items-center gap-2.5 min-w-0">
-                          <span
-                            className={`font-sans text-[11px] tracking-wider ${
-                              isActive
-                                ? "text-bt-red font-medium"
-                                : "text-bt-dim group-hover:text-bt-muted"
-                            }`}
-                          >
-                            {item.index}
-                          </span>
-                          <Icon
-                            className={`h-4 w-4 shrink-0 ${
-                              isActive
-                                ? "text-white"
-                                : "text-bt-dim group-hover:text-white"
-                            }`}
-                          />
-                          <span className="font-condensed text-sm font-bold uppercase tracking-wider whitespace-nowrap xl:whitespace-normal">
-                            {item.label}
-                          </span>
-                        </span>
-
-                        <span className="flex items-center gap-1.5 shrink-0">
-                          {item.id === "history" && snapshots.length > 0 && (
-                            <span className="bg-bt-bg border border-bt-border px-1.5 py-0.5 font-sans text-[11px] text-white">
-                              {snapshots.length}
-                            </span>
-                          )}
-                          {isActive && (
-                            <ChevronRight className="h-3.5 w-3.5 text-bt-red" />
-                          )}
-                        </span>
-                      </button>
-                    );
-                  })}
-                </div>
-              </nav>
-
               {renderFamilyRail()}
             </aside>
             )}
@@ -1945,14 +1904,9 @@ export function FamilyDashboard({
               </div>
               {/* Active View Section Header Bar */}
               <div className="flex flex-wrap items-end justify-between gap-4 border-b border-bt-border pb-4 max-lg:pb-3">
-                <div className="flex items-baseline gap-3 min-w-0">
-                  <span className="font-mono text-sm sm:text-base font-medium text-bt-red tracking-wider shrink-0">
-                    {`${activeNav.index} //`}
-                  </span>
-                  <h2 className="font-display text-3xl sm:text-4xl leading-none tracking-wider uppercase text-white truncate max-lg:whitespace-normal">
-                    {activeNav.sectionTitle}
-                  </h2>
-                </div>
+                <h2 className="min-w-0 font-display text-3xl sm:text-4xl leading-none tracking-wider uppercase text-white truncate max-lg:whitespace-normal">
+                  {TAB_LABELS[activeTab]}
+                </h2>
 
                 <div className="max-lg:hidden inline-flex items-center gap-2 bg-bt-surface border border-bt-border px-3 py-1.5 font-sans text-xs shrink-0">
                   <span className="h-1.5 w-1.5 bg-bt-red" />
@@ -2167,30 +2121,29 @@ export function FamilyDashboard({
               <CommunityLinksCard />
             </section>
           </div>
+          </>
         )}
       </main>
 
       <SiteFooter />
 
-      {/* Phone bottom tab bar: the four most used sections + More */}
+      {/* Phone bottom tab bar: the same five sections; More opens a sheet */}
       {showDashboard && (
         <nav
           aria-label="Dashboard sections"
           className="lg:hidden fixed inset-x-0 bottom-0 z-40 border-t border-bt-border bg-bt-bg/95 backdrop-blur-md pb-[env(safe-area-inset-bottom)]"
         >
           <div className="grid h-[62px] grid-cols-5">
-            {PHONE_TAB_IDS.map((id) => {
-              const item = NAV_ITEMS.find((n) => n.id === id) ?? NAV_ITEMS[0];
-              const Icon = id === "checker" ? ShoppingCart : item.icon;
-              const isActive = activeTab === id;
+            {NAV_GROUPS.filter((group) => group.id !== "more").map((group) => {
+              const Icon = GROUP_ICONS[group.id];
+              const isActive = activeGroup.id === group.id;
               return (
                 <button
-                  key={id}
+                  key={group.id}
                   type="button"
-                  data-mobile-tab={id}
-                  onClick={() => goToTab(id)}
-                  aria-current={isActive ? "page" : undefined}
-                  aria-label={item.label}
+                  data-mobile-tab={group.tabs[0]}
+                  onClick={() => goToTab(isActive ? activeTab : group.tabs[0])}
+                  aria-current={groupCurrent(group)}
                   className={`cursor-pointer max-lg:min-h-11 relative flex flex-col items-center justify-center gap-1 transition-colors focus-visible:outline-2 focus-visible:outline-offset-[-4px] focus-visible:outline-bt-red ${
                     isActive ? "text-white" : "text-bt-muted"
                   }`}
@@ -2199,8 +2152,8 @@ export function FamilyDashboard({
                     <span aria-hidden="true" className="absolute inset-x-3 top-0 h-[3px] bg-bt-red" />
                   )}
                   <Icon className={`h-5 w-5 ${isActive ? "text-bt-red" : ""}`} />
-                  <span className="font-condensed text-[13px] font-bold uppercase leading-none tracking-wider">
-                    {item.short}
+                  <span className="whitespace-nowrap font-condensed text-[13px] font-bold leading-none">
+                    {group.label}
                   </span>
                 </button>
               );
@@ -2211,6 +2164,7 @@ export function FamilyDashboard({
               onClick={() => setPhoneSheet("more")}
               aria-haspopup="dialog"
               aria-label="More sections and family tools"
+              aria-current={moreTabActive ? "true" : undefined}
               className={`cursor-pointer max-lg:min-h-11 relative flex flex-col items-center justify-center gap-1 transition-colors focus-visible:outline-2 focus-visible:outline-offset-[-4px] focus-visible:outline-bt-red ${
                 moreTabActive ? "text-white" : "text-bt-muted"
               }`}
@@ -2219,8 +2173,8 @@ export function FamilyDashboard({
                 <span aria-hidden="true" className="absolute inset-x-3 top-0 h-[3px] bg-bt-red" />
               )}
               <MoreHorizontal className={`h-5 w-5 ${moreTabActive ? "text-bt-red" : ""}`} />
-              <span className="font-condensed text-[13px] font-bold uppercase leading-none tracking-wider">
-                {moreTabActive ? activeNav.short : "More"}
+              <span className="font-condensed text-[13px] font-bold leading-none">
+                More
               </span>
             </button>
           </div>
@@ -2231,15 +2185,15 @@ export function FamilyDashboard({
         <PhoneSheet title="More" onClose={closePhoneSheet}>
           <div className="space-y-5">
             <div className="grid grid-cols-1 gap-2">
-              {NAV_ITEMS.filter((item) => !PHONE_TAB_IDS.includes(item.id)).map((item) => {
-                const Icon = item.icon;
-                const isActive = activeTab === item.id;
+              {groupOfTab("themes").tabs.map((tab) => {
+                const Icon = TAB_ICONS[tab];
+                const isActive = activeTab === tab;
                 return (
                   <button
-                    key={item.id}
+                    key={tab}
                     type="button"
-                    data-sheet-tab={item.id}
-                    onClick={() => goToTab(item.id)}
+                    data-sheet-tab={tab}
+                    onClick={() => goToTab(tab)}
                     aria-current={isActive ? "page" : undefined}
                     className={`cursor-pointer flex min-h-12 items-center gap-3 border px-3.5 text-left transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-bt-red ${
                       isActive
@@ -2248,18 +2202,22 @@ export function FamilyDashboard({
                     }`}
                   >
                     <Icon className={`h-5 w-5 shrink-0 ${isActive ? "text-bt-red" : ""}`} />
-                    <span className="flex-1 font-condensed text-base font-bold uppercase tracking-wider">
-                      {item.label}
+                    <span className="flex-1 font-condensed text-base font-bold">
+                      {TAB_LABELS[tab]}
                     </span>
-                    {item.id === "history" && snapshots.length > 0 && (
-                      <span className="border border-bt-border bg-bt-bg px-1.5 py-0.5 font-sans text-xs text-white">
-                        {snapshots.length}
-                      </span>
-                    )}
                     <ChevronRight className="h-4 w-4 shrink-0 text-bt-dim" />
                   </button>
                 );
               })}
+              <Link
+                href="/lfg"
+                onClick={closePhoneSheet}
+                className="flex min-h-12 items-center gap-3 border border-bt-border bg-bt-bg/60 px-3.5 text-bt-muted focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-bt-red"
+              >
+                <Search className="h-5 w-5 shrink-0" />
+                <span className="flex-1 font-condensed text-base font-bold">Find a family</span>
+                <ChevronRight className="h-4 w-4 shrink-0 text-bt-dim" />
+              </Link>
             </div>
             <div className="space-y-1">
               <p className="font-sans text-xs font-medium text-bt-muted">Your family</p>

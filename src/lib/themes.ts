@@ -33,7 +33,7 @@ export interface AppTheme {
 }
 
 export const THEME_STORAGE_KEY = "sft_theme_v1";
-export const DEFAULT_THEME_ID: ThemeId = "steam-blue";
+export const DEFAULT_THEME_ID: ThemeId = "belteez-crimson";
 
 export const APP_THEMES: readonly AppTheme[] = [
   {
@@ -149,9 +149,9 @@ export const APP_THEMES: readonly AppTheme[] = [
     mode: "dark",
     onAccent: "light",
     tokens: {
-      accent: "#E8002D",
-      accentHover: "#FF1A45",
-      accentRgb: "232 0 45",
+      accent: "#E50000",
+      accentHover: "#FF1A1A",
+      accentRgb: "229 0 0",
       onAccent: "#FFFFFF",
       bg: "#08060A",
       surface: "#110C0F",
