@@ -192,6 +192,12 @@ describe("fetchMemberLibrariesLive", () => {
               games: [
                 { appid: 900001, name: "Shareable RPG" },
                 { appid: 900002, name: "Excluded Shooter" },
+                ...(url.includes("include_played_free_games=1")
+                  ? [
+                      { appid: 900003, name: "Free Clicker", playtime_forever: 9960 },
+                      { appid: 900004, name: "Free, never opened", playtime_forever: 0 },
+                    ]
+                  : []),
               ],
             },
           }),
@@ -271,6 +277,12 @@ describe("fetchMemberLibrariesLive", () => {
       assert.equal(libraries[0].games[0].familySharingExcluded, false);
       assert.equal(libraries[0].games[1].rawPrice, 29.99);
       assert.equal(libraries[0].games[1].familySharingExcluded, true);
+      // Played free games stay out of the library: only their hours are kept.
+      assert.equal(libraries[0].games.length, 2);
+      assert.deepEqual(
+        libraries[0].freeGamesPlayed?.map((g) => [g.name, g.playtimeMinutes, g.rawPrice]),
+        [["Free Clicker", 9960, 0]]
+      );
 
       assert.equal(warnings.length, 1);
       assert.equal(warnings[0].memberId, "m2");

@@ -416,9 +416,8 @@ export function buildFamilyAchievements(
   const playtimeData = activeMembers
     .map((m) => {
       const lib = libByMemberId.get(m.memberId);
-      const games = (lib?.games ?? []).filter(
-        (g) => includeExcluded || !g.familySharingExcluded
-      );
+      // Every hour counts here, in free and unshareable games too, like on their Steam profile.
+      const games = [...(lib?.games ?? []), ...(lib?.freeGamesPlayed ?? [])];
       let totalMins = 0;
       let topGame: { name: string; mins: number } | null = null;
       for (const g of games) {

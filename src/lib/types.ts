@@ -58,6 +58,8 @@ export interface MemberLibrary {
   profileUrl: string;
   games: GameInfo[];
   excludedCount: number;
+  /** Free games they played. Only their hours count: never games, value or sharing. */
+  freeGamesPlayed?: GameInfo[];
 }
 
 export interface MemberLookupWarning {

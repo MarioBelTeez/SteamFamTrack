@@ -373,6 +373,18 @@ export function computePlayerWrapped(
   let dormantPlayedValue = 0;
   let unplayedValue = 0;
 
+  const toWrappedGame = (g: MemberLibrary["games"][number]): PlayerWrappedGame => ({
+    appid: g.appid,
+    name: g.name,
+    rawPrice: round2(g.rawPrice),
+    isFree: g.isFree,
+    familySharingExcluded: g.familySharingExcluded,
+    playtimeHours: round1(Math.max(0, g.playtimeMinutes ?? 0) / 60),
+    lastPlayedUnix: Math.max(0, g.lastPlayedUnix ?? 0),
+    touchedInYear: isTouchedInYear(Math.max(0, g.lastPlayedUnix ?? 0), year),
+    headerImage: g.headerImage,
+  });
+
   const mapped: PlayerWrappedGame[] = lib.games.map((g) => {
     const mins = Math.max(0, g.playtimeMinutes ?? 0);
     const lastPlayed = Math.max(0, g.lastPlayedUnix ?? 0);
@@ -397,22 +409,17 @@ export function computePlayerWrapped(
       shareableRawValue += g.rawPrice;
     }
 
-    return {
-      appid: g.appid,
-      name: g.name,
-      rawPrice: round2(g.rawPrice),
-      isFree: g.isFree,
-      familySharingExcluded: g.familySharingExcluded,
-      playtimeHours: round1(mins / 60),
-      lastPlayedUnix: lastPlayed,
-      touchedInYear: touched,
-      headerImage: g.headerImage,
-    };
+    return toWrappedGame(g);
   });
+
+  // Free games add their hours and can be a favourite, but aren't part of the library.
+  const freePlayed = lib.freeGamesPlayed ?? [];
+  for (const g of freePlayed) totalMinutes += Math.max(0, g.playtimeMinutes ?? 0);
+  const played = [...mapped, ...freePlayed.map(toWrappedGame)];
 
   // Prefer games actually touched in `year`, ordered by lifetime hours then recency.
   // Fill remaining slots (or when Steam hid rtime_last_played) with top lifetime games.
-  const touchedSorted = mapped
+  const touchedSorted = played
     .filter((g) => g.touchedInYear)
     .sort(
       (a, b) =>
@@ -421,7 +428,7 @@ export function computePlayerWrapped(
         b.rawPrice - a.rawPrice
     );
 
-  const untouchFallback = mapped
+  const untouchFallback = played
     .filter((g) => !g.touchedInYear && (g.playtimeHours > 0 || g.rawPrice > 0))
     .sort((a, b) => b.playtimeHours - a.playtimeHours || b.rawPrice - a.rawPrice);
 
@@ -434,7 +441,7 @@ export function computePlayerWrapped(
     null;
 
   const mostPlayedOverall =
-    [...mapped].sort((a, b) => b.playtimeHours - a.playtimeHours)[0] ?? null;
+    [...played].sort((a, b) => b.playtimeHours - a.playtimeHours)[0] ?? null;
 
   const totalLifetimeHours = round1(totalMinutes / 60);
   const roundedTotalVal = round2(totalRawValue);
@@ -693,6 +700,13 @@ export function computeFamilyWrapped(params: {
       }
       agg.combinedMinutes += mins;
       if (g.rawPrice > agg.rawPrice) agg.rawPrice = g.rawPrice;
+    }
+
+    // Free games add hours only.
+    for (const g of lib.freeGamesPlayed ?? []) {
+      const mins = Math.max(0, g.playtimeMinutes ?? 0);
+      totalMinutes += mins;
+      memberMins += mins;
     }
 
     memberStatsBySteam.set(lib.steamId64, {
