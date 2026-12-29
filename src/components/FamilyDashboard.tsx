@@ -1463,7 +1463,7 @@ export function FamilyDashboard({
           </Link>
 
           {showDashboard && (
-            <nav aria-label="Dashboard sections" className="flex shrink-0 items-center">
+            <nav aria-label="Dashboard sections" className="flex shrink-0 items-center gap-1">
               {NAV_GROUPS.map((group) => {
                 const isActive = activeGroup.id === group.id;
                 return (
@@ -1472,7 +1472,7 @@ export function FamilyDashboard({
                     href={pathForTab(group.tabs[0], addressSlug)}
                     onClick={(e) => onTabLinkClick(e, isActive ? activeTab : group.tabs[0])}
                     aria-current={groupCurrent(group)}
-                    className={`relative inline-flex h-11 items-center whitespace-nowrap px-5 font-condensed text-[21px] font-bold leading-none transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-bt-red xl:px-6 ${
+                    className={`group relative inline-flex h-11 -rotate-3 items-center whitespace-nowrap px-5 font-condensed text-[21px] font-bold leading-none transition-[color,rotate] duration-200 hover:-rotate-[5deg] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-bt-red xl:px-6 ${
                       isActive ? "text-bt-on-accent" : "text-bt-muted hover:text-white"
                     }`}
                   >
@@ -1480,10 +1480,18 @@ export function FamilyDashboard({
                     {isActive && (
                       <span
                         aria-hidden="true"
-                        className="absolute inset-0 bg-bt-red [clip-path:polygon(12px_0,100%_0,calc(100%_-_12px)_100%,0_100%)]"
-                      />
+                        className="absolute inset-x-0 inset-y-0.5 drop-shadow-[5px_5px_0_rgb(var(--bt-accent-rgb)_/_0.4)]"
+                      >
+                        <span className="absolute inset-0 bg-bt-red [clip-path:polygon(12px_0,100%_0,calc(100%_-_12px)_100%,0_100%)]" />
+                      </span>
                     )}
-                    <span className="relative">{group.label}</span>
+                    <span
+                      className={`relative ${
+                        isActive ? "" : "[text-shadow:2px_2px_0_rgb(var(--bt-accent-rgb)_/_0.4)]"
+                      }`}
+                    >
+                      {group.label}
+                    </span>
                   </a>
                 );
               })}
