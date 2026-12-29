@@ -1,5 +1,6 @@
 import type {
   FamilyAnalysis,
+  GameInfo,
   MemberLibrary,
   SteamRegion,
 } from "./types";
@@ -793,4 +794,59 @@ export function duelScore(
     else score.b += 1;
   }
   return score;
+}
+
+const BOXES_PER_TROPHY = 3;
+
+/**
+ * Games to picture on each trophy: the winner's own, picked for what the trophy is about. A game
+ * is shown once on the whole wall, so one person with many trophies still gets different boxes.
+ */
+export function trophyBoxes(
+  achievements: readonly FamilyAchievement[],
+  activeLibraries: readonly MemberLibrary[],
+  waitlistLibraries: readonly MemberLibrary[],
+  includeExcluded = false
+): Map<string, TrophyGame[]> {
+  const owners = new Map<number, number>();
+  for (const lib of activeLibraries) {
+    for (const g of lib.games) owners.set(g.appid, (owners.get(g.appid) ?? 0) + 1);
+  }
+  const libById = new Map(
+    [...waitlistLibraries, ...activeLibraries].map((lib) => [lib.member.id, lib] as const)
+  );
+  const used = new Set(achievements.flatMap((a) => a.winner?.game?.appid ?? []));
+  const boxes = new Map<string, TrophyGame[]>();
+
+  for (const { id, winner } of achievements) {
+    if (!winner || winner.game) continue;
+    const lib = libById.get(winner.memberId);
+    if (!lib) continue;
+    const played = (g: GameInfo) => g.playtimeMinutes ?? 0;
+    const byPrice = (a: GameInfo, b: GameInfo) => b.rawPrice - a.rawPrice || played(b) - played(a);
+    const byHours = (a: GameInfo, b: GameInfo) => played(b) - played(a) || b.rawPrice - a.rawPrice;
+    let pool = lib.games.filter((g) => includeExcluded || !g.familySharingExcluded);
+    let order = byHours;
+    if (id === "no-lifer") {
+      pool = [...lib.games, ...(lib.freeGamesPlayed ?? [])].filter((g) => played(g) > 0);
+    } else if (id === "high-roller" || id === "biggest-whale") {
+      order = byPrice;
+    } else if (id === "purist" || id === "exclusive-dealer") {
+      pool = pool.filter((g) => owners.get(g.appid) === 1);
+    } else if (id === "team-player") {
+      pool = pool.filter((g) => (owners.get(g.appid) ?? 0) > 1);
+    } else if (id === "waitlist-challenger") {
+      pool = pool.filter((g) => !owners.has(g.appid));
+      order = byPrice;
+    }
+    const sorted = [...pool].sort(order);
+    const fresh = sorted.filter((g) => !used.has(g.appid));
+    const picked = (fresh.length > 0 ? fresh : sorted).slice(0, BOXES_PER_TROPHY);
+    for (const g of picked) used.add(g.appid);
+    boxes.set(
+      id,
+      picked.map(({ appid, name, headerImage }) => ({ appid, name, headerImage }))
+    );
+  }
+  return boxes;
 }

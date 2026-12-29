@@ -7,6 +7,7 @@ import { DuelBoard } from "@/components/ranking/DuelBoard";
 import { TrophyWall } from "@/components/ranking/TrophyWall";
 import {
   sortPowerRankings,
+  trophyBoxes,
   type AchievementCategory,
   type LeaderboardSortKey,
   type PowerRankingEntry,
@@ -204,6 +205,10 @@ export function FamilyLeaderboard({
     includeExcluded
   );
 
+  const boxes = useMemo(
+    () => trophyBoxes(achievements, activeLibraries, waitlistLibraries, includeExcluded),
+    [achievements, activeLibraries, waitlistLibraries, includeExcluded]
+  );
   const shownTrophies = useMemo(
     () =>
       achievements.filter((a) => achievementFilter === "ALL" || a.category === achievementFilter),
@@ -337,7 +342,7 @@ export function FamilyLeaderboard({
             ))}
           </div>
         </div>
-        <TrophyWall achievements={shownTrophies} trophyCounts={trophyCounts} />
+        <TrophyWall achievements={shownTrophies} trophyCounts={trophyCounts} boxes={boxes} />
       </section>
 
       {displayedRankings.length > 0 && (

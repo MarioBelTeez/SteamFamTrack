@@ -10,6 +10,7 @@ const {
   buildFamilyAchievements,
   buildPowerRankings,
   duelScore,
+  trophyBoxes,
   trophyRows,
   trophyStat,
   computePowerBreakdown,
@@ -203,6 +204,35 @@ describe("trophy cards and duels", () => {
     // Numbers and brackets in a game's name stay out of it.
     assert.deepEqual(stat("one-trick", "90h (Portal 2 (Beta 3))", "Portal 2 (Beta 3)"), ["90", "hours"]);
     assert.deepEqual(stat("crown-jewel", "$69.99 (FIFA 23)", "FIFA 23"), ["$69.99", ""]);
+  });
+
+  it("pictures each trophy with the winner's fitting games, never the same game twice", () => {
+    const hours = (g: GameInfo, h: number) => ({ ...g, playtimeMinutes: h * 60 });
+    const a = makeLibrary("1", "A", [
+      hours(makeGame(1, "Shared", 60), 50),
+      hours(makeGame(2, "Mine", 20), 40),
+      hours(makeGame(3, "Mine too", 30), 5),
+      hours(makeGame(9, "Unshareable", 90, true), 1),
+    ]);
+    const b = makeLibrary("2", "B", [makeGame(1, "Shared", 60)]);
+    const holder = (id: string, memberId: string) =>
+      ({ id, winner: { memberId } }) as unknown as Parameters<typeof trophyBoxes>[0][number];
+    const ids = (list: ReturnType<typeof holder>[]) =>
+      Object.fromEntries(
+        [...trophyBoxes(list, [a, b], [])].map(([id, games]) => [id, games.map((g) => g.appid)])
+      );
+    assert.deepEqual(ids([holder("exclusive-dealer", "1"), holder("no-lifer", "1")]), {
+      "exclusive-dealer": [2, 3],
+      "no-lifer": [1, 9],
+    });
+    // Nothing new left: show a fitting game again rather than none.
+    assert.deepEqual(ids([holder("biggest-whale", "2"), holder("team-player", "2")]), {
+      "biggest-whale": [1],
+      "team-player": [1],
+    });
+    // The unshareable game does not count for its price.
+    assert.deepEqual(ids([holder("biggest-whale", "1")]), { "biggest-whale": [1, 3, 2] });
+    assert.deepEqual(ids([holder("biggest-whale", "gone")]), {});
   });
 
   it("fills every line of trophy cards", () => {
