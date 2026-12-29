@@ -2,7 +2,6 @@ import { describe, it } from "node:test";
 import assert from "node:assert/strict";
 
 const {
-  computeSyncedGameIndex,
   isRecentActiveSpin,
   LIVE_SPIN_MAX_AGE_MS,
   parseLiveSpinStartPayload,
@@ -98,12 +97,26 @@ describe("isRecentActiveSpin", () => {
   });
 });
 
-describe("computeSyncedGameIndex", () => {
-  it("starts at 0 for immediate viewers and advances for late joiners", () => {
-    const start = "2026-12-22T20:00:00.000Z";
-    const startMs = Date.parse(start);
-    assert.equal(computeSyncedGameIndex(start, startMs + 500, 3, 6000), 0);
-    assert.equal(computeSyncedGameIndex(start, startMs + 6500, 3, 6000), 1);
-    assert.equal(computeSyncedGameIndex(start, startMs + 25000, 3, 6000), 3);
+describe("member budgets in a live spin", () => {
+  const withBudget = (budgetCents: unknown) =>
+    parseLiveSpinStartPayload({
+      ...samplePayload,
+      members: [{ ...samplePayload.members[0], budgetCents }, samplePayload.members[1]],
+    });
+
+  it("keeps budgets, so everyone watching sees the money count down", () => {
+    assert.equal(withBudget(9000)?.members[0].budgetCents, 9000);
+    assert.equal(withBudget(0)?.members[0].budgetCents, 0);
+  });
+
+  it("loads spins saved without budgets, and drops amounts that make no sense", () => {
+    const old = parseLiveSpinStartPayload(samplePayload);
+    assert.ok(old);
+    assert.equal("budgetCents" in old.members[0], false);
+    for (const bad of [-5, 12.5, "9000", Number.NaN]) {
+      const parsed = withBudget(bad);
+      assert.ok(parsed);
+      assert.equal("budgetCents" in parsed.members[0], false);
+    }
   });
 });

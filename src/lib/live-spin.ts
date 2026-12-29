@@ -73,6 +73,10 @@ function parseMember(raw: unknown): LiveSpinMember | null {
     memberId: m.memberId.trim(),
     name: m.name.trim(),
     baseDelta: m.baseDelta,
+    // Left out of spins saved before budgets were kept: those show amounts without bars.
+    ...(typeof m.budgetCents === "number" && Number.isInteger(m.budgetCents) && m.budgetCents >= 0
+      ? { budgetCents: m.budgetCents }
+      : {}),
     ...(avatarUrl ? { avatarUrl } : {}),
   };
 }

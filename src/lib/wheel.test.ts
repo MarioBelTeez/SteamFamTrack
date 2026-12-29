@@ -1,7 +1,7 @@
 import { describe, it } from "node:test";
 import assert from "node:assert/strict";
 
-const { wheelSlices, landingRotation, sliceAtRotation, oddsChanges, polar, slicePath } =
+const { wheelSlices, landingRotation, sliceAtRotation, oddsChanges, polar, slicePath, SPIN_EASING } =
   (await import(`./wheel${".ts"}`)) as typeof import("./wheel");
 
 const ODDS = { amo: 0.79, rocker: 0.15, smoky: 0.06 };
@@ -57,9 +57,36 @@ describe("landingRotation", () => {
     assert.ok(landingRotation(slices, "smoky", { turns: 6, fraction: 0.5 }) >= 6 * 360);
   });
 
+  it("carries on from where the last spin stopped", () => {
+    const slices = wheelSlices(ODDS, ORDER);
+    for (const from of [0, 90, 1234.5, 100_000]) {
+      for (const winner of ORDER) {
+        const rotation = landingRotation(slices, winner, { turns: 2, fraction: 0.5, from });
+        assert.ok(rotation >= from + 720 && rotation < from + 1080);
+        assert.equal(sliceAtRotation(slices, rotation), winner);
+      }
+    }
+  });
+
+  it("lands on the only person left", () => {
+    const slices = wheelSlices({ amo: 1 }, ORDER);
+    const rotation = landingRotation(slices, "amo", { turns: 2, fraction: 0.5, from: 77 });
+    assert.equal(sliceAtRotation(slices, rotation), "amo");
+  });
+
   it("refuses a winner that is not on the wheel", () => {
     const slices = wheelSlices(ODDS, ORDER);
     assert.throws(() => landingRotation(slices, "nobody", { turns: 6, fraction: 0.5 }));
+  });
+});
+
+describe("SPIN_EASING", () => {
+  it("runs from start to stop without ever turning back", () => {
+    const points = SPIN_EASING.replace("linear(", "").replace(")", "").split(",").map(Number);
+    assert.equal(points.length, 81);
+    assert.equal(points[0], 0);
+    assert.equal(points[80], 1);
+    for (let i = 1; i < points.length; i++) assert.ok(points[i] >= points[i - 1]);
   });
 });
 

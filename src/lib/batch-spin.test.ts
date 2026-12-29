@@ -2,7 +2,7 @@ import { describe, it } from "node:test";
 import assert from "node:assert/strict";
 import type { BatchGame, BatchMember } from "./batch-spin";
 
-const { batchOdds, spinBatch, summarizeBatch } = (await import(
+const { batchOdds, contributionFactors, spinBatch, summarizeBatch } = (await import(
   `./batch-spin${".ts"}`
 )) as typeof import("./batch-spin");
 
@@ -26,6 +26,24 @@ function seeded(seed: number): () => number {
     return ((r ^ (r >>> 14)) >>> 0) / 4294967296;
   };
 }
+
+describe("contributionFactors", () => {
+  it("falls evenly from 1 for the lowest contributor to 0.25 for the highest", () => {
+    assert.deepEqual(
+      contributionFactors([
+        { ...members[0], baseDelta: -100 },
+        { ...members[1], baseDelta: 0 },
+        { ...members[2], baseDelta: 100 },
+      ]),
+      { a: 1, b: 0.625, c: 0.25 }
+    );
+  });
+
+  it("is 1 for everyone when nobody stands out", () => {
+    assert.deepEqual(contributionFactors(members), { a: 1, b: 1, c: 1 });
+    assert.deepEqual(contributionFactors([]), {});
+  });
+});
 
 describe("batchOdds", () => {
   it("gives equal odds to members with equal deltas", () => {
@@ -163,13 +181,44 @@ describe("spinBatch", () => {
     }
   });
 
-  it("gives odds by money left, whatever the library history says", () => {
+  it("gives odds by money left when everyone has contributed the same", () => {
     const funded = [
-      { ...members[0], baseDelta: 900, budgetCents: 9000 },
+      { ...members[0], budgetCents: 9000 },
       { ...members[1], budgetCents: 3000 },
     ];
     const [r] = spinBatch([game(1, 500)], funded, { excludeOwners: true });
     assert.deepEqual(r.odds, { a: 0.75, b: 0.25 });
+  });
+
+  it("gives whoever contributed most a quarter of the pull, for the same budget", () => {
+    const funded = [
+      { ...members[0], baseDelta: -100, budgetCents: 9000 },
+      { ...members[1], baseDelta: 100, budgetCents: 9000 },
+    ];
+    const [r] = spinBatch([game(1, 1000)], funded, { excludeOwners: true });
+    assert.ok(Math.abs(r.odds.a - 0.8) < 1e-9);
+    assert.ok(Math.abs(r.odds.b - 0.2) < 1e-9);
+  });
+
+  it("measures contribution over the whole family, also when some can't afford the game", () => {
+    const funded = [
+      { ...members[0], baseDelta: -100, budgetCents: 100 },
+      { ...members[1], baseDelta: 0, budgetCents: 9000 },
+      { ...members[2], baseDelta: 100, budgetCents: 9000 },
+    ];
+    const [r] = spinBatch([game(1, 1000)], funded, { excludeOwners: true });
+    // Halfway up is 0.625, the top is 0.25.
+    assert.equal(r.odds.a, undefined);
+    assert.ok(Math.abs(r.odds.b - 0.625 / 0.875) < 1e-9);
+  });
+
+  it("splits a free game evenly once nobody has money left", () => {
+    const broke = [
+      { ...members[0], baseDelta: -50, budgetCents: 1000 },
+      { ...members[1], baseDelta: 50, budgetCents: 0 },
+    ];
+    const free = spinBatch([game(1, 1000), game(2, 0)], broke, { excludeOwners: true })[1];
+    assert.deepEqual(free.odds, { a: 0.5, b: 0.5 });
   });
 
   it("returns nothing for an empty family", () => {

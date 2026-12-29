@@ -38,6 +38,25 @@ export const STEAM_CDN_URL_MAPPINGS = [
   { prefix: "/steam-store", target: "store.akamai.steamstatic.com" },
 ];
 
+/**
+ * Discord only loads pictures through its own addresses. The SDK rewrites those of <img>
+ * tags but not of pictures inside an SVG or a CSS background, so those go through here.
+ * Undefined means Discord would block the picture.
+ */
+export function activityImageUrl(
+  url: string | undefined,
+  inActivity: boolean
+): string | undefined {
+  if (!url || !inActivity) return url || undefined;
+  try {
+    const { hostname, pathname, search } = new URL(url);
+    const mapping = STEAM_CDN_URL_MAPPINGS.find((m) => m.target === hostname);
+    return mapping ? `${mapping.prefix}${pathname}${search}` : undefined;
+  } catch {
+    return undefined;
+  }
+}
+
 export async function patchDiscordActivityUrls(): Promise<void> {
   if (urlMappingsPatched || !isDiscordActivityEnvironment()) return;
   urlMappingsPatched = true;

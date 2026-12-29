@@ -49,18 +49,41 @@ export function sliceAtRotation(
 /**
  * Total clockwise rotation that leaves the pointer inside the winner's slice, after at
  * least `turns` full turns. `fraction` (0..1) is how far into the slice it stops, so the
- * wheel does not always stop dead centre.
+ * wheel does not always stop dead centre. `from` is where the wheel stands now, so the
+ * next spin carries on instead of jumping back to the top.
  */
 export function landingRotation(
   slices: WheelSlice[],
   winnerId: string,
-  opts: { turns: number; fraction: number }
+  opts: { turns: number; fraction: number; from?: number }
 ): number {
   const slice = slices.find((s) => s.memberId === winnerId);
   if (!slice) throw new Error(`${winnerId} is not on the wheel`);
   const target = slice.startDeg + opts.fraction * (slice.endDeg - slice.startDeg);
-  return opts.turns * 360 + ((360 - target) % 360);
+  const from = opts.from ?? 0;
+  const toWinner = (((-target - from) % 360) + 360) % 360;
+  return from + opts.turns * 360 + toWinner;
 }
+
+/**
+ * Speed of one spin as a CSS easing: it builds up over the first 18%, then slows down
+ * gently all the way to the stop. cubic-bezier can't do both, hence the list of points.
+ */
+export const SPIN_EASING: string = (() => {
+  const rampUp = 0.18;
+  const slowDown = 1.8;
+  const steps = 80;
+  const coast = (1 - rampUp) / (slowDown + 1);
+  const total = rampUp / 2 + coast;
+  const distance = (t: number) =>
+    t < rampUp
+      ? t / 2 - (rampUp / (2 * Math.PI)) * Math.sin((Math.PI * t) / rampUp)
+      : rampUp / 2 + coast * (1 - (1 - (t - rampUp) / (1 - rampUp)) ** (slowDown + 1));
+  const points = Array.from({ length: steps + 1 }, (_, i) =>
+    (distance(i / steps) / total).toFixed(5)
+  );
+  return `linear(${points.join(",")})`;
+})();
 
 /**
  * Change in each member's odds since the previous wheel, in whole percentage points
