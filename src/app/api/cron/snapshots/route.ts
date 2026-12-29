@@ -4,9 +4,76 @@ import { analyzeFamily } from "@/lib/analyzer";
 import { getIsoWeekKey, getMonthKey } from "@/lib/snapshot-periods";
 import { fetchMemberLibrariesLive } from "@/lib/steam";
 import { getSteamFamDb, hasSupabaseConfig } from "@/lib/supabase";
+import {
+  familiesOnBoards,
+  forgetOldCounts,
+  recordFamilyOnBoards,
+} from "@/lib/universal-board-store";
+import type { SteamFamDb } from "@/lib/family-access";
 import { FamilyMemberInput, STEAM_REGIONS, SteamRegion } from "@/lib/types";
 
 const MAX_FAMILIES_PER_RUN = 15;
+/** The boards only start on another family while this much time is not used up. */
+const BOARDS_TIME_MS = 60_000;
+
+interface MemberRow {
+  id: string;
+  display_name: string;
+  steam_input: string | null;
+  join_date?: string | null;
+}
+
+const toMembers = (rows: MemberRow[] | null): FamilyMemberInput[] =>
+  (rows ?? []).flatMap((m) =>
+    typeof m.steam_input === "string" && m.steam_input.trim().length > 0
+      ? [
+          {
+            id: m.id,
+            name: m.display_name,
+            steamUrlOrId: m.steam_input,
+            joinDate: m.join_date ?? undefined,
+            isWaitlist: false,
+          },
+        ]
+      : []
+  );
+
+/**
+ * Counts every family once a week for the public leaderboards. Runs after the snapshots, so a
+ * problem here never costs a family its history. Families not reached are done on the next run.
+ */
+async function countForBoards(
+  db: SteamFamDb,
+  families: Array<{ id: string; name: string }>,
+  week: string,
+  apiKey: string,
+  startedAt: number
+): Promise<{ counted: number; failed: number; left: number } | null> {
+  const done = await familiesOnBoards(db, week);
+  if (!done) return null;
+  const todo = families.filter((f) => !done.has(f.id));
+  let counted = 0;
+  let failed = 0;
+  for (const family of todo) {
+    if (Date.now() - startedAt > BOARDS_TIME_MS) break;
+    try {
+      const { data, error } = await db
+        .from("family_members")
+        .select("id, display_name, steam_input")
+        .eq("family_id", family.id)
+        .eq("is_waitlist", false)
+        .order("position", { ascending: true });
+      if (error) throw new Error(error.message);
+      await recordFamilyOnBoards(db, family, toMembers(data), week, apiKey);
+      counted += 1;
+    } catch (err) {
+      failed += 1;
+      console.error("Leaderboard count failed:", family.id, err);
+    }
+  }
+  await forgetOldCounts(db);
+  return { counted, failed, left: todo.length - counted - failed };
+}
 
 function isAuthorized(req: NextRequest, expectedSecret: string): boolean {
   const authHeader = req.headers.get("authorization");
@@ -67,6 +134,7 @@ export async function POST(req: NextRequest) {
     );
   }
 
+  const startedAt = Date.now();
   const now = new Date();
   const currentMonth = getMonthKey(now);
   const currentWeek = getIsoWeekKey(now);
@@ -131,19 +199,7 @@ export async function POST(req: NextRequest) {
           continue;
         }
 
-        const activeMembers: FamilyMemberInput[] = (memberRows ?? [])
-          .filter(
-            (m) =>
-              typeof m.steam_input === "string" &&
-              m.steam_input.trim().length > 0
-          )
-          .map((m) => ({
-            id: m.id,
-            name: m.display_name,
-            steamUrlOrId: m.steam_input,
-            joinDate: m.join_date ?? undefined,
-            isWaitlist: false,
-          }));
+        const activeMembers = toMembers(memberRows);
 
         if (activeMembers.length === 0) {
           skipped += 1;
@@ -220,8 +276,11 @@ export async function POST(req: NextRequest) {
       }
     }
 
+    const boards = await countForBoards(db, allFamilies, currentWeek, apiKey, startedAt);
+
     return NextResponse.json({
       ok: true,
+      boards,
       month: currentMonth,
       week: currentWeek,
       created,

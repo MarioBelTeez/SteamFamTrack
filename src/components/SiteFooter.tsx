@@ -35,6 +35,12 @@ export function SiteFooter() {
             2026 Wrapped
           </Link>
           <Link
+            href="/leaderboards"
+            className="inline-flex min-h-11 items-center text-white hover:text-bt-red transition-colors"
+          >
+            Leaderboards
+          </Link>
+          <Link
             href="/privacy"
             className="inline-flex min-h-11 items-center gap-1.5 hover:text-bt-red transition-colors"
           >

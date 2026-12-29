@@ -1,6 +1,7 @@
 "use client";
 
 import { type ReactNode, useMemo, useState } from "react";
+import Link from "next/link";
 import { ArrowDown, ArrowUp, ArrowUpDown } from "lucide-react";
 import { MemberFace } from "@/components/FairShareWall";
 import { DuelBoard } from "@/components/ranking/DuelBoard";
@@ -318,6 +319,12 @@ export function FamilyLeaderboard({
             ))}
           </ol>
         )}
+        <Link
+          href="/leaderboards"
+          className="mt-6 inline-flex min-h-12 items-center bg-bt-red px-6 font-condensed text-xl font-bold text-bt-on-accent transition-colors hover:bg-bt-red-hover focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-bt-red max-sm:w-full max-sm:justify-center"
+        >
+          See everyone on SteamFT
+        </Link>
       </section>
 
       {rankings.length >= 2 && <DuelBoard rankings={rankings} cell={cell} />}

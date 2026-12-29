@@ -523,7 +523,12 @@ export async function fetchMemberLibrariesLive(
   members: FamilyMemberInput[],
   region: SteamRegion,
   apiKey: string
-): Promise<{ libraries: MemberLibrary[]; warnings: MemberLookupWarning[] }> {
+): Promise<{
+  libraries: MemberLibrary[];
+  warnings: MemberLookupWarning[];
+  /** Games Steam gave no price for in this run; asking again looks up the next part. */
+  missingPrices: number;
+}> {
   const settledMembers = await Promise.allSettled(
     members.map(async (member) => {
       const steamId64 = await resolveSteamId64(member.steamUrlOrId, apiKey);
@@ -581,7 +586,7 @@ export async function fetchMemberLibrariesLive(
   });
 
   if (resolved.length === 0) {
-    return { libraries: [], warnings };
+    return { libraries: [], warnings, missingPrices: 0 };
   }
 
   const uniqueAppNames = new Map<number, string>();
@@ -683,7 +688,8 @@ export async function fetchMemberLibrariesLive(
     }
   );
 
-  return { libraries, warnings };
+  const missingPrices = allAppIds.filter((id) => !detailsMap.has(id)).length;
+  return { libraries, warnings, missingPrices };
 }
 
 export interface SteamProfileFlexGame {

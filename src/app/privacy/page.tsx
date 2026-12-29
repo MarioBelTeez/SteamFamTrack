@@ -93,8 +93,25 @@ export default function PrivacyPage() {
                 When you explicitly save a family while signed in, we store the
                 family name, chosen pricing region, owner SteamID64, member
                 SteamID64s/display names/join dates, and recorded weekly/monthly
-                contribution snapshots. Saved families are private to the owner
-                and listed family/waitlist members.
+                contribution snapshots. A family&apos;s page, member list, cart
+                and history are private to the owner and listed family/waitlist
+                members.
+              </li>
+              <li>
+                <span className="font-semibold text-white">
+                  Public leaderboards:
+                </span>{" "}
+                Once a week we count the players and families saved on SteamFT.
+                Anyone can see the results on{" "}
+                <a href="/leaderboards" className="text-bt-red hover:underline">
+                  steamft.com/leaderboards
+                </a>
+                : for a player, their Steam name, picture, number of games,
+                library value and hours played; for a family, its name and
+                totals. We never show who is in which family, and we can only
+                count libraries that are public on Steam. You can hide yourself,
+                and an owner can hide their family, on that page at any time.
+                Counts are deleted after 90 days.
               </li>
               <li>
                 <span className="font-semibold text-white">
