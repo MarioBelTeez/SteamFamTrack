@@ -9,6 +9,9 @@ const {
   assignTierGrade,
   buildFamilyAchievements,
   buildPowerRankings,
+  duelScore,
+  trophyRows,
+  trophyStat,
   computePowerBreakdown,
   computePowerScore,
   sortPowerRankings,
@@ -173,7 +176,52 @@ describe("summarizeWaitlistLibrary & buildPowerRankings", () => {
 
     assert.deepEqual([winner("no-lifer")?.memberId, winner("no-lifer")?.statText], ["2", "170h"]);
     assert.deepEqual([winner("one-trick")?.memberId, winner("one-trick")?.subText], ["2", "Free game"]);
+    // The card shows that game's box, and the runner-up's game is named too.
+    const oneTrick = achievements.find((a) => a.id === "one-trick");
+    assert.equal(oneTrick?.winner?.game?.appid, 3);
+    assert.equal(oneTrick?.runnerUp?.game?.appid, 1);
+    const crown = achievements.find((a) => a.id === "crown-jewel");
+    assert.equal(crown?.winner?.game?.name, crown?.winner?.subText);
+    assert.equal(winner("no-lifer")?.game, undefined);
     // The free game itself is not part of the library.
     assert.ok(analysis.catalog.every((entry) => entry.game.appid !== 3));
+  });
+});
+
+describe("trophy cards and duels", () => {
+  it("splits a trophy's stat into a number and what it counts", () => {
+    const stat = (id: string, statText: string, name?: string) =>
+      Object.values(
+        trophyStat(id, { statText, game: name ? { appid: 1, name, headerImage: "" } : undefined })
+      );
+    assert.deepEqual(stat("high-roller", "$18.20/gm"), ["$18.20", "a game"]);
+    assert.deepEqual(stat("purist", "100.0%"), ["100%", ""]);
+    assert.deepEqual(stat("no-lifer", "1,204.5h"), ["1,204.5", "hours"]);
+    assert.deepEqual(stat("exclusive-dealer", "1 excl."), ["1", "game"]);
+    assert.deepEqual(stat("target-locked", "-R$30.00"), ["R$30.00", "behind"]);
+    assert.deepEqual(stat("waitlist-challenger", "+\u00a51,200"), ["+\u00a51,200", ""]);
+    // Numbers and brackets in a game's name stay out of it.
+    assert.deepEqual(stat("one-trick", "90h (Portal 2 (Beta 3))", "Portal 2 (Beta 3)"), ["90", "hours"]);
+    assert.deepEqual(stat("crown-jewel", "$69.99 (FIFA 23)", "FIFA 23"), ["$69.99", ""]);
+  });
+
+  it("fills every line of trophy cards", () => {
+    for (let n = 0; n <= 12; n += 1) {
+      const spans = trophyRows(n);
+      assert.equal(spans.length, n, `${n} cards`);
+      let line = 0;
+      for (const span of spans) {
+        line += span;
+        assert.ok(line <= 6, `${n} cards: ${spans}`);
+        if (line === 6) line = 0;
+      }
+      assert.equal(line, 0, `${n} cards: ${spans}`);
+    }
+  });
+
+  it("counts rounds, with a draw when both read the same", () => {
+    const round = (a: number, b: number, textA = String(a), textB = String(b)) => ({ a, b, textA, textB });
+    assert.deepEqual(duelScore([round(3, 1), round(1, 2), round(5, 5), round(9, 2)]), { a: 2, b: 1, draws: 1 });
+    assert.deepEqual(duelScore([round(10.001, 10.002, "$10.00", "$10.00")]), { a: 0, b: 0, draws: 1 });
   });
 });

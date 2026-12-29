@@ -55,12 +55,23 @@ export function useStoreFacts(
 /** A game with its owners along, so the grouping can carry both. */
 export type ShelfGame = GameInfo & { entry: CatalogEntry };
 
-function Cover({ game, cover }: { game: ShelfGame; cover: string }) {
+/** A game's box. Falls back to the wide store picture when Steam has no box for it. */
+export function GameCover({
+  headerImage,
+  cover,
+  className = "",
+}: {
+  headerImage: string;
+  cover: string;
+  className?: string;
+}) {
   const [inActivity] = useState(isDiscordActivityEnvironment);
   const [failed, setFailed] = useState(!cover);
-  const src = failed ? game.headerImage : cover;
+  const src = failed ? headerImage : cover;
   return (
-    <span className="block aspect-[2/3] w-full overflow-hidden bg-bt-elevated transition-[translate,box-shadow] duration-200 group-hover:-translate-x-1 group-hover:-translate-y-1 group-hover:shadow-[8px_8px_0_var(--bt-red)]">
+    <span
+      className={`block aspect-[2/3] overflow-hidden bg-bt-elevated ${className}`}
+    >
       {src && (
         // eslint-disable-next-line @next/next/no-img-element
         <img
@@ -97,7 +108,12 @@ const ShelfItem = memo(function ShelfItem({
         title={`Open ${game.name} on Steam`}
         className="group block focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-bt-red"
       >
-        <Cover key={cover} game={game} cover={cover} />
+        <GameCover
+          key={cover}
+          headerImage={game.headerImage}
+          cover={cover}
+          className="w-full transition-[translate,box-shadow] duration-200 group-hover:-translate-x-1 group-hover:-translate-y-1 group-hover:shadow-[8px_8px_0_var(--bt-red)]"
+        />
         <span className="sr-only">{game.name}</span>
         <span
           aria-hidden="true"

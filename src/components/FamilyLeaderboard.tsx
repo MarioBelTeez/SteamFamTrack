@@ -3,10 +3,11 @@
 import { type ReactNode, useMemo, useState } from "react";
 import { ArrowDown, ArrowUp, ArrowUpDown } from "lucide-react";
 import { MemberFace } from "@/components/FairShareWall";
+import { DuelBoard } from "@/components/ranking/DuelBoard";
+import { TrophyWall } from "@/components/ranking/TrophyWall";
 import {
   sortPowerRankings,
   type AchievementCategory,
-  type FamilyAchievement,
   type LeaderboardSortKey,
   type PowerRankingEntry,
   type SortDirection,
@@ -18,8 +19,6 @@ import {
 } from "@/lib/types";
 import {
   formatTrophyMoney as formatMoney,
-  plainStat,
-  TROPHY_REASON,
   useFamilyTrophies,
 } from "@/lib/use-family-trophies";
 
@@ -195,8 +194,7 @@ export function FamilyLeaderboard({
     useState<AchievementFilter>("ALL");
   const [sortKey, setSortKey] = useState<LeaderboardSortKey>("powerScore");
   const [sortDir, setSortDir] = useState<SortDirection>("desc");
-  const [compareLeftKey, setCompareLeftKey] = useState<string>("");
-  const [compareRightKey, setCompareRightKey] = useState<string>("");
+  const [showNumbers, setShowNumbers] = useState(false);
 
   const { rankings, achievements, trophyCounts } = useFamilyTrophies(
     analysis,
@@ -206,22 +204,11 @@ export function FamilyLeaderboard({
     includeExcluded
   );
 
-  // Trophies by winner, whoever has the most first.
-  const trophyShelf = useMemo(() => {
-    const shown = achievements.filter(
-      (a) => achievementFilter === "ALL" || a.category === achievementFilter
-    );
-    return {
-      winners: trophyCounts
-        .map((member) => ({
-          member,
-          won: shown.filter((a) => a.winner?.memberId === member.memberId),
-        }))
-        .filter(({ won }) => won.length > 0)
-        .sort((a, b) => b.won.length - a.won.length),
-      open: shown.filter((a) => !a.winner),
-    };
-  }, [achievements, trophyCounts, achievementFilter]);
+  const shownTrophies = useMemo(
+    () =>
+      achievements.filter((a) => achievementFilter === "ALL" || a.category === achievementFilter),
+    [achievements, achievementFilter]
+  );
 
   const maxPowerScore = rankings[0]?.powerScore ?? 0;
 
@@ -251,13 +238,6 @@ export function FamilyLeaderboard({
     }
   };
 
-  const compareLeftEntry: PowerRankingEntry | undefined =
-    rankings.find((r) => entryKey(r) === compareLeftKey) ??
-    rankings[0];
-  const compareRightEntry: PowerRankingEntry | undefined =
-    rankings.find((r) => entryKey(r) === compareRightKey) ??
-    rankings[1];
-
   const cell = (entry: PowerRankingEntry, key: LeaderboardSortKey): string => {
     switch (key) {
       case "totalRawValue":
@@ -272,65 +252,7 @@ export function FamilyLeaderboard({
     }
   };
 
-  const duel: Array<{ label: string; key: LeaderboardSortKey }> = [
-    { label: "Power", key: "powerScore" },
-    { label: "Value", key: "totalRawValue" },
-    { label: "Games", key: "totalGames" },
-    { label: "Only theirs", key: "exclusiveGames" },
-    { label: "Average game", key: "avgGameValue" },
-    { label: "Part only theirs", key: "exclusivityPct" },
-  ];
   const SortArrow = sortDir === "desc" ? ArrowDown : ArrowUp;
-
-  const contenderSelect = (
-    label: string,
-    entry: PowerRankingEntry,
-    onChange: (key: string) => void,
-    alignRight = false
-  ) => (
-    <select
-      aria-label={label}
-      value={entryKey(entry)}
-      onChange={(e) => onChange(e.target.value)}
-      className={`min-h-14 w-full min-w-0 cursor-pointer truncate border-b-4 border-bt-red bg-bt-bg pb-1 font-display text-[clamp(1.75rem,4.4vw,4.5rem)] leading-none text-white focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-bt-red ${
-        alignRight ? "text-right [text-align-last:right]" : ""
-      }`}
-    >
-      {rankings.map((r) => (
-        <option key={entryKey(r)} value={entryKey(r)} className="font-sans text-base">
-          {r.name}
-          {r.role === "WAITLIST" ? " (waitlist)" : ""}
-        </option>
-      ))}
-    </select>
-  );
-
-  const trophyLine = (ach: FamilyAchievement) => (
-    <li
-      key={ach.id}
-      className="grid gap-x-6 gap-y-1 py-4 sm:grid-cols-[minmax(0,1.1fr)_minmax(0,1fr)]"
-    >
-      <div className="min-w-0">
-        <p className="font-display text-3xl leading-none text-white">{ach.title}</p>
-        <p className="mt-1 font-sans text-base text-bt-muted">
-          {TROPHY_REASON[ach.id] ?? ach.subtitle}
-        </p>
-      </div>
-      <div className="min-w-0 sm:text-right">
-        <p className="break-words font-condensed text-2xl font-bold leading-tight tabular-nums text-white">
-          {ach.winner ? plainStat(ach.winner.statText) : "Nobody yet"}
-        </p>
-        {ach.winner?.subText && (
-          <p className="break-words font-sans text-base text-bt-muted">{ach.winner.subText}</p>
-        )}
-        {ach.runnerUp && (
-          <p className="break-words font-sans text-base text-bt-muted">
-            Second: {ach.runnerUp.name}, {plainStat(ach.runnerUp.statText)}
-          </p>
-        )}
-      </div>
-    </li>
-  );
 
   const roleFilters: Array<[RoleFilter, string, number]> = [
     ["ALL", "Everyone", rankings.length],
@@ -393,51 +315,7 @@ export function FamilyLeaderboard({
         )}
       </section>
 
-      {rankings.length >= 2 && compareLeftEntry && compareRightEntry && (
-        <section aria-labelledby="duel-title">
-          <h3 id="duel-title" className="mb-5 font-display text-5xl leading-none text-white max-lg:text-4xl">
-            One on one
-          </h3>
-          <div className="grid grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] items-end gap-6 max-md:gap-3">
-            {contenderSelect("First player", compareLeftEntry, setCompareLeftKey)}
-            <span className="-rotate-3 pb-2 font-display text-4xl leading-none text-bt-red max-md:text-2xl">
-              vs
-            </span>
-            {contenderSelect("Second player", compareRightEntry, setCompareRightKey, true)}
-          </div>
-          <dl className="mt-6 space-y-5">
-            {duel.map(({ label, key }) => {
-              const a = compareLeftEntry[key] ?? 0;
-              const b = compareRightEntry[key] ?? 0;
-              const split = a + b > 0 ? (a / (a + b)) * 100 : 50;
-              return (
-                <div key={key}>
-                  <dt className="text-center font-condensed text-lg font-bold text-bt-muted">
-                    {label}
-                  </dt>
-                  <dd className="-mt-7 flex justify-between font-condensed text-2xl font-bold tabular-nums max-md:text-xl">
-                    <span className={a >= b ? "text-white" : "text-bt-muted"}>
-                      {cell(compareLeftEntry, key)}
-                    </span>
-                    <span className={b >= a ? "text-white" : "text-bt-muted"}>
-                      {cell(compareRightEntry, key)}
-                    </span>
-                  </dd>
-                  <dd aria-hidden="true" className="mt-1.5 flex h-5 gap-1">
-                    <span
-                      className={`-skew-x-[24deg] transition-[width] duration-300 ${a > b ? "bg-bt-red" : "bg-bt-dim"}`}
-                      style={{ width: `${split}%` }}
-                    />
-                    <span
-                      className={`flex-1 -skew-x-[24deg] ${b > a ? "bg-bt-red" : "bg-bt-dim"}`}
-                    />
-                  </dd>
-                </div>
-              );
-            })}
-          </dl>
-        </section>
-      )}
+      {rankings.length >= 2 && <DuelBoard rankings={rankings} cell={cell} />}
 
       <section aria-labelledby="trophy-title">
         <div className="mb-4 flex flex-wrap items-end justify-between gap-x-10 gap-y-3">
@@ -459,48 +337,21 @@ export function FamilyLeaderboard({
             ))}
           </div>
         </div>
-        <div className="border-b-2 border-bt-border">
-          {trophyShelf.winners.map(({ member, won }) => (
-            <div
-              key={`${member.role}-${member.memberId}`}
-              className="grid gap-x-12 border-t-2 border-bt-border lg:grid-cols-[minmax(0,1fr)_minmax(0,2fr)]"
-            >
-              <div className="flex items-start gap-4 py-5 max-lg:pb-1 lg:sticky lg:top-16 lg:self-start">
-                <MemberFace
-                  name={member.name}
-                  avatarUrl={member.avatarUrl}
-                  className="h-16 w-16 text-2xl"
-                />
-                <div className="min-w-0">
-                  <p className="truncate font-condensed text-2xl font-bold leading-tight text-white">
-                    {member.name}
-                  </p>
-                  <p className="font-sans text-base text-bt-muted">
-                    {won.length} {won.length === 1 ? "trophy" : "trophies"}
-                  </p>
-                </div>
-              </div>
-              <ul className="divide-y divide-bt-border">{won.map(trophyLine)}</ul>
-            </div>
-          ))}
-          {trophyShelf.open.length > 0 && (
-            <ul className="divide-y divide-bt-border border-t-2 border-bt-border">
-              {trophyShelf.open.map(trophyLine)}
-            </ul>
-          )}
-          {trophyShelf.winners.length === 0 && trophyShelf.open.length === 0 && (
-            <p className="border-t-2 border-bt-border py-5 font-sans text-lg text-bt-muted">
-              No trophies of this kind yet.
-            </p>
-          )}
-        </div>
+        <TrophyWall achievements={shownTrophies} trophyCounts={trophyCounts} />
       </section>
 
       {displayedRankings.length > 0 && (
-        <section aria-labelledby="rank-numbers-title">
-          <h3 id="rank-numbers-title" className="mb-4 font-display text-4xl leading-none text-white">
-            All the numbers
-          </h3>
+        <section aria-label="All the numbers">
+          <button
+            type="button"
+            aria-expanded={showNumbers}
+            aria-controls="rank-numbers"
+            onClick={() => setShowNumbers((open) => !open)}
+            className="inline-flex min-h-12 cursor-pointer items-center border-2 border-bt-ink px-6 font-condensed text-xl font-bold text-white transition-colors hover:border-bt-red hover:text-bt-red focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-bt-red max-sm:w-full max-sm:justify-center"
+          >
+            {showNumbers ? "Hide the numbers" : "Show all the numbers"}
+          </button>
+          <div id="rank-numbers" hidden={!showNumbers} className="mt-6">
 
           <div className="flex items-center gap-3 pb-3 lg:hidden">
             <label htmlFor="leaderboard-sort" className="shrink-0 font-sans text-base text-bt-muted">
@@ -641,6 +492,7 @@ export function FamilyLeaderboard({
                 ))}
               </tbody>
             </table>
+          </div>
           </div>
         </section>
       )}

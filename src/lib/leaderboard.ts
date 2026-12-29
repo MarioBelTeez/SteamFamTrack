@@ -304,6 +304,13 @@ export function sortPowerRankings(
 
 export type AchievementCategory = "volume" | "efficiency" | "playtime" | "squad";
 
+/** The game a trophy is about, for the trophies that hang on a single game. */
+export interface TrophyGame {
+  appid: number;
+  name: string;
+  headerImage: string;
+}
+
 export interface AchievementHolder {
   memberId: string;
   name: string;
@@ -311,6 +318,7 @@ export interface AchievementHolder {
   avatarUrl: string;
   statText: string;
   subText?: string;
+  game?: TrophyGame;
 }
 
 export interface FamilyAchievement {
@@ -320,7 +328,7 @@ export interface FamilyAchievement {
   category: AchievementCategory;
   accent?: "crimson" | "gold" | "emerald" | "sky" | "amber";
   winner: AchievementHolder | null;
-  runnerUp: { name: string; statText: string } | null;
+  runnerUp: { name: string; statText: string; game?: TrophyGame } | null;
 }
 
 export interface MemberTrophySummary {
@@ -354,7 +362,8 @@ export function buildFamilyAchievements(
   const toHolder = (
     m: { memberId: string; name: string; personaName?: string; avatarUrl?: string },
     statText: string,
-    subText?: string
+    subText?: string,
+    game?: TrophyGame
   ): AchievementHolder => ({
     memberId: m.memberId,
     name: m.name,
@@ -362,6 +371,13 @@ export function buildFamilyAchievements(
     avatarUrl: m.avatarUrl || libByMemberId.get(m.memberId)?.avatarUrl || "",
     statText,
     subText,
+    game,
+  });
+
+  const trophyGame = (g: TrophyGame): TrophyGame => ({
+    appid: g.appid,
+    name: g.name,
+    headerImage: g.headerImage,
   });
 
   // 1. High Roller (Avg $/game, prefers 5+ games so everyone has a shot)
@@ -406,6 +422,7 @@ export function buildFamilyAchievements(
             avatarUrl: m.avatarUrl,
             gameName: top.name,
             price: top.rawPrice,
+            game: trophyGame(top),
           }
         : null;
     })
@@ -419,12 +436,12 @@ export function buildFamilyAchievements(
       // Every hour counts here, in free and unshareable games too, like on their Steam profile.
       const games = [...(lib?.games ?? []), ...(lib?.freeGamesPlayed ?? [])];
       let totalMins = 0;
-      let topGame: { name: string; mins: number } | null = null;
+      let topGame: { name: string; mins: number; game: TrophyGame } | null = null;
       for (const g of games) {
         const mins = g.playtimeMinutes ?? 0;
         totalMins += mins;
         if (!topGame || mins > topGame.mins) {
-          topGame = { name: g.name, mins };
+          topGame = { name: g.name, mins, game: trophyGame(g) };
         }
       }
       return {
@@ -434,6 +451,7 @@ export function buildFamilyAchievements(
         avatarUrl: m.avatarUrl,
         totalHours: Math.round((totalMins / 60) * 10) / 10,
         topGameName: topGame?.name ?? "",
+        topGame: topGame?.game,
         topGameHours: topGame ? Math.round((topGame.mins / 60) * 10) / 10 : 0,
       };
     });
@@ -518,13 +536,15 @@ export function buildFamilyAchievements(
         ? toHolder(
             crownJewelData[0],
             formatMoney(crownJewelData[0].price),
-            crownJewelData[0].gameName
+            crownJewelData[0].gameName,
+            crownJewelData[0].game
           )
         : null,
       runnerUp: crownJewelData[1]
         ? {
             name: crownJewelData[1].name,
             statText: `${formatMoney(crownJewelData[1].price)} (${crownJewelData[1].gameName})`,
+            game: crownJewelData[1].game,
           }
         : null,
     },
@@ -578,13 +598,15 @@ export function buildFamilyAchievements(
         ? toHolder(
             oneTrickSorted[0],
             `${oneTrickSorted[0].topGameHours.toLocaleString()}h`,
-            oneTrickSorted[0].topGameName
+            oneTrickSorted[0].topGameName,
+            oneTrickSorted[0].topGame
           )
         : null,
       runnerUp: oneTrickSorted[1]
         ? {
             name: oneTrickSorted[1].name,
             statText: `${oneTrickSorted[1].topGameHours.toLocaleString()}h (${oneTrickSorted[1].topGameName})`,
+            game: oneTrickSorted[1].topGame,
           }
         : null,
     },
@@ -727,4 +749,48 @@ export function buildFamilyAchievements(
   );
 
   return { achievements, trophyCounts };
+}
+
+/** A trophy's stat for its card: the number, and what it counts. */
+export function trophyStat(
+  id: string,
+  holder: { statText: string; game?: TrophyGame }
+): { value: string; unit: string } {
+  let text = holder.statText;
+  if (holder.game) text = text.replace(` (${holder.game.name})`, "");
+  text = text.replace("/gm", " a game").replace(/ excl\.$/, " games").replace(/(\d)h$/, "$1 hours").replace(/\.0%$/, "%");
+  if (id === "target-locked") text = `${text.replace(/^-/, "")} behind`;
+  const [, value, unit] = /^(.*\d%?)\s*(.*)$/.exec(text) ?? ["", text, ""];
+  return { value, unit: value === "1" ? unit.replace(/s$/, "") : unit };
+}
+
+/** How wide each card is, in sixths of a line, so rows differ and every row is full. */
+export function trophyRows(count: number): number[] {
+  const spans: number[] = [];
+  let left = count;
+  let threes = false;
+  let pairs = 0;
+  while (left > 0) {
+    // Lines of two and three take turns, and no card is left alone on the last line.
+    const take: number = left === 1 ? 1 : left === 2 || left === 4 || (threes && left !== 3) ? 2 : 3;
+    if (take === 1) spans.push(6);
+    else if (take === 3) spans.push(2, 2, 2);
+    else spans.push(...(pairs++ % 2 === 0 ? [4, 2] : [2, 4]));
+    threes = take === 3;
+    left -= take;
+  }
+  return spans;
+}
+
+/** Rounds won by each side. Rounds that read the same are draws. */
+export function duelScore(
+  rounds: ReadonlyArray<{ a: number; b: number; textA: string; textB: string }>
+): { a: number; b: number; draws: number } {
+  const score = { a: 0, b: 0, draws: 0 };
+  for (const { a, b, textA, textB } of rounds) {
+    if (a === b || textA === textB) score.draws += 1;
+    else if (a > b) score.a += 1;
+    else score.b += 1;
+  }
+  return score;
 }
