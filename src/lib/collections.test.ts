@@ -2,7 +2,7 @@ import { describe, it } from "node:test";
 import assert from "node:assert/strict";
 import type { StoreFacts } from "./collections";
 
-const { buildCollections, cleanCompany, filterCollections, labelInSeries, seriesTitle } = (await import(
+const { buildCollections, cleanCompany, filterCollections, labelInSeries, seriesTitle, sortByWorth } = (await import(
   `./collections${".ts"}`
 )) as typeof import("./collections");
 
@@ -155,6 +155,31 @@ describe("filterCollections", () => {
     assert.equal(out.length, 1);
     assert.equal(out[0].series.length, 1);
     assert.deepEqual(filterCollections(shelves(SOULS), () => false), []);
+  });
+});
+
+describe("sortByWorth", () => {
+  it("puts the most valuable first, but keeps 1, 2, 3 and leaves the one-offs last", () => {
+    const prices: Record<string, number> = { "ELDEN RING": 60, "DARK SOULS™ III": 60, Pricey: 500 };
+    const V = ["Valve"];
+    const out = sortByWorth(
+      shelves([
+        ...SOULS,
+        ["Portal", V, V, [], 1],
+        ["Portal 2", V, V, [], 2],
+        ["Pricey", ["Solo"], ["Solo"], [], 1],
+      ]),
+      (g) => prices[g.name] ?? (g.name.startsWith("Portal") ? 100 : 10)
+    );
+    assert.deepEqual(out.map((s) => s.name), ["Valve", "FromSoftware", null]);
+    assert.deepEqual(
+      out[1].series.map((s) => s.games.map((g) => g.label)),
+      [
+        ["REMASTERED", "II: Scholar of the First Sin", "III"],
+        ["ELDEN RING"],
+        ["Sekiro: Shadows Die Twice - GOTY Edition"],
+      ]
+    );
   });
 });
 

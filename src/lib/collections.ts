@@ -297,3 +297,26 @@ export function filterCollections<G>(
     }))
     .filter((studio) => studio.series.length > 0);
 }
+
+/**
+ * The most valuable studio first, and inside it the most valuable series, then single games.
+ * Games in a series keep their order, and the studios with one game each stay last.
+ */
+export function sortByWorth<G>(
+  studios: readonly Studio<G>[],
+  priceOf: (game: G) => number
+): Studio<G>[] {
+  const worth = (series: readonly Series<G>[]) =>
+    series.reduce((sum, s) => sum + s.games.reduce((n, x) => n + priceOf(x.game), 0), 0);
+  return studios
+    .map((studio) => ({
+      ...studio,
+      series: [...studio.series].sort(
+        (a, b) => Number(b.name !== null) - Number(a.name !== null) || worth([b]) - worth([a])
+      ),
+    }))
+    .sort(
+      (a, b) =>
+        Number(a.name === null) - Number(b.name === null) || worth(b.series) - worth(a.series)
+    );
+}

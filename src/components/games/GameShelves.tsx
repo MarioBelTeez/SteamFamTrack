@@ -133,15 +133,26 @@ export function GameShelves({
   faces: Map<string, string>;
   formatTotal: (value: number) => string;
 }) {
+  // Two small studios in a row share a line. One without a partner gets the line to itself, so
+  // the order never changes and no gap is left.
+  const half = new Set<number>();
+  const small = (s: Studio<ShelfGame> | undefined) =>
+    Boolean(s?.name) && (s?.series.reduce((n, x) => n + x.games.length, 0) ?? 0) <= 3;
+  for (let i = 0; i < studios.length - 1; i += 1) {
+    if (small(studios[i]) && small(studios[i + 1])) {
+      half.add(i).add(i + 1);
+      i += 1;
+    }
+  }
+
   return (
     <div className="grid grid-cols-1 gap-x-14 gap-y-16 pt-4 xl:grid-cols-2 max-lg:gap-y-14">
-      {studios.map((studio) => {
+      {studios.map((studio, i) => {
         const games = studio.series.flatMap((s) => s.games);
         const worth = games.reduce((sum, g) => sum + g.game.rawPrice, 0);
         const hasTags = studio.series.some((s) => s.name);
         const title = studio.name ?? "One game each";
-        // Biggest studios come first, so the small ones that share a row are always together.
-        const wide = !studio.name || games.length > 3;
+        const wide = !half.has(i);
         return (
           <section key={title} aria-label={title} className={`min-w-0 ${wide ? "xl:col-span-2" : ""}`}>
             <div className="flex flex-wrap items-end justify-between gap-x-8 gap-y-2 border-b-4 border-bt-red pb-3">

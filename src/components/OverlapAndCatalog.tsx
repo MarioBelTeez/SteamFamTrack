@@ -12,7 +12,7 @@ import {
 import { Gamepad2, LayoutGrid, Library, List, Loader2, Search, X } from "lucide-react";
 import { MemberFace } from "@/components/FairShareWall";
 import { GameShelves, useStoreFacts, type ShelfGame } from "@/components/games/GameShelves";
-import { buildCollections, filterCollections, type Studio } from "@/lib/collections";
+import { buildCollections, filterCollections, sortByWorth, type Studio } from "@/lib/collections";
 import { CatalogEntry, FamilyAnalysis, SteamRegion } from "@/lib/types";
 
 interface OverlapAndCatalogProps {
@@ -488,7 +488,7 @@ export function OverlapAndCatalog({ analysis }: OverlapAndCatalogProps) {
 
   const appids = useMemo(() => analysis.catalog.map((e) => e.game.appid), [analysis.catalog]);
   const facts = useStoreFacts(appids, viewMode === "shelves");
-  // Grouped before filtering, so a studio keeps its place whatever is searched for.
+  // Grouped before filtering, so a studio stays one whatever is searched for.
   const collections = useMemo(
     () =>
       facts && facts !== "failed"
@@ -503,7 +503,9 @@ export function OverlapAndCatalog({ analysis }: OverlapAndCatalogProps) {
     const shown = new Set(filteredCatalog.map((e) => e.game.appid));
     let room = visibleCount;
     const out: Studio<ShelfGame>[] = [];
-    for (const studio of filterCollections(collections, (g) => shown.has(g.appid))) {
+    // Sorted after filtering: the order has to match the totals on screen.
+    const matching = filterCollections(collections, (g) => shown.has(g.appid));
+    for (const studio of sortByWorth(matching, (g) => g.rawPrice)) {
       if (room <= 0) break;
       // Only the last, longest shelf is ever cut short.
       const cut = studio.name
@@ -689,7 +691,7 @@ export function OverlapAndCatalog({ analysis }: OverlapAndCatalogProps) {
               value={sortBy}
               onChange={(e) => handleSortChange(e.target.value as SortOption)}
               aria-label="Sort games"
-              // Shelves have their own order: biggest studio first, series by number.
+              // Shelves have their own order: most valuable studio first, series by number.
               hidden={onShelves}
               className="min-h-11 min-w-0 cursor-pointer border border-bt-border bg-bt-surface px-3 font-condensed text-lg font-bold text-white focus:border-bt-red focus:outline-none max-lg:flex-1"
             >
