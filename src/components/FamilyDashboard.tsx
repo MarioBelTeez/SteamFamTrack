@@ -1305,7 +1305,7 @@ export function FamilyDashboard({
       />
 
       {/* Top Command Header */}
-      <header className="max-lg:hidden sticky top-0 z-30 bg-bt-bg/95 backdrop-blur-md border-b border-bt-border">
+      <header className="max-lg:hidden sticky top-0 z-30 bg-bt-bg border-b border-bt-border">
         {/* 2px solid crimson razor stripe */}
         <div className="h-[2px] w-full bg-bt-red" />
 
@@ -1404,7 +1404,7 @@ export function FamilyDashboard({
       </header>
 
       {/* Phone top bar: brand, inbox and one menu button. Everything else lives in sheets. */}
-      <header className="lg:hidden sticky top-0 z-30 bg-bt-bg/95 backdrop-blur-md border-b border-bt-border pt-[env(safe-area-inset-top)]">
+      <header className="lg:hidden sticky top-0 z-30 bg-bt-bg border-b border-bt-border pt-[env(safe-area-inset-top)]">
         <div className="h-[2px] w-full bg-bt-red" />
         <div className="flex h-14 items-center gap-1 pl-3 pr-1.5">
           <Link
