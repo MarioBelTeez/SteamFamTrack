@@ -9,7 +9,7 @@ const GAP = 3;
 /** The same cut on a phone, where the slices are stacked. */
 const PHONE_LEAN = 14;
 /** The red frame around whoever buys next. */
-const FRAME = 7;
+const FRAME = 5;
 
 /** A page-coloured edge around the amounts, so they read on any picture in any theme. */
 const EDGE = [[-3, 0], [3, 0], [0, -3], [0, 3], [-2, -2], [2, -2], [-2, 2], [2, 2]]
@@ -64,52 +64,55 @@ function SkullMark() {
   );
 }
 
-/** A scope locked on whoever buys next. Sits behind their name, centred on it. */
+/** The dial of the scope: 72 fine marks, every sixth one longer, none under the spikes. */
+const DIAL = Array.from({ length: 72 }, (_, i) => i)
+  .filter((i) => i % 18 !== 0)
+  .map((i) => {
+    const a = (i * Math.PI) / 36;
+    const at = (radius: number) =>
+      `${(82 + radius * Math.cos(a)).toFixed(1)} ${(82 + radius * Math.sin(a)).toFixed(1)}`;
+    return `M${at(61)}L${at(i % 6 === 0 ? 56 : 59)}`;
+  })
+  .join("");
+
+/** A rifle scope on the name of whoever buys next: fine lines, heavy only at the outside. */
 function Scope() {
-  const ring = [18, 108, 198, 288].map((from) => {
-    const at = (deg: number) => {
-      const a = (deg * Math.PI) / 180;
-      return `${(70 + 54 * Math.sin(a)).toFixed(2)} ${(70 - 54 * Math.cos(a)).toFixed(2)}`;
-    };
-    return `M${at(from)}A54 54 0 0 1 ${at(from + 54)}`;
-  });
-  const arcs = ring.join("");
-  const ticks = "M70 0V28M70 112V140M12 70H22M118 70H128";
   return (
     <svg
       aria-hidden="true"
-      viewBox="0 0 140 140"
+      viewBox="0 0 164 164"
       fill="none"
-      className="pointer-events-none absolute left-1/2 top-1/2 h-[140px] w-[140px] max-w-none -translate-x-1/2 -translate-y-1/2"
+      className="pointer-events-none absolute left-1/2 top-1/2 h-[124px] w-[124px] max-w-none -translate-x-1/2 -translate-y-1/2 stroke-bt-red xl:h-[164px] xl:w-[164px]"
     >
-      {/* A page-coloured edge first, so the red reads on top of a picture too. */}
-      {(["stroke-bt-bg", "stroke-bt-red"] as const).map((colour, layer) => (
-        <g key={colour} className={colour} strokeWidth={layer === 0 ? 10 : 5}>
-          <path
-            d={arcs}
-            className="origin-center transition-transform duration-300 ease-out group-hover:rotate-90 group-hover:scale-95 group-focus-visible:rotate-90 group-focus-visible:scale-95 motion-reduce:transition-none"
-          />
-          <path d={ticks} />
-        </g>
-      ))}
+      <circle cx="82" cy="82" r="66" strokeWidth="2" />
+      <circle cx="82" cy="82" r="61" strokeWidth="0.75" />
+      <path
+        d={DIAL}
+        className="origin-center transition-transform duration-300 ease-out group-hover:rotate-60 group-focus-visible:rotate-60 motion-reduce:transition-none"
+      />
+      <path d="M82 21V46M78 30h8M78 37h8M78 44h8M82 143V118M78 134h8M78 127h8M78 120h8" />
+      <path
+        className="origin-center fill-bt-red stroke-none transition-transform duration-300 ease-out group-hover:scale-94 group-focus-visible:scale-94 motion-reduce:transition-none"
+        d="M79.5 2h5L82 27ZM79.5 162h5L82 137ZM8 79.5v5L27 82ZM156 79.5v5L137 82Z"
+      />
     </svg>
   );
 }
 
-/** The same lock on a phone, where the slices are too low for a ring: corners and side ticks. */
+/** The same lock on a phone, where the slices are too low for a ring: fine corners and spikes. */
 function TargetLock() {
   return (
     <span aria-hidden="true" className="pointer-events-none absolute -inset-1">
       {[
-        "left-0 top-0 h-4 w-5 border-l-4 border-t-4",
-        "right-0 top-0 h-4 w-5 border-r-4 border-t-4",
-        "bottom-0 left-0 h-4 w-5 border-b-4 border-l-4",
-        "bottom-0 right-0 h-4 w-5 border-b-4 border-r-4",
-        "-left-1.5 top-1/2 w-3 -translate-y-1/2 border-t-4",
-        "-right-1.5 top-1/2 w-3 -translate-y-1/2 border-t-4",
-      ].map((place) => (
-        <span key={place} className={`absolute border-bt-red ${place}`} />
+        "left-0 top-0 border-l-2 border-t-2",
+        "right-0 top-0 border-r-2 border-t-2",
+        "bottom-0 left-0 border-b-2 border-l-2",
+        "bottom-0 right-0 border-b-2 border-r-2",
+      ].map((corner) => (
+        <span key={corner} className={`absolute h-3.5 w-3.5 border-bt-red ${corner}`} />
       ))}
+      <span className="absolute -left-1 top-1/2 h-1.5 w-3 -translate-y-1/2 bg-bt-red [clip-path:polygon(0_0,100%_50%,0_100%)]" />
+      <span className="absolute -right-1 top-1/2 h-1.5 w-3 -translate-y-1/2 bg-bt-red [clip-path:polygon(100%_0,0_50%,100%_100%)]" />
     </span>
   );
 }
@@ -187,7 +190,7 @@ export function FairShareWall({
         <strong className="font-semibold tabular-nums text-bt-ink">{shortMoney(average)}</strong> each.
       </p>
 
-      <div className={`flex max-md:hidden ${slices.some((s) => s.isNext) ? "pb-9" : ""}`}>
+      <div className={`flex max-md:hidden ${slices.some((s) => s.isNext) ? "pb-12" : ""}`}>
         {slices.map(({ member, isNext, carries, picked, share, money, gap, skull }, index) => (
           <button
             key={member.memberId}
@@ -235,12 +238,12 @@ export function FairShareWall({
             {/* mt-auto: the amounts differ in size, the names still share one line. */}
             {isNext && <span className="block h-12 shrink-0" />}
             <span
-              className="relative mt-auto block w-fit max-w-full pt-4"
+              className={`relative mt-auto block w-fit max-w-full pt-4 ${isNext ? "text-center" : ""}`}
               style={isNext ? { paddingTop: 0, textShadow: EDGE } : undefined}
             >
               {isNext && <Scope />}
               <span
-                className="relative block max-w-full pr-1 font-condensed font-bold text-white"
+                className="relative block max-w-full font-condensed font-bold text-white"
                 // Long names shrink to fit a thin slice before they get cut off.
                 style={{
                   fontSize: `clamp(1rem, calc((100cqw - 4px) / ${(
@@ -250,7 +253,7 @@ export function FairShareWall({
               >
                 <span
                   className={`block truncate leading-9 decoration-bt-red decoration-[3px] underline-offset-[5px] ${
-                    picked ? "underline" : "group-hover:underline"
+                    isNext ? "" : picked ? "underline" : "group-hover:underline"
                   }`}
                 >
                   {member.name}
@@ -331,7 +334,7 @@ export function FairShareWall({
       <div className="mt-5 flex flex-wrap gap-x-7 gap-y-2 font-sans text-base text-bt-muted">
         {slices.some((s) => s.isNext) && (
           <p className="flex items-center gap-2">
-            <Crosshair aria-hidden="true" strokeWidth={2.5} className="h-5 w-5 shrink-0 text-bt-red" />
+            <Crosshair aria-hidden="true" strokeWidth={1.75} className="h-5 w-5 shrink-0 text-bt-red" />
             Buys next
           </p>
         )}
