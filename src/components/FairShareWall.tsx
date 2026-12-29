@@ -64,12 +64,53 @@ function SkullMark() {
   );
 }
 
-function NextMark() {
+/** A scope locked on whoever buys next. Sits behind their name, centred on it. */
+function Scope() {
+  const ring = [18, 108, 198, 288].map((from) => {
+    const at = (deg: number) => {
+      const a = (deg * Math.PI) / 180;
+      return `${(70 + 54 * Math.sin(a)).toFixed(2)} ${(70 - 54 * Math.cos(a)).toFixed(2)}`;
+    };
+    return `M${at(from)}A54 54 0 0 1 ${at(from + 54)}`;
+  });
+  const arcs = ring.join("");
+  const ticks = "M70 0V28M70 112V140M12 70H22M118 70H128";
   return (
-    <>
-      <Crosshair aria-hidden="true" strokeWidth={2.5} className="h-5 w-5 shrink-0 text-bt-red" />
-      <span className="sr-only">, buys next, </span>
-    </>
+    <svg
+      aria-hidden="true"
+      viewBox="0 0 140 140"
+      fill="none"
+      className="pointer-events-none absolute left-1/2 top-1/2 h-[140px] w-[140px] max-w-none -translate-x-1/2 -translate-y-1/2"
+    >
+      {/* A page-coloured edge first, so the red reads on top of a picture too. */}
+      {(["stroke-bt-bg", "stroke-bt-red"] as const).map((colour, layer) => (
+        <g key={colour} className={colour} strokeWidth={layer === 0 ? 10 : 5}>
+          <path
+            d={arcs}
+            className="origin-center transition-transform duration-300 ease-out group-hover:rotate-90 group-hover:scale-95 group-focus-visible:rotate-90 group-focus-visible:scale-95 motion-reduce:transition-none"
+          />
+          <path d={ticks} />
+        </g>
+      ))}
+    </svg>
+  );
+}
+
+/** The same lock on a phone, where the slices are too low for a ring: corners and side ticks. */
+function TargetLock() {
+  return (
+    <span aria-hidden="true" className="pointer-events-none absolute -inset-1">
+      {[
+        "left-0 top-0 h-4 w-5 border-l-4 border-t-4",
+        "right-0 top-0 h-4 w-5 border-r-4 border-t-4",
+        "bottom-0 left-0 h-4 w-5 border-b-4 border-l-4",
+        "bottom-0 right-0 h-4 w-5 border-b-4 border-r-4",
+        "-left-1.5 top-1/2 w-3 -translate-y-1/2 border-t-4",
+        "-right-1.5 top-1/2 w-3 -translate-y-1/2 border-t-4",
+      ].map((place) => (
+        <span key={place} className={`absolute border-bt-red ${place}`} />
+      ))}
+    </span>
   );
 }
 
@@ -146,7 +187,7 @@ export function FairShareWall({
         <strong className="font-semibold tabular-nums text-bt-ink">{shortMoney(average)}</strong> each.
       </p>
 
-      <div className="flex max-md:hidden">
+      <div className={`flex max-md:hidden ${slices.some((s) => s.isNext) ? "pb-9" : ""}`}>
         {slices.map(({ member, isNext, carries, picked, share, money, gap, skull }, index) => (
           <button
             key={member.memberId}
@@ -192,32 +233,38 @@ export function FairShareWall({
               {money}
             </span>
             {/* mt-auto: the amounts differ in size, the names still share one line. */}
+            {isNext && <span className="block h-12 shrink-0" />}
             <span
-              className="mt-auto block max-w-full pr-1 pt-4 font-condensed font-bold text-white"
-              // Long names shrink to fit a thin slice before they get cut off.
-              style={{
-                fontSize: `clamp(1rem, calc((100cqw - 4px) / ${(
-                  Math.max(member.name.length, 1) * 0.48
-                ).toFixed(2)}), 1.5rem)`,
-              }}
+              className="relative mt-auto block w-fit max-w-full pt-4"
+              style={isNext ? { paddingTop: 0, textShadow: EDGE } : undefined}
             >
-              {isNext && <Crosshair aria-hidden="true" strokeWidth={2.5} className="h-7 w-7 text-bt-red" />}
+              {isNext && <Scope />}
               <span
-                className={`block truncate leading-9 decoration-bt-red decoration-[3px] underline-offset-[5px] ${
-                  picked ? "underline" : "group-hover:underline"
+                className="relative block max-w-full pr-1 font-condensed font-bold text-white"
+                // Long names shrink to fit a thin slice before they get cut off.
+                style={{
+                  fontSize: `clamp(1rem, calc((100cqw - 4px) / ${(
+                    Math.max(member.name.length, 1) * 0.48
+                  ).toFixed(2)}), 1.5rem)`,
+                }}
+              >
+                <span
+                  className={`block truncate leading-9 decoration-bt-red decoration-[3px] underline-offset-[5px] ${
+                    picked ? "underline" : "group-hover:underline"
+                  }`}
+                >
+                  {member.name}
+                </span>
+                {isNext && <span className="sr-only">, buys next, </span>}
+                {skull && <span className="sr-only">, under 15% of the family, </span>}
+              </span>
+              <span
+                className={`relative block whitespace-nowrap font-condensed text-lg font-bold leading-tight tabular-nums xl:text-xl ${
+                  isNext ? "text-bt-red" : "text-bt-muted"
                 }`}
               >
-                {member.name}
+                {gap}
               </span>
-              {isNext && <span className="sr-only">, buys next, </span>}
-              {skull && <span className="sr-only">, under 15% of the family, </span>}
-            </span>
-            <span
-              className={`block whitespace-nowrap font-condensed text-lg font-bold leading-tight tabular-nums xl:text-xl ${
-                isNext ? "text-bt-red" : "text-bt-muted"
-              }`}
-            >
-              {gap}
             </span>
           </button>
         ))}
@@ -250,22 +297,23 @@ export function FairShareWall({
             </span>
             <span className="absolute inset-x-0 bottom-4 flex items-end justify-between gap-3 pr-3">
               <span
-                className={`min-w-0 border-l-4 bg-bt-bg py-1 pl-2.5 pr-3 font-condensed font-bold leading-tight ${
-                  picked ? "border-bt-red" : "border-bt-bg"
+                className={`relative min-w-0 font-condensed font-bold leading-tight ${
+                  isNext ? "ml-5" : `border-l-4 ${picked ? "border-bt-red" : "border-bt-bg"}`
                 }`}
               >
-                <span className="flex items-center gap-1.5 text-xl text-white">
-                  <span className="min-w-0 truncate">{member.name}</span>
-                  {isNext && <NextMark />}
+                <span className="relative block bg-bt-bg py-1 pl-2.5 pr-3">
+                  <span className="block truncate text-xl text-white">{member.name}</span>
+                  {isNext && <span className="sr-only">, buys next, </span>}
+                  <span
+                    className={`flex items-center gap-1.5 text-lg leading-tight tabular-nums ${
+                      isNext ? "text-bt-red" : "text-bt-muted"
+                    }`}
+                  >
+                    {gap}
+                    {skull && <SkullMark />}
+                  </span>
                 </span>
-                <span
-                  className={`flex items-center gap-1.5 text-lg leading-tight tabular-nums ${
-                    isNext ? "text-bt-red" : "text-bt-muted"
-                  }`}
-                >
-                  {gap}
-                  {skull && <SkullMark />}
-                </span>
+                {isNext && <TargetLock />}
               </span>
               <span
                 className={`shrink-0 -rotate-3 font-display leading-none tabular-nums text-bt-ink ${
