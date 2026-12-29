@@ -135,7 +135,7 @@ function LadderRow({
         ? above.powerScore === entry.powerScore
           ? `Level with ${above.name}`
           : `${points(above.powerScore - entry.powerScore)} behind ${above.name}`
-        : null,
+        : `Number ${rank} of everyone`,
   ].filter(Boolean);
 
   return (
@@ -452,7 +452,13 @@ export function FamilyLeaderboard({
               id="ladder-title"
               className="origin-left -rotate-2 lg:mt-10 text-balance break-words font-display text-[clamp(3rem,6vw,7rem)] leading-[0.88] text-white"
             >
-              {ladder[0] ? `${ladder[0].name} is on top` : "Nobody here yet"}
+              {!ladder[0]
+                ? "Nobody here yet"
+                : roleFilter === "ACTIVE"
+                  ? `${ladder[0].name} leads the family`
+                  : roleFilter === "WAITLIST"
+                    ? `${ladder[0].name} leads the waitlist`
+                    : `${ladder[0].name} is on top`}
             </h3>
             <p className="mt-5 max-w-[60ch] font-sans text-lg leading-relaxed text-bt-muted max-lg:mt-3">
               Power is what your library is worth in dollars, plus 5 points for every game only you
@@ -656,6 +662,8 @@ export function FamilyLeaderboard({
                   Points: {entry.powerBreakdown.valuePoints} for value,{" "}
                   {entry.powerBreakdown.exclusivePoints} for only theirs,{" "}
                   {entry.powerBreakdown.volumePoints} for size.
+                  {entry.badges.length > 0 &&
+                    ` Badges: ${entry.badges.map((b) => b.label).join(", ")}.`}
                 </p>
               </li>
             ))}

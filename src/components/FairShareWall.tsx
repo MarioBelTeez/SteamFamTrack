@@ -83,6 +83,7 @@ export function FairShareWall({
 
   return (
     <>
+      <p className="sr-only max-md:hidden">An equal share is {shortMoney(average)} each.</p>
       <div className="relative max-md:hidden">
         <div
           className="grid gap-x-3 pl-28 lg:gap-x-5"
@@ -140,6 +141,7 @@ export function FairShareWall({
                 }`}
               >
                 {gapText(delta)}
+                {skull && <span className="sr-only">, under 15% of the family</span>}
               </span>
             </button>
           ))}
@@ -183,6 +185,7 @@ export function FairShareWall({
                     }`}
                   >
                     {gapText(delta)}
+                    {skull && <span className="sr-only">, under 15% of the family</span>}
                   </span>
                 </span>
                 <span aria-hidden="true" className="relative mt-2 block h-9">
@@ -209,6 +212,12 @@ export function FairShareWall({
           ))}
         </ul>
       </div>
+      {people.some((p) => p.skull) && (
+        <p className="mt-5 flex items-center gap-2 font-sans text-base text-bt-muted">
+          <Skull aria-hidden="true" className="h-5 w-5 shrink-0 text-bt-red" />
+          Under 15% of the family
+        </p>
+      )}
     </>
   );
 }

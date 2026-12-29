@@ -134,7 +134,9 @@ export function ContributionBoard({ analysis, buyHref, onBuyClick }: Contributio
                 ? `${upNext.name} buys next`
                 : members.length > 1
                   ? "Everyone is even"
-                  : "One library so far"}
+                  : members.length === 1
+                    ? "One library so far"
+                    : "Nobody here yet"}
             </h3>
             <p className="mt-6 max-w-[46ch] font-sans text-xl leading-snug text-bt-on-accent max-lg:mt-4 max-lg:text-lg">
               {upNext

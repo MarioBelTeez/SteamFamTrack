@@ -148,7 +148,7 @@ interface DealCardProps {
 const list = (names: string[]) =>
   names.length < 3
     ? names.join(" and ")
-    : `${names.slice(0, 2).join(", ")} and ${names.length - 2} more`;
+    : `${names.slice(0, -1).join(", ")} and ${names[names.length - 1]}`;
 
 /** One game to buy: picture on top on a computer, picture on the left on a phone. */
 export function DealCard({

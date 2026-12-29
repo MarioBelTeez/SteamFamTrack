@@ -208,8 +208,7 @@ const OverlapMatrix = memo(function OverlapMatrix({
                     <td
                       key={col.memberId}
                       onMouseEnter={() => setHovered({ rowId: row.memberId, colId: col.memberId })}
-                      onClick={() => setHovered({ rowId: row.memberId, colId: col.memberId })}
-                      className={`h-14 p-0 text-center font-condensed text-xl font-bold tabular-nums max-lg:text-lg ${
+                      className={`p-0 text-center font-condensed text-xl font-bold tabular-nums max-lg:text-lg ${
                         own
                           ? "bg-bt-elevated text-bt-muted"
                           : count === 0
@@ -222,7 +221,19 @@ const OverlapMatrix = memo(function OverlapMatrix({
                           : undefined
                       }
                     >
-                      {count}
+                      <button
+                        type="button"
+                        onClick={() => setHovered({ rowId: row.memberId, colId: col.memberId })}
+                        onFocus={() => setHovered({ rowId: row.memberId, colId: col.memberId })}
+                        aria-label={
+                          own
+                            ? `${row.name} has ${count} games to share`
+                            : `${row.name} and ${col.name} both own ${count}`
+                        }
+                        className={`h-14 w-full cursor-pointer ${focus}`}
+                      >
+                        {count}
+                      </button>
                     </td>
                   );
                 })}
@@ -251,9 +262,10 @@ interface CatalogCardProps {
 }
 
 function ownershipText(entry: CatalogEntry): string {
+  const names = entry.ownerNames;
   const who = entry.isExclusive
-    ? `Only ${entry.ownerNames[0] ?? "one person"}`
-    : `${entry.ownerNames.length} own it`;
+    ? `Only ${names[0] ?? "one person"}`
+    : `${names.slice(0, -1).join(", ")} and ${names[names.length - 1]}`;
   return entry.game.familySharingExcluded ? `${who}, can't be shared` : who;
 }
 
@@ -588,7 +600,7 @@ export function OverlapAndCatalog({ analysis }: OverlapAndCatalogProps) {
         <div
           role="group"
           aria-label="Whose games"
-          className="mt-6 flex flex-wrap gap-x-6 gap-y-3 max-lg:gap-x-3"
+          className="mt-6 flex flex-wrap gap-x-6 gap-y-3 max-lg:grid max-lg:grid-cols-3 max-lg:gap-x-3 sm:max-lg:grid-cols-6"
         >
           {analysis.members.map((m) => {
             const selected = effectiveMemberFilter === m.memberId;
@@ -598,7 +610,7 @@ export function OverlapAndCatalog({ analysis }: OverlapAndCatalogProps) {
                 type="button"
                 onClick={() => handleToggleMemberFilter(m.memberId)}
                 aria-pressed={selected}
-                className={`group flex min-h-14 min-w-0 max-w-full cursor-pointer items-center gap-3 text-left transition-opacity ${focus} ${
+                className={`group flex min-h-14 min-w-0 max-w-full cursor-pointer items-center gap-3 text-left transition-opacity max-lg:flex-col max-lg:items-start max-lg:gap-1.5 ${focus} ${
                   effectiveMemberFilter !== "all" && !selected ? "opacity-60 hover:opacity-100" : ""
                 }`}
               >
@@ -609,7 +621,7 @@ export function OverlapAndCatalog({ analysis }: OverlapAndCatalogProps) {
                     selected ? "-rotate-3 shadow-[5px_5px_0_var(--bt-red)]" : ""
                   }`}
                 />
-                <span className="min-w-0 max-lg:sr-only">
+                <span className="min-w-0 max-lg:w-full">
                   <span className="block max-w-[14ch] truncate font-condensed text-lg font-bold leading-tight text-white">
                     {m.name}
                   </span>

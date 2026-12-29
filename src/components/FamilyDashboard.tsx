@@ -1138,6 +1138,8 @@ export function FamilyDashboard({
         <div>
           <p className="font-condensed text-xl font-bold text-white">
             {members.length} of {MAX_FAMILY_SEATS} seats taken
+            {activeLockedSlots(lockedSlots).length > 0 &&
+              `, ${activeLockedSlots(lockedSlots).length} locked`}
           </p>
           <div aria-hidden="true" className="mt-2 grid grid-cols-6 gap-1">
             {Array.from({ length: MAX_FAMILY_SEATS }, (_, idx) => (
