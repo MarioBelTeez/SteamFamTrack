@@ -9,9 +9,10 @@ import {
   useRef,
   useState,
 } from "react";
-import { Gamepad2, LayoutGrid, List, Search, X } from "lucide-react";
+import { Gamepad2, LayoutGrid, Library, List, Loader2, Search, X } from "lucide-react";
 import { MemberFace } from "@/components/FairShareWall";
-import { PHONE_MEDIA_QUERY } from "@/components/useIsPhone";
+import { GameShelves, useStoreFacts, type ShelfGame } from "@/components/games/GameShelves";
+import { buildCollections, filterCollections, type Studio } from "@/lib/collections";
 import { CatalogEntry, FamilyAnalysis, SteamRegion } from "@/lib/types";
 
 interface OverlapAndCatalogProps {
@@ -20,7 +21,7 @@ interface OverlapAndCatalogProps {
 
 type OwnershipFilter = "all" | "exclusive" | "shared" | "excluded";
 type SortOption = "price-desc" | "title-asc" | "shared-desc";
-type ViewMode = "grid" | "list";
+type ViewMode = "shelves" | "grid" | "list";
 
 const PAGE_SIZE = 24;
 
@@ -389,12 +390,7 @@ export function OverlapAndCatalog({ analysis }: OverlapAndCatalogProps) {
   const [filter, setFilter] = useState<OwnershipFilter>("all");
   const [memberFilter, setMemberFilter] = useState<string>("all");
   const [sortBy, setSortBy] = useState<SortOption>("price-desc");
-  // Phones start on the compact list; the art grid is one card per screen there.
-  const [viewMode, setViewMode] = useState<ViewMode>(() =>
-    typeof window !== "undefined" && window.matchMedia(PHONE_MEDIA_QUERY).matches
-      ? "list"
-      : "grid"
-  );
+  const [viewMode, setViewMode] = useState<ViewMode>("shelves");
   const [visibleCount, setVisibleCount] = useState<number>(PAGE_SIZE);
 
   const sym = analysis.currencySymbol;
@@ -490,6 +486,36 @@ export function OverlapAndCatalog({ analysis }: OverlapAndCatalogProps) {
     [filteredCatalog, visibleCount]
   );
 
+  const appids = useMemo(() => analysis.catalog.map((e) => e.game.appid), [analysis.catalog]);
+  const facts = useStoreFacts(appids, viewMode === "shelves");
+  // Grouped before filtering, so a studio keeps its place whatever is searched for.
+  const collections = useMemo(
+    () =>
+      facts && facts !== "failed"
+        ? buildCollections(
+            analysis.catalog.map((entry): ShelfGame => ({ ...entry.game, entry })),
+            facts
+          )
+        : [],
+    [analysis.catalog, facts]
+  );
+  const shelves = useMemo(() => {
+    const shown = new Set(filteredCatalog.map((e) => e.game.appid));
+    let room = visibleCount;
+    const out: Studio<ShelfGame>[] = [];
+    for (const studio of filterCollections(collections, (g) => shown.has(g.appid))) {
+      if (room <= 0) break;
+      // Only the last, longest shelf is ever cut short.
+      const cut = studio.name
+        ? studio
+        : { ...studio, series: studio.series.slice(0, Math.max(room, 1)) };
+      out.push(cut);
+      room -= cut.series.reduce((n, x) => n + x.games.length, 0);
+    }
+    return out;
+  }, [collections, filteredCatalog, visibleCount]);
+  const onShelves = viewMode === "shelves" && facts !== "failed";
+
   const loadMoreRef = useRef<HTMLDivElement | null>(null);
 
   useEffect(() => {
@@ -552,7 +578,10 @@ export function OverlapAndCatalog({ analysis }: OverlapAndCatalogProps) {
       : []),
   ];
 
-  const left = filteredCatalog.length - visibleCount;
+  const shownCount = onShelves
+    ? shelves.reduce((n, st) => n + st.series.reduce((m, x) => m + x.games.length, 0), 0)
+    : visibleCatalog.length;
+  const left = onShelves && !facts ? 0 : filteredCatalog.length - shownCount;
   const cardProps = {
     sym,
     region: analysis.region,
@@ -660,6 +689,8 @@ export function OverlapAndCatalog({ analysis }: OverlapAndCatalogProps) {
               value={sortBy}
               onChange={(e) => handleSortChange(e.target.value as SortOption)}
               aria-label="Sort games"
+              // Shelves have their own order: biggest studio first, series by number.
+              hidden={onShelves}
               className="min-h-11 min-w-0 cursor-pointer border border-bt-border bg-bt-surface px-3 font-condensed text-lg font-bold text-white focus:border-bt-red focus:outline-none max-lg:flex-1"
             >
               <option value="price-desc">Priciest first</option>
@@ -669,6 +700,7 @@ export function OverlapAndCatalog({ analysis }: OverlapAndCatalogProps) {
             <div role="group" aria-label="View" className="flex border border-bt-border">
               {(
                 [
+                  ["shelves", "Collections", Library],
                   ["grid", "Pictures", LayoutGrid],
                   ["list", "List", List],
                 ] as const
@@ -676,17 +708,19 @@ export function OverlapAndCatalog({ analysis }: OverlapAndCatalogProps) {
                 <button
                   key={mode}
                   type="button"
-                  onClick={() => setViewMode(mode)}
-                  aria-label={label}
-                  title={label}
+                  onClick={() => {
+                    setViewMode(mode);
+                    setVisibleCount(PAGE_SIZE);
+                  }}
                   aria-pressed={viewMode === mode}
-                  className={`inline-flex h-11 w-11 cursor-pointer items-center justify-center transition-colors ${focus} ${
+                  className={`inline-flex min-h-11 cursor-pointer items-center justify-center gap-2 px-4 font-condensed text-lg font-bold transition-colors max-lg:px-3 ${focus} ${
                     viewMode === mode
                       ? "bg-bt-red text-bt-on-accent"
                       : "text-bt-muted hover:text-white"
                   }`}
                 >
-                  <Icon className="h-5 w-5" aria-hidden="true" />
+                  <Icon className="h-5 w-5 max-sm:hidden" aria-hidden="true" />
+                  {label}
                 </button>
               ))}
             </div>
@@ -726,7 +760,21 @@ export function OverlapAndCatalog({ analysis }: OverlapAndCatalogProps) {
                 : "Once a member's Steam library is public, their games show up here."}
             </p>
           </div>
-        ) : viewMode === "grid" ? (
+        ) : onShelves ? (
+          facts ? (
+            <GameShelves
+              studios={shelves}
+              facts={facts}
+              faces={faces}
+              formatTotal={formatTotal}
+            />
+          ) : (
+            <p role="status" className="flex items-center gap-3 py-10 font-sans text-lg text-bt-muted">
+              <Loader2 className="h-6 w-6 animate-spin text-bt-red" aria-hidden="true" />
+              Putting the games on their shelves.
+            </p>
+          )
+        ) : viewMode !== "list" ? (
           <div className="grid grid-cols-1 gap-x-6 gap-y-8 sm:grid-cols-2 lg:grid-cols-3 2xl:grid-cols-4">
             {visibleCatalog.map((entry) => (
               <CatalogGridCard key={entry.game.appid} entry={entry} {...cardProps} />
@@ -746,7 +794,7 @@ export function OverlapAndCatalog({ analysis }: OverlapAndCatalogProps) {
             className="mt-8 flex flex-wrap items-center justify-between gap-x-6 gap-y-3"
           >
             <span className="font-sans text-lg tabular-nums text-bt-muted">
-              {visibleCatalog.length} of {filteredCatalog.length} shown
+              {shownCount} of {filteredCatalog.length} shown
             </span>
             <div className="flex flex-wrap items-center gap-3">
               <button
