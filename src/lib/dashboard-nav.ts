@@ -37,3 +37,34 @@ export const NAV_GROUPS: NavGroup[] = [
 export function groupOfTab(tab: TabId): NavGroup {
   return NAV_GROUPS.find((group) => group.tabs.includes(tab)) ?? NAV_GROUPS[0];
 }
+
+/** What comes after the site (or after `/f/<slug>`) for each page. */
+export const TAB_SECTIONS: Record<TabId, string> = {
+  board: "family",
+  history: "family/changes",
+  overlap: "games",
+  checker: "buy",
+  leaderboard: "ranking",
+  simulator: "swap",
+  themes: "themes",
+};
+
+/** The page for the address parts after the family, or null when there is none. */
+export function tabFromSection(section: readonly string[] = []): TabId | null {
+  const key = section.join("/");
+  if (key === "") return "board";
+  const match = Object.entries(TAB_SECTIONS).find(([, value]) => value === key);
+  return match ? (match[0] as TabId) : null;
+}
+
+/** The address of a page; a family opened at `/f/<slug>` keeps that in front. */
+export function pathForTab(tab: TabId, slug?: string): string {
+  if (!slug) return `/${TAB_SECTIONS[tab]}`;
+  const base = `/f/${encodeURIComponent(slug)}`;
+  return tab === "board" ? base : `${base}/${TAB_SECTIONS[tab]}`;
+}
+
+export function tabFromPath(pathname: string): TabId | null {
+  const parts = pathname.split("/").filter(Boolean);
+  return tabFromSection(parts[0] === "f" ? parts.slice(2) : parts);
+}

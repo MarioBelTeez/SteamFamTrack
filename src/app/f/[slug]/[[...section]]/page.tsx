@@ -8,14 +8,17 @@ import {
   getSteamUserFromCookies,
   loadFamilyRecord,
 } from "@/lib/family-access";
+import { pathForTab, tabFromSection } from "@/lib/dashboard-nav";
 import { getSteamFamDb, hasSupabaseConfig } from "@/lib/supabase";
 
 interface PageProps {
-  params: Promise<{ slug: string }>;
+  params: Promise<{ slug: string; section?: string[] }>;
 }
 
 async function SavedFamilyContent({ params }: PageProps) {
-  const { slug } = await params;
+  const { slug, section } = await params;
+  const tab = tabFromSection(section);
+  if (!tab) notFound();
   const [user, db] = await Promise.all([
     getSteamUserFromCookies(),
     Promise.resolve(getSteamFamDb()),
@@ -72,7 +75,7 @@ async function SavedFamilyContent({ params }: PageProps) {
             ) : (
               <div className="flex flex-col gap-3 pt-1">
                 <a
-                  href="/api/auth/steam"
+                  href={`/api/auth/steam?returnTo=${encodeURIComponent(pathForTab(tab, slug))}`}
                   className="p5-btn inline-flex items-center justify-center gap-2 bg-bt-red hover:bg-bt-red-hover text-white font-display uppercase tracking-wider text-sm px-5 py-3"
                 >
                   <LogIn className="h-4 w-4" />
@@ -98,6 +101,7 @@ async function SavedFamilyContent({ params }: PageProps) {
   return (
     <FamilyDashboard
       initialFamily={family}
+      initialTab={tab}
       initialHasApiKey={hasApiKey}
       initialHasDatabase={hasDatabase}
     />

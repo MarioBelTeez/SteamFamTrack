@@ -223,13 +223,11 @@ export function InboxBell({
         aria-haspopup="dialog"
         aria-label={unread > 0 ? `Inbox, ${unread} unread` : "Inbox"}
         title="Inbox"
-        className={`cursor-pointer max-lg:min-h-11 relative inline-flex items-center text-bt-muted hover:text-bt-red transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-bt-red ${
-          phone ? "h-11 w-11 justify-center" : ""
-        }`}
+        className="cursor-pointer relative inline-flex h-11 w-11 items-center justify-center text-bt-muted hover:text-bt-red transition-colors focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-bt-red"
       >
-        <Bell className={phone ? "h-5 w-5" : "h-4 w-4"} />
+        <Bell className="h-5 w-5" />
         {unread > 0 && (
-          <span className={`absolute ${phone ? "right-1.5 top-1.5" : "-right-2 -top-2"} min-w-4 bg-bt-red px-1 text-center font-sans text-[11px] font-bold leading-4 text-[#FFFFFF]`}>
+          <span className="absolute right-1.5 top-1.5 min-w-4 bg-bt-red px-1 text-center font-sans text-[11px] font-bold leading-4 text-[#FFFFFF]">
             {unread > 9 ? "9+" : unread}
           </span>
         )}

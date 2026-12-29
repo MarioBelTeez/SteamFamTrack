@@ -42,18 +42,21 @@ import { InboxBell } from "@/components/InboxBell";
 import { UnconfirmedSeatsNotice } from "@/components/UnconfirmedSeatsNotice";
 import { SwapSimulator } from "@/components/SwapSimulator";
 import { PhoneSheet } from "@/components/PhoneSheet";
+import { ProfilePanel } from "@/components/ProfilePanel";
+import { SideDrawer } from "@/components/SideDrawer";
 import { useIsPhone } from "@/components/useIsPhone";
 import {
-  HeaderThemeSwitcher,
   ThemeGalleryTab,
-  ThemeSwatchList,
   syncThemeAcrossApp,
 } from "@/components/ThemePicker";
+import { soloStats } from "@/lib/solo-stats";
 import { isValidThemeId, type ThemeId } from "@/lib/themes";
 import {
   NAV_GROUPS,
   TAB_LABELS,
   groupOfTab,
+  pathForTab,
+  tabFromPath,
   type NavGroup,
   type NavGroupId,
   type TabId,
@@ -87,7 +90,6 @@ import {
   Loader2,
   Lock,
   LogIn,
-  LogOut,
   Menu,
   MoreHorizontal,
   Palette,
@@ -96,10 +98,8 @@ import {
   Save,
   Search,
   ShoppingCart,
-  Sparkles,
   Trash2,
   Trophy,
-  Unlink,
   Users,
   Check,
   Globe,
@@ -183,17 +183,20 @@ interface MeFamiliesResponse {
 
 interface FamilyDashboardProps {
   initialFamily?: AccountSavedFamily;
+  /** The page this address opens on. */
+  initialTab?: TabId;
   initialHasApiKey?: boolean;
   initialHasDatabase?: boolean;
 }
 
 export function FamilyDashboard({
   initialFamily,
+  initialTab = "board",
   initialHasApiKey,
   initialHasDatabase,
 }: FamilyDashboardProps) {
   const router = useRouter();
-  const [activeTab, setActiveTab] = useState<TabId>("board");
+  const [activeTab, setActiveTab] = useState<TabId>(initialTab);
   const [hasApiKey, setHasApiKey] = useState(Boolean(initialHasApiKey));
   const [hasDatabase, setHasDatabase] = useState(
     Boolean(initialHasDatabase ?? initialFamily)
@@ -251,7 +254,7 @@ export function FamilyDashboard({
   const [meLoaded, setMeLoaded] = useState(false);
   const [discordActivityLoading, setDiscordActivityLoading] = useState(false);
   const isPhone = useIsPhone();
-  // Phone-only sheets: account & settings, the More tools/family panel, the region picker.
+  // "menu" is the profile panel (a side drawer on computers); the other two are phone-only sheets.
   const [phoneSheet, setPhoneSheet] = useState<"menu" | "more" | "region" | null>(
     null
   );
@@ -284,6 +287,34 @@ export function FamilyDashboard({
     };
   }, []);
 
+  // Each page has its own address, so refresh, back and shared links land on the same page.
+  const familySlug = initialFamily?.slug;
+  const showTab = useCallback(
+    (tab: TabId, mode: "push" | "replace" = "push") => {
+      setActiveTab(tab);
+      // The Discord Activity runs in a frame whose address carries its launch details.
+      if (isDiscordActivityEnvironment()) return;
+      const path = pathForTab(tab, familySlug);
+      if (window.location.pathname !== path) {
+        window.history[mode === "push" ? "pushState" : "replaceState"](null, "", path);
+      }
+      document.title = `${TAB_LABELS[tab]} | SteamFT`;
+    },
+    [familySlug]
+  );
+
+  useEffect(() => {
+    const onPopState = () => {
+      const tab = tabFromPath(window.location.pathname);
+      if (!tab) return;
+      setActiveTab(tab);
+      setPhoneSheet(null);
+      document.title = `${TAB_LABELS[tab]} | SteamFT`;
+    };
+    window.addEventListener("popstate", onPopState);
+    return () => window.removeEventListener("popstate", onPopState);
+  }, []);
+
   const hasActiveRoster = members.length > 0;
   const isOwner = !activeSavedFamily
     ? true
@@ -304,7 +335,6 @@ export function FamilyDashboard({
       setWaitlist(fam.waitlist);
       setLockedSlots(activeLockedSlots(fam.lockedSlots));
       setSnapshots(fam.snapshots ?? []);
-      setActiveTab("board");
       setAnalysis(null);
       setActiveLibraries([]);
       setWaitlistLibraries([]);
@@ -330,8 +360,8 @@ export function FamilyDashboard({
     setError(null);
     setNotice(null);
     setLoading(false);
-    setActiveTab("board");
-  }, []);
+    showTab("board", "replace");
+  }, [showTab]);
 
   useEffect(() => {
     fetch("/api/analyze")
@@ -628,7 +658,7 @@ export function FamilyDashboard({
     setMembers(nextMembers);
     setWaitlist(nextWaitlist);
     setLockedSlots([]);
-    setActiveTab("board");
+    showTab("board", "replace");
     setAnalysis(null);
     setActiveLibraries([]);
     setWaitlistLibraries([]);
@@ -647,7 +677,8 @@ export function FamilyDashboard({
     e.preventDefault();
 
     if (activeSavedFamily) {
-      setActiveTab("board");
+      showTab("board");
+      window.scrollTo({ top: 0 });
       return;
     }
 
@@ -869,121 +900,12 @@ export function FamilyDashboard({
       ) ?? analysis.fairness.members.find((m) => m.isUpNext)
     : undefined;
 
-  const steamAuthControl = steamUser ? (
-    <div className="border border-bt-border bg-bt-surface px-2.5 py-1 flex items-center gap-2">
-      {steamUser.avatarUrl ? (
-        // eslint-disable-next-line @next/next/no-img-element
-        <img
-          src={steamUser.avatarUrl}
-          alt={steamUser.personaName}
-          width={24}
-          height={24}
-          className="h-6 w-6 shrink-0 object-cover border border-bt-border"
-        />
-      ) : (
-        <span className="h-6 w-6 shrink-0 border border-bt-border bg-bt-bg flex items-center justify-center font-sans text-[11px] text-bt-muted">
-          {(steamUser.personaName || "ST").slice(0, 2).toUpperCase()}
-        </span>
-      )}
-      <span className="font-sans text-xs font-semibold text-white max-w-[120px] sm:max-w-[140px] truncate">
-        {steamUser.personaName}
-      </span>
-      {/* Phones mount their own bell in the phone top bar. */}
-      {!isPhone && (
-        <InboxBell
-          className="border-l border-bt-border pl-2 ml-0.5"
-          onChanged={() => window.location.reload()}
-        />
-      )}
-      {canUseDiscordAuth &&
-        (discordLink ? (
-          <div className="inline-flex items-center gap-1.5 border-l border-bt-border pl-2 ml-0.5">
-            <span
-              title={
-                discordLink.discordUsername
-                  ? `Linked to Discord (@${discordLink.discordUsername})`
-                  : "Linked to Discord"
-              }
-              className="inline-flex items-center gap-1 font-sans text-[11px] text-[#7289DA] max-w-[110px] truncate"
-            >
-              <DiscordMark className="h-3.5 w-3.5 shrink-0 text-[#5865F2]" />
-              <span className="hidden md:inline truncate">
-                {discordLink.discordUsername
-                  ? `@${discordLink.discordUsername}`
-                  : "Linked"}
-              </span>
-            </span>
-            <button
-              type="button"
-              onClick={() => {
-                void handleDiscordUnlink();
-              }}
-              disabled={unlinkingDiscord}
-              title="Unlink Discord account"
-              aria-label="Unlink Discord account"
-              className="cursor-pointer max-lg:min-h-11 inline-flex items-center gap-0.5 font-sans text-[11px] text-bt-muted hover:text-bt-red transition-colors disabled:opacity-50 disabled:cursor-not-allowed focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-bt-red font-medium"
-            >
-              {unlinkingDiscord ? (
-                <Loader2 className="h-3 w-3 animate-spin" />
-              ) : (
-                <Unlink className="h-3 w-3" />
-              )}
-              <span className="hidden lg:inline">Unlink</span>
-            </button>
-          </div>
-        ) : (
-          <a
-            href="/api/auth/discord"
-            title="Link Discord so Web, Bot & Activity share your account"
-            className="cursor-pointer max-lg:min-h-11 inline-flex items-center gap-1 border-l border-bt-border pl-2 ml-0.5 font-sans text-[11px] text-[#7289DA] hover:text-white transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-bt-red font-medium"
-          >
-            <DiscordMark className="h-3.5 w-3.5 shrink-0 text-[#5865F2]" />
-            <span className="hidden sm:inline">Link Discord</span>
-          </a>
-        ))}
-      <button
-        type="button"
-        onClick={handleSteamSignOut}
-        disabled={signingOut}
-        title="Sign out"
-        aria-label="Sign out"
-        className="cursor-pointer max-lg:min-h-11 inline-flex items-center gap-1 border-l border-bt-border pl-2 ml-0.5 font-sans text-[11px] text-bt-muted hover:text-bt-red transition-colors disabled:opacity-50 disabled:cursor-not-allowed focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-bt-red font-medium"
-      >
-        {signingOut ? (
-          <Loader2 className="h-3.5 w-3.5 animate-spin" />
-        ) : (
-          <LogOut className="h-3.5 w-3.5" />
-        )}
-        <span className="hidden sm:inline">Sign Out</span>
-      </button>
-    </div>
-  ) : hasApiKey ? (
-    <div className="flex items-center gap-1.5">
-      <a
-        href="/api/auth/steam"
-        onClick={(e) => {
-          void handleDiscordSteamSignIn(e);
-        }}
-        className="inline-flex items-center gap-1.5 border border-bt-border bg-bt-surface hover:border-bt-red text-white font-condensed font-bold uppercase tracking-wider text-xs px-2.5 sm:px-3 py-1.5 cursor-pointer max-lg:min-h-11 transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-bt-red"
-      >
-        <LogIn className="h-3.5 w-3.5 text-bt-red shrink-0" />
-        <span className="hidden sm:inline">Sign in with Steam</span>
-        <span className="sm:hidden">Steam</span>
-      </a>
-      {canUseDiscordAuth && (
-        <a
-          href="/api/auth/discord"
-          data-keep-white="true"
-          title="Sign in with Discord (or link Discord & Steam together)"
-          className="inline-flex items-center gap-1.5 border border-[#5865F2]/70 bg-[#5865F2] hover:bg-[#4752C4] text-white font-condensed font-bold uppercase tracking-wider text-xs px-2.5 sm:px-3 py-1.5 cursor-pointer max-lg:min-h-11 transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#5865F2]"
-        >
-          <DiscordMark className="h-3.5 w-3.5 shrink-0" />
-          <span className="hidden md:inline">Sign in with Discord</span>
-          <span className="md:hidden">Discord</span>
-        </a>
-      )}
-    </div>
-  ) : null;
+  const myStats = soloStats(analysis, activeLibraries, steamUser?.steamId64);
+  const formatValue = (value: number) =>
+    `${activeRegion.symbol}${value.toLocaleString("en", {
+      minimumFractionDigits: region === "jp" ? 0 : 2,
+      maximumFractionDigits: region === "jp" ? 0 : 2,
+    })}`;
 
   const brandAriaLabel = initialFamily
     ? "SteamFT Home"
@@ -1004,18 +926,79 @@ export function FamilyDashboard({
   const showDashboard = !showStartScreen && hasActiveRoster;
   const closePhoneSheet = () => setPhoneSheet(null);
   const goToTab = (id: TabId) => {
-    setActiveTab(id);
+    showTab(id);
     setPhoneSheet(null);
     window.scrollTo({ top: 0 });
   };
-  const openGroup = (group: NavGroup) => {
-    if (group.id !== activeGroup.id) setActiveTab(group.tabs[0]);
+  /** Leaves new-tab clicks to the browser; a plain click switches page in place. */
+  const onTabLinkClick = (e: MouseEvent<HTMLAnchorElement>, tab: TabId) => {
+    if (e.metaKey || e.ctrlKey || e.shiftKey || e.altKey || e.button !== 0) return;
+    e.preventDefault();
+    goToTab(tab);
   };
   const groupCurrent = (group: NavGroup) => {
     if (group.id !== activeGroup.id) return undefined;
     return group.tabs.length > 1 ? "true" : "page";
   };
   const moreTabActive = activeGroup.id === "more";
+
+  const statusTag = isDiscordActivity
+    ? { Icon: DiscordMark, text: "Discord Activity" }
+    : hasActiveRoster && !activeSavedFamily
+      ? { Icon: FlaskConical, text: "Preview sandbox" }
+      : activeSavedFamily && !isOwner
+        ? {
+            Icon: Eye,
+            text: activeSavedFamily.userRole === "waitlist" ? "Waitlisted" : "View only",
+          }
+        : null;
+  const toolButton =
+    "inline-flex min-h-11 cursor-pointer items-center gap-2 border border-bt-border bg-bt-surface px-3.5 font-condensed text-base font-bold text-white transition-colors hover:border-bt-red disabled:cursor-not-allowed disabled:opacity-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-bt-red";
+
+  const profilePanel = (
+    <ProfilePanel
+      user={steamUser}
+      stats={myStats}
+      statsLoading={loading}
+      formatValue={formatValue}
+      canSignIn={hasApiKey}
+      onSteamSignIn={(e) => {
+        void handleDiscordSteamSignIn(e);
+      }}
+      signingOut={signingOut}
+      onSignOut={() => {
+        void handleSteamSignOut();
+        closePhoneSheet();
+      }}
+      canUseDiscord={canUseDiscordAuth}
+      discordLink={discordLink}
+      unlinkingDiscord={unlinkingDiscord}
+      onUnlinkDiscord={() => {
+        void handleDiscordUnlink().then(closePhoneSheet);
+      }}
+      returnTo={pathForTab(activeTab, familySlug)}
+      wrappedHref={
+        activeSavedFamily
+          ? `/wrapped?mode=family&slug=${encodeURIComponent(activeSavedFamily.slug)}`
+          : "/wrapped"
+      }
+      onOpenThemes={showDashboard ? () => goToTab("themes") : undefined}
+    >
+      {isPhone && showDashboard && (
+        <button
+          type="button"
+          onClick={() => setPhoneSheet("region")}
+          className="flex min-h-12 w-full cursor-pointer items-center gap-3 border-b border-bt-border text-left font-condensed text-lg font-bold text-white focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-bt-red"
+        >
+          <Globe className="h-5 w-5 shrink-0 text-bt-muted" />
+          <span className="flex-1">Pricing region</span>
+          <span className="font-sans text-base font-normal text-bt-muted">
+            {activeRegion.currency}
+          </span>
+        </button>
+      )}
+    </ProfilePanel>
+  );
 
   /** The SteamFT mark. Each copy needs its own gradient id: a hidden header's gradient would not paint. */
   const renderBrandMark = (gradientId: string, className = "h-9 w-9 shrink-0") => (
@@ -1224,7 +1207,7 @@ export function FamilyDashboard({
               <button
                 type="button"
                 onClick={() => {
-                    setActiveTab("board");
+                    showTab("board");
                     after();
                   }}
                 className="cursor-pointer max-lg:min-h-11 w-full flex items-center justify-between gap-2 bg-bt-elevated border border-bt-border hover:border-bt-red px-3 py-1.5 max-lg:min-h-11 font-condensed text-xs font-bold uppercase tracking-wider text-white transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-bt-red"
@@ -1413,140 +1396,88 @@ export function FamilyDashboard({
         {/* 2px solid crimson razor stripe */}
         <div className="h-[2px] w-full bg-bt-red" />
 
-        <div className="mx-auto w-full max-w-[1720px] px-4 sm:px-6 lg:px-8 py-3 flex flex-wrap items-center justify-between gap-4">
-          {/* Brand Identity */}
-          <div className="flex items-center gap-3.5 min-w-0">
-            <Link
-              href="/"
-              onClick={handleBrandClick}
-              aria-label={brandAriaLabel}
-              className="cursor-pointer max-lg:min-h-11 shrink-0 flex items-center gap-2 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-bt-red"
+        <div className="mx-auto flex h-16 w-full max-w-[1720px] items-center gap-5 px-8">
+          <Link
+            href="/"
+            onClick={handleBrandClick}
+            aria-label={brandAriaLabel}
+            className="flex h-11 min-w-0 max-w-[300px] cursor-pointer items-center gap-3 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-bt-red"
+          >
+            {renderBrandMark("sft-nav-ring")}
+            {/* The start screen has its own <h1>; keep one per page. */}
+            <BrandHeading className="truncate font-display text-[26px] leading-none tracking-wide text-white">
+              {activeSavedFamily ? activeSavedFamily.name : "STEAMFAMTRACK"}
+            </BrandHeading>
+          </Link>
+
+          {showDashboard && (
+            <nav aria-label="Dashboard sections" className="flex shrink-0 items-center">
+              {NAV_GROUPS.map((group) => {
+                const isActive = activeGroup.id === group.id;
+                return (
+                  <a
+                    key={group.id}
+                    href={pathForTab(group.tabs[0], familySlug)}
+                    onClick={(e) => onTabLinkClick(e, isActive ? activeTab : group.tabs[0])}
+                    aria-current={groupCurrent(group)}
+                    className={`relative inline-flex h-11 items-center whitespace-nowrap px-5 font-condensed text-[21px] font-bold leading-none transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-bt-red xl:px-6 ${
+                      isActive ? "text-bt-on-accent" : "text-bt-muted hover:text-white"
+                    }`}
+                  >
+                    {/* The slant is on its own layer so it does not clip the focus outline */}
+                    {isActive && (
+                      <span
+                        aria-hidden="true"
+                        className="absolute inset-0 bg-bt-red [clip-path:polygon(12px_0,100%_0,calc(100%_-_12px)_100%,0_100%)]"
+                      />
+                    )}
+                    <span className="relative">{group.label}</span>
+                  </a>
+                );
+              })}
+            </nav>
+          )}
+
+          <div className="ml-auto flex shrink-0 items-center gap-1">
+            {steamUser && !isPhone && (
+              <InboxBell onChanged={() => window.location.reload()} />
+            )}
+            {!steamUser && hasApiKey && (
+              <a
+                href={`/api/auth/steam?returnTo=${encodeURIComponent(pathForTab(activeTab, familySlug))}`}
+                onClick={(e) => {
+                  void handleDiscordSteamSignIn(e);
+                }}
+                className="inline-flex h-11 items-center gap-2 px-3 font-condensed text-lg font-bold text-white transition-colors hover:text-bt-red focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-bt-red"
+              >
+                <LogIn className="h-4 w-4 shrink-0 text-bt-red" />
+                Sign in
+              </a>
+            )}
+            <button
+              type="button"
+              onClick={() => setPhoneSheet("menu")}
+              aria-haspopup="dialog"
+              aria-label={steamUser ? "Your profile" : "Profile and settings"}
+              className="inline-flex h-11 w-11 cursor-pointer items-center justify-center text-white hover:text-bt-red focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-bt-red"
             >
-              {renderBrandMark("sft-nav-ring")}
-            </Link>
-
-            <div className="min-w-0">
-              <div className="flex flex-wrap items-center gap-2.5">
-                <Link
-                  href="/"
-                  onClick={handleBrandClick}
-                  className="cursor-pointer max-lg:min-h-11 min-w-0 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-bt-red"
-                >
-                  {/* The start screen has its own <h1>; keep one per page. */}
-                  <BrandHeading className="font-display text-2xl sm:text-3xl leading-none tracking-wider uppercase text-white hover:text-white/90 transition-colors truncate">
-                    {activeSavedFamily ? activeSavedFamily.name : "STEAMFAMTRACK"}
-                  </BrandHeading>
-                </Link>
-                {isDiscordActivity && (
-                  <span className="p5-tag px-2.5 py-0.5 border bg-[#5865F2]/20 border-[#5865F2]/60 text-[#C7CEFF]">
-                    <span className="p5-unskew inline-flex items-center gap-1.5 font-sans text-[11px] font-medium">
-                      <span className="h-1.5 w-1.5 rounded-full bg-[#5865F2]" />
-                      Discord Activity
-                    </span>
-                  </span>
-                )}
-                {hasActiveRoster && !activeSavedFamily && (
-                  <span className="p5-tag px-2.5 py-0.5 border bg-amber-950/60 border-amber-500/50 text-amber-300">
-                    <span className="p5-unskew inline-flex items-center gap-1.5 font-sans text-[11px] font-medium">
-                      <FlaskConical className="h-3 w-3" />
-                      Preview sandbox
-                    </span>
-                  </span>
-                )}
-                {activeSavedFamily && !isOwner && (
-                  <span className="p5-tag px-2.5 py-0.5 border bg-bt-elevated border-bt-border text-bt-muted">
-                    <span className="p5-unskew inline-flex items-center gap-1.5 font-sans text-[11px] font-medium">
-                      <Eye className="h-3 w-3 text-bt-red" />
-                      {activeSavedFamily.userRole === "waitlist"
-                        ? "WAITLISTED"
-                        : "VIEW ONLY"}
-                    </span>
-                  </span>
-                )}
-              </div>
-              <p className="font-sans text-[11px] text-bt-muted mt-1 truncate font-medium">
-                {activeSavedFamily
-                  ? `/f/${activeSavedFamily.slug}`
-                  : "Steam Family tracker by BelTeez"}
-              </p>
-            </div>
-          </div>
-
-          {/* Right Command Bar & Steam Session Auth */}
-          <div className="flex flex-wrap items-center gap-2.5">
-            {hasActiveRoster ? (
-              <div className="flex flex-wrap items-center gap-2 bg-bt-surface border border-bt-border p-1.5">
-                {/* Region Picker */}
-                <RegionSelect
-                  value={region}
-                  onChange={handleRegionChange}
-                  ariaLabel="Pricing region"
-                  compact
+              {steamUser?.avatarUrl ? (
+                // eslint-disable-next-line @next/next/no-img-element
+                <img
+                  src={steamUser.avatarUrl}
+                  alt=""
+                  width={36}
+                  height={36}
+                  className="h-9 w-9 border border-bt-border object-cover hover:border-bt-red"
                 />
-
-                {/* Edit Roster (Owner or Preview Sandbox) */}
-                {isOwner && (
-                  <button
-                    type="button"
-                    onClick={() => setEditorOpen(true)}
-                    className="cursor-pointer max-lg:min-h-11 inline-flex items-center gap-1.5 bg-bt-elevated border border-bt-border px-3 py-1.5 font-condensed text-xs font-bold uppercase tracking-wider text-white hover:border-bt-red transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-bt-red"
-                  >
-                    <Users className="h-3.5 w-3.5 text-bt-red" />
-                    <span>Edit Roster</span>
-                    <span className="font-sans text-[11px] text-bt-muted">
-                      ({members.length}/6)
-                    </span>
-                  </button>
-                )}
-
-                {/* Save to Steam Account (Preview Sandbox Only) */}
-                {!activeSavedFamily && hasDatabase && (
-                  <button
-                    type="button"
-                    onClick={() => setSaveModalOpen(true)}
-                    className="cursor-pointer max-lg:min-h-11 inline-flex items-center gap-1.5 bg-bt-bg border border-bt-red/50 px-3 py-1.5 font-condensed text-xs font-bold uppercase tracking-wider text-white hover:bg-bt-red/15 hover:border-bt-red transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-bt-red"
-                  >
-                    <Save className="h-3.5 w-3.5 text-bt-red" />
-                    Save to Steam Account
-                  </button>
-                )}
-
-                {/* Primary Refresh CTA */}
-                <button
-                  type="button"
-                  onClick={triggerRefresh}
-                  disabled={loading}
-                  className="cursor-pointer max-lg:min-h-11 p5-btn inline-flex items-center gap-1.5 bg-bt-red hover:bg-bt-red-hover px-4 py-1.5 font-condensed text-xs font-extrabold uppercase tracking-widest text-white disabled:opacity-50 disabled:cursor-not-allowed focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-bt-red"
-                >
-                  <RefreshCw
-                    className={`h-3.5 w-3.5 ${loading ? "animate-spin" : ""}`}
-                  />
-                  Refresh
-                </button>
-              </div>
-            ) : null}
-
-            <Link
-              href={
-                activeSavedFamily
-                  ? `/wrapped?mode=family&slug=${encodeURIComponent(
-                      activeSavedFamily.slug
-                    )}`
-                  : "/wrapped"
-              }
-              className="inline-flex items-center gap-1.5 px-2.5 sm:px-3 py-1.5 bg-bt-elevated hover:bg-bt-red border border-amber-500/50 hover:border-bt-red font-condensed font-bold uppercase tracking-wider text-xs text-white transition-colors"
-            >
-              <Sparkles className="h-3.5 w-3.5 text-amber-400" />
-              <span>2026 Wrapped</span>
-            </Link>
-
-            <HeaderThemeSwitcher
-              onOpenThemesTab={
-                hasActiveRoster ? () => setActiveTab("themes") : undefined
-              }
-            />
-
-            {steamAuthControl}
+              ) : steamUser ? (
+                <span className="flex h-9 w-9 items-center justify-center bg-bt-elevated font-condensed text-base font-bold">
+                  {(steamUser.personaName || "ST").slice(0, 2).toUpperCase()}
+                </span>
+              ) : (
+                <Menu className="h-6 w-6" />
+              )}
+            </button>
           </div>
         </div>
       </header>
@@ -1616,7 +1547,7 @@ export function FamilyDashboard({
             type="button"
             data-mobile-menu
             onClick={() => setPhoneSheet("menu")}
-            aria-label="Menu: account, theme and settings"
+            aria-label={steamUser ? "Your profile" : "Profile and settings"}
             aria-haspopup="dialog"
             className="cursor-pointer inline-flex h-11 w-11 shrink-0 items-center justify-center text-white focus-visible:outline-2 focus-visible:outline-offset-[-4px] focus-visible:outline-bt-red"
           >
@@ -1767,41 +1698,8 @@ export function FamilyDashboard({
           />
         ) : (
           <>
-          {/* Five sections across the top on computers; phones use the bottom bar */}
-          <div
-            className={`mb-6 space-y-2 max-lg:mb-3 ${
-              activeGroup.tabs.length > 1 ? "" : "max-lg:hidden"
-            }`}
-          >
-            <nav
-              aria-label="Dashboard sections"
-              className="max-lg:hidden flex flex-wrap items-stretch gap-1 border-b border-bt-border pb-2"
-            >
-              {NAV_GROUPS.map((group) => {
-                const isActive = activeGroup.id === group.id;
-                return (
-                  <button
-                    key={group.id}
-                    type="button"
-                    onClick={() => openGroup(group)}
-                    aria-current={groupCurrent(group)}
-                    className={`relative min-h-11 cursor-pointer px-7 py-2 font-condensed text-[21px] font-bold leading-none transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-bt-red ${
-                      isActive ? "text-bt-on-accent" : "text-bt-muted hover:text-white"
-                    }`}
-                  >
-                    {/* The slant is on its own layer so it does not clip the focus outline */}
-                    {isActive && (
-                      <span
-                        aria-hidden="true"
-                        className="absolute inset-0 bg-bt-red [clip-path:polygon(12px_0,100%_0,calc(100%_-_12px)_100%,0_100%)]"
-                      />
-                    )}
-                    <span className="relative">{group.label}</span>
-                  </button>
-                );
-              })}
-            </nav>
-
+          {/* The pages inside a section; the sections themselves are in the bar */}
+          <div className={activeGroup.tabs.length > 1 ? "mb-6 max-lg:mb-3" : "hidden"}>
             {activeGroup.tabs.length > 1 && (
               <nav
                 aria-label={`${activeGroup.label} pages`}
@@ -1810,10 +1708,10 @@ export function FamilyDashboard({
                 {activeGroup.tabs.map((tab) => {
                   const isActive = activeTab === tab;
                   return (
-                    <button
+                    <a
                       key={tab}
-                      type="button"
-                      onClick={() => setActiveTab(tab)}
+                      href={pathForTab(tab, familySlug)}
+                      onClick={(e) => onTabLinkClick(e, tab)}
                       aria-current={isActive ? "page" : undefined}
                       className={`inline-flex min-h-11 cursor-pointer items-center gap-2 border-b-[3px] px-3 font-condensed text-base font-bold transition-colors focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-bt-red ${
                         isActive
@@ -1827,7 +1725,7 @@ export function FamilyDashboard({
                           {snapshots.length}
                         </span>
                       )}
-                    </button>
+                    </a>
                   );
                 })}
                 {activeGroup.id === "more" && (
@@ -1845,7 +1743,7 @@ export function FamilyDashboard({
           <div className="grid grid-cols-1 xl:grid-cols-[310px_minmax(0,1fr)] 2xl:grid-cols-[340px_minmax(0,1fr)] gap-6 lg:gap-8">
             {/* Left sticky family rail (desktop; phones get it in the More sheet) */}
             {!isPhone && (
-            <aside className="max-lg:hidden xl:sticky xl:top-24 xl:self-start space-y-5">
+            <aside className="max-xl:order-last max-lg:hidden xl:sticky xl:top-[90px] xl:self-start space-y-5">
               {renderFamilyRail()}
             </aside>
             )}
@@ -1908,13 +1806,40 @@ export function FamilyDashboard({
                   {TAB_LABELS[activeTab]}
                 </h2>
 
-                <div className="max-lg:hidden inline-flex items-center gap-2 bg-bt-surface border border-bt-border px-3 py-1.5 font-sans text-xs shrink-0">
-                  <span className="h-1.5 w-1.5 bg-bt-red" />
-                  <span className="text-white font-medium">
-                    {activeRegion.currency} ({activeRegion.symbol})
-                  </span>
-                  <span className="text-bt-dim">{"//"}</span>
-                  <span className="text-bt-muted">{activeRegion.label}</span>
+                <div className="flex flex-wrap items-center gap-2 max-lg:hidden">
+                  {statusTag && (
+                    <span className="mr-2 inline-flex items-center gap-1.5 font-sans text-base text-bt-muted">
+                      <statusTag.Icon className="h-4 w-4 shrink-0" />
+                      {statusTag.text}
+                    </span>
+                  )}
+                  <RegionSelect
+                    value={region}
+                    onChange={handleRegionChange}
+                    ariaLabel="Pricing region"
+                    compact
+                  />
+                  {isOwner && (
+                    <button type="button" onClick={() => setEditorOpen(true)} className={toolButton}>
+                      <Users className="h-4 w-4 text-bt-red" />
+                      Edit roster
+                    </button>
+                  )}
+                  {!activeSavedFamily && hasDatabase && (
+                    <button type="button" onClick={() => setSaveModalOpen(true)} className={toolButton}>
+                      <Save className="h-4 w-4 text-bt-red" />
+                      Save to Steam account
+                    </button>
+                  )}
+                  <button
+                    type="button"
+                    onClick={triggerRefresh}
+                    disabled={loading}
+                    className={toolButton}
+                  >
+                    <RefreshCw className={`h-4 w-4 text-bt-red ${loading ? "animate-spin" : ""}`} />
+                    Refresh
+                  </button>
                 </div>
               </div>
 
@@ -2261,164 +2186,16 @@ export function FamilyDashboard({
         </PhoneSheet>
       )}
 
-      {isPhone && phoneSheet === "menu" && (
-        <PhoneSheet title="Menu" onClose={closePhoneSheet}>
-          <div className="space-y-6">
-            <section className="space-y-2" aria-label="Account">
-              {steamUser ? (
-                <>
-                  <div className="flex items-center gap-3 border border-bt-border bg-bt-bg/60 p-3">
-                    {steamUser.avatarUrl ? (
-                      // eslint-disable-next-line @next/next/no-img-element
-                      <img
-                        src={steamUser.avatarUrl}
-                        alt=""
-                        width={40}
-                        height={40}
-                        className="h-10 w-10 shrink-0 object-cover border border-bt-border"
-                      />
-                    ) : (
-                      <span className="flex h-10 w-10 shrink-0 items-center justify-center border border-bt-border bg-bt-bg font-sans text-sm text-bt-muted">
-                        {(steamUser.personaName || "ST").slice(0, 2).toUpperCase()}
-                      </span>
-                    )}
-                    <div className="min-w-0 flex-1">
-                      <div className="truncate font-sans text-base font-semibold text-white">
-                        {steamUser.personaName}
-                      </div>
-                      <div className="font-sans text-xs text-bt-muted">Signed in with Steam</div>
-                    </div>
-                  </div>
-                  {canUseDiscordAuth &&
-                    (discordLink ? (
-                      <div className="flex min-h-12 items-center gap-3 border border-bt-border bg-bt-bg/60 pl-3">
-                        <DiscordMark className="h-5 w-5 shrink-0 text-[#5865F2]" />
-                        <span className="min-w-0 flex-1 truncate font-sans text-sm text-[#AAB4FF]">
-                          {discordLink.discordUsername
-                            ? `Linked to @${discordLink.discordUsername}`
-                            : "Discord linked"}
-                        </span>
-                        <button
-                          type="button"
-                          onClick={() => {
-                            void handleDiscordUnlink();
-                          }}
-                          disabled={unlinkingDiscord}
-                          className="cursor-pointer inline-flex min-h-12 items-center gap-1.5 border-l border-bt-border px-3.5 font-sans text-sm text-bt-muted disabled:opacity-50"
-                        >
-                          {unlinkingDiscord ? (
-                            <Loader2 className="h-4 w-4 animate-spin" />
-                          ) : (
-                            <Unlink className="h-4 w-4" />
-                          )}
-                          Unlink
-                        </button>
-                      </div>
-                    ) : (
-                      <a
-                        href="/api/auth/discord"
-                        data-keep-white="true"
-                        className="flex min-h-12 items-center justify-center gap-2 bg-[#5865F2] px-3.5 font-condensed text-sm font-bold uppercase tracking-wider text-white"
-                      >
-                        <DiscordMark className="h-5 w-5 shrink-0" />
-                        Link Discord
-                      </a>
-                    ))}
-                  <button
-                    type="button"
-                    onClick={() => {
-                      void handleSteamSignOut();
-                      closePhoneSheet();
-                    }}
-                    disabled={signingOut}
-                    className="cursor-pointer flex w-full min-h-12 items-center justify-center gap-2 border border-bt-border bg-bt-bg/60 px-3.5 font-condensed text-sm font-bold uppercase tracking-wider text-bt-muted disabled:opacity-50"
-                  >
-                    {signingOut ? (
-                      <Loader2 className="h-4 w-4 animate-spin" />
-                    ) : (
-                      <LogOut className="h-4 w-4" />
-                    )}
-                    Sign out
-                  </button>
-                </>
-              ) : hasApiKey ? (
-                <>
-                  <a
-                    href="/api/auth/steam"
-                    onClick={(e) => {
-                      void handleDiscordSteamSignIn(e);
-                    }}
-                    className="flex min-h-12 items-center justify-center gap-2 border border-bt-border bg-bt-elevated px-3.5 font-condensed text-base font-bold uppercase tracking-wider text-white"
-                  >
-                    <LogIn className="h-5 w-5 text-bt-red" />
-                    Sign in with Steam
-                  </a>
-                  {canUseDiscordAuth && (
-                    <a
-                      href="/api/auth/discord"
-                      data-keep-white="true"
-                      className="flex min-h-12 items-center justify-center gap-2 bg-[#5865F2] px-3.5 font-condensed text-base font-bold uppercase tracking-wider text-white"
-                    >
-                      <DiscordMark className="h-5 w-5 shrink-0" />
-                      Sign in with Discord
-                    </a>
-                  )}
-                  <p className="font-sans text-xs text-bt-muted">
-                    Signing in saves your family so everyone sees the same board.
-                  </p>
-                </>
-              ) : null}
-            </section>
-
-            <section className="grid grid-cols-1 gap-2" aria-label="Shortcuts">
-              <Link
-                href={
-                  activeSavedFamily
-                    ? `/wrapped?mode=family&slug=${encodeURIComponent(activeSavedFamily.slug)}`
-                    : "/wrapped"
-                }
-                className="flex min-h-12 items-center gap-3 border border-amber-500/50 bg-bt-bg/60 px-3.5 font-condensed text-base font-bold uppercase tracking-wider text-white"
-              >
-                <Sparkles className="h-5 w-5 text-amber-400" />
-                <span className="flex-1">2026 Wrapped</span>
-                <ChevronRight className="h-4 w-4 text-bt-dim" />
-              </Link>
-              {hasActiveRoster && !showStartScreen && (
-                <button
-                  type="button"
-                  onClick={() => setPhoneSheet("region")}
-                  className="cursor-pointer flex min-h-12 items-center gap-3 border border-bt-border bg-bt-bg/60 px-3.5 text-left"
-                >
-                  <Globe className="h-5 w-5 text-bt-red" />
-                  <span className="flex-1 font-condensed text-base font-bold uppercase tracking-wider text-white">
-                    Pricing region
-                  </span>
-                  <span className="font-sans text-sm text-bt-muted">{activeRegion.currency}</span>
-                  <ChevronRight className="h-4 w-4 text-bt-dim" />
-                </button>
-              )}
-            </section>
-
-            <section className="space-y-2" aria-label="Theme">
-              <div className="flex items-center justify-between gap-2">
-                <p className="inline-flex items-center gap-1.5 font-sans text-xs font-medium text-bt-muted">
-                  <Palette className="h-3.5 w-3.5 text-bt-red" /> Theme
-                </p>
-                {showDashboard && (
-                  <button
-                    type="button"
-                    onClick={() => goToTab("themes")}
-                    className="cursor-pointer inline-flex min-h-11 items-center gap-1 font-sans text-sm text-bt-red"
-                  >
-                    Themes studio <ChevronRight className="h-4 w-4" />
-                  </button>
-                )}
-              </div>
-              <ThemeSwatchList />
-            </section>
-          </div>
-        </PhoneSheet>
-      )}
+      {phoneSheet === "menu" &&
+        (isPhone ? (
+          <PhoneSheet title="Profile" onClose={closePhoneSheet}>
+            {profilePanel}
+          </PhoneSheet>
+        ) : (
+          <SideDrawer label="Your profile" onClose={closePhoneSheet}>
+            {profilePanel}
+          </SideDrawer>
+        ))}
 
       <MemberEditorModal
         key={`${editorOpen}-${members.length}-${waitlist.length}-${lockedSlots.length}`}

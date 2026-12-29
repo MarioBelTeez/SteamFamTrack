@@ -1,7 +1,7 @@
 import { describe, it } from "node:test";
 import assert from "node:assert/strict";
 
-const { NAV_GROUPS, TAB_LABELS, groupOfTab } = (await import(
+const { NAV_GROUPS, TAB_LABELS, groupOfTab, pathForTab, tabFromPath, tabFromSection } = (await import(
   `./dashboard-nav${".ts"}`
 )) as typeof import("./dashboard-nav");
 
@@ -45,5 +45,42 @@ describe("dashboard navigation", () => {
         "Themes",
       ]
     );
+  });
+});
+
+describe("page addresses", () => {
+  it("gives every page its own address", () => {
+    assert.deepEqual(
+      ALL_TABS.map((tab) => pathForTab(tab)),
+      ["/family", "/games", "/swap", "/family/changes", "/buy", "/ranking", "/themes"]
+    );
+  });
+
+  it("reads the page back from its address", () => {
+    for (const tab of ALL_TABS) {
+      assert.equal(tabFromPath(pathForTab(tab)), tab);
+      assert.equal(tabFromPath(pathForTab(tab, "my-crew")), tab);
+      assert.equal(tabFromPath(`${pathForTab(tab)}/`), tab);
+    }
+  });
+
+  it("keeps a shared family's own address in front", () => {
+    assert.equal(pathForTab("board", "my-crew"), "/f/my-crew");
+    assert.equal(pathForTab("overlap", "my-crew"), "/f/my-crew/games");
+    assert.equal(pathForTab("overlap", "a b"), "/f/a%20b/games");
+  });
+
+  it("opens the board on the old home and family addresses", () => {
+    assert.equal(tabFromPath("/"), "board");
+    assert.equal(tabFromPath("/f/my-crew"), "board");
+    // A family whose slug is also a page name is still that family's board.
+    assert.equal(tabFromPath("/f/games"), "board");
+  });
+
+  it("does not claim addresses it does not own", () => {
+    assert.equal(tabFromPath("/lfg"), null);
+    assert.equal(tabFromPath("/family/nope"), null);
+    assert.equal(tabFromPath("/f/my-crew/nope"), null);
+    assert.equal(tabFromSection(["constructor"]), null);
   });
 });
