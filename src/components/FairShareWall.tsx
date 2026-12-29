@@ -1,6 +1,6 @@
 "use client";
 
-import { Skull } from "lucide-react";
+import { Crosshair, Skull } from "lucide-react";
 import type { FairnessMemberStatus, MemberContribution } from "@/lib/types";
 
 /** How far the cut between two slices leans, and half the gap it leaves. */
@@ -8,6 +8,8 @@ const LEAN = 34;
 const GAP = 3;
 /** The same cut on a phone, where the slices are stacked. */
 const PHONE_LEAN = 14;
+/** The red frame around whoever buys next. */
+const FRAME = 7;
 
 /** A page-coloured edge around the amounts, so they read on any picture in any theme. */
 const EDGE = [[-3, 0], [3, 0], [0, -3], [0, 3], [-2, -2], [2, -2], [-2, 2], [2, 2]]
@@ -62,35 +64,40 @@ function SkullMark() {
   );
 }
 
-/** Tinted red until someone looks at it, then the real picture. */
+function NextMark() {
+  return (
+    <>
+      <Crosshair aria-hidden="true" strokeWidth={2.5} className="h-5 w-5 shrink-0 text-bt-red" />
+      <span className="sr-only">, buys next, </span>
+    </>
+  );
+}
+
+/** A picture cut to its slice. Whoever buys next gets a red frame that follows the cut. */
 function SlicePicture({
   member,
-  lit,
+  cut,
+  framed,
   className,
 }: {
   member: MemberContribution;
-  lit: boolean;
+  cut: string;
+  framed: boolean;
   className: string;
 }) {
-  const picture = (extra: string) => (
-    <MemberFace
-      name={member.name}
-      avatarUrl={member.avatarUrl}
-      className={`h-full w-full ${className} ${extra}`}
-    />
-  );
-  if (!member.avatarUrl) return picture("");
   return (
-    <>
-      {picture("absolute inset-0")}
+    <span className="absolute inset-0 block bg-bt-red" style={{ clipPath: cut }}>
       <span
-        className={`absolute inset-0 isolate bg-[color-mix(in_srgb,var(--bt-red)_78%,black)] transition-opacity duration-200 group-hover:opacity-0 group-focus-visible:opacity-0 ${
-          lit ? "opacity-0" : ""
-        }`}
+        className="absolute block overflow-hidden"
+        style={{ inset: framed ? FRAME : 0, clipPath: framed ? cut : undefined }}
       >
-        {picture("opacity-80 mix-blend-luminosity contrast-115 grayscale")}
+        <MemberFace
+          name={member.name}
+          avatarUrl={member.avatarUrl}
+          className={`h-full w-full ${className}`}
+        />
       </span>
-    </>
+    </span>
   );
 }
 
@@ -125,8 +132,6 @@ export function FairShareWall({
         share: total > 0 ? (member.totalRawValue / total) * 100 : 100 / members.length,
         money: shortMoney(member.totalRawValue),
         gap: gapText(delta),
-        // The one carrying, the one buying next and the picked one keep their real colours.
-        lit: picked || isNext || carries,
         // The skull marks anyone who is behind and holds under 15% of the family's value.
         skull: delta < -0.005 && member.sharePercent < 15,
       };
@@ -142,7 +147,7 @@ export function FairShareWall({
       </p>
 
       <div className="flex max-md:hidden">
-        {slices.map(({ member, isNext, carries, picked, share, money, gap, lit, skull }, index) => (
+        {slices.map(({ member, isNext, carries, picked, share, money, gap, skull }, index) => (
           <button
             key={member.memberId}
             type="button"
@@ -153,16 +158,25 @@ export function FairShareWall({
           >
             <span aria-hidden="true" className="relative block h-[360px] w-full shrink-0 xl:h-[440px]">
               <span
-                className="absolute inset-y-0 block overflow-hidden"
+                className="absolute inset-y-0 block"
                 style={{
                   left: index === 0 ? 0 : GAP - LEAN / 2,
                   right: index === last ? 0 : GAP - LEAN / 2,
-                  clipPath: `polygon(${index === 0 ? 0 : LEAN}px 0, 100% 0, calc(100% - ${
-                    index === last ? 0 : LEAN
-                  }px) 100%, 0 100%)`,
                 }}
               >
-                <SlicePicture member={member} lit={lit} className="object-[50%_35%] text-7xl" />
+                <SlicePicture
+                  member={member}
+                  framed={isNext}
+                  cut={`polygon(${index === 0 ? 0 : LEAN}px 0, 100% 0, calc(100% - ${
+                    index === last ? 0 : LEAN
+                  }px) 100%, 0 100%)`}
+                  className="object-[50%_35%] text-7xl"
+                />
+                {skull && (
+                  <span className="absolute right-4 top-4 bg-bt-bg p-1.5">
+                    <Skull className="h-6 w-6 text-bt-red" />
+                  </span>
+                )}
               </span>
             </span>
             <span
@@ -178,15 +192,25 @@ export function FairShareWall({
               {money}
             </span>
             {/* mt-auto: the amounts differ in size, the names still share one line. */}
-            <span className="mt-auto flex max-w-full items-center gap-1.5 pr-2 pt-4 font-condensed text-xl font-bold text-white xl:text-2xl">
+            <span
+              className="mt-auto block max-w-full pr-1 pt-4 font-condensed font-bold text-white"
+              // Long names shrink to fit a thin slice before they get cut off.
+              style={{
+                fontSize: `clamp(1rem, calc((100cqw - 4px) / ${(
+                  Math.max(member.name.length, 1) * 0.48
+                ).toFixed(2)}), 1.5rem)`,
+              }}
+            >
+              {isNext && <Crosshair aria-hidden="true" strokeWidth={2.5} className="h-7 w-7 text-bt-red" />}
               <span
-                className={`min-w-0 truncate leading-relaxed decoration-bt-red decoration-[3px] underline-offset-[5px] ${
+                className={`block truncate leading-9 decoration-bt-red decoration-[3px] underline-offset-[5px] ${
                   picked ? "underline" : "group-hover:underline"
                 }`}
               >
                 {member.name}
               </span>
-              {skull && <SkullMark />}
+              {isNext && <span className="sr-only">, buys next, </span>}
+              {skull && <span className="sr-only">, under 15% of the family, </span>}
             </span>
             <span
               className={`block whitespace-nowrap font-condensed text-lg font-bold leading-tight tabular-nums xl:text-xl ${
@@ -200,7 +224,7 @@ export function FairShareWall({
       </div>
 
       <div className="md:hidden">
-        {slices.map(({ member, isNext, carries, picked, share, money, gap, lit, skull }, index) => (
+        {slices.map(({ member, isNext, carries, picked, share, money, gap, skull }, index) => (
           <button
             key={member.memberId}
             type="button"
@@ -213,14 +237,16 @@ export function FairShareWall({
           >
             <span
               aria-hidden="true"
-              className="absolute inset-0 overflow-hidden"
-              style={{
-                clipPath: `polygon(0 ${index === 0 ? 0 : PHONE_LEAN}px, 100% 0, 100% calc(100% - ${
-                  index === last ? 0 : PHONE_LEAN
-                }px), 0 100%)`,
-              }}
+              className="absolute inset-0"
             >
-              <SlicePicture member={member} lit={lit} className="object-[50%_30%] text-5xl" />
+              <SlicePicture
+                member={member}
+                framed={isNext}
+                cut={`polygon(0 ${index === 0 ? 0 : PHONE_LEAN}px, 100% 0, 100% calc(100% - ${
+                  index === last ? 0 : PHONE_LEAN
+                }px), 0 100%)`}
+                className="object-[50%_30%] text-5xl"
+              />
             </span>
             <span className="absolute inset-x-0 bottom-4 flex items-end justify-between gap-3 pr-3">
               <span
@@ -228,7 +254,10 @@ export function FairShareWall({
                   picked ? "border-bt-red" : "border-bt-bg"
                 }`}
               >
-                <span className="block truncate text-xl text-white">{member.name}</span>
+                <span className="flex items-center gap-1.5 text-xl text-white">
+                  <span className="min-w-0 truncate">{member.name}</span>
+                  {isNext && <NextMark />}
+                </span>
                 <span
                   className={`flex items-center gap-1.5 text-lg leading-tight tabular-nums ${
                     isNext ? "text-bt-red" : "text-bt-muted"
@@ -251,12 +280,20 @@ export function FairShareWall({
         ))}
       </div>
 
-      {slices.some((s) => s.skull) && (
-        <p className="mt-5 flex items-center gap-2 font-sans text-base text-bt-muted">
-          <Skull aria-hidden="true" className="h-5 w-5 shrink-0 text-bt-red" />
-          Under 15% of the family
-        </p>
-      )}
+      <div className="mt-5 flex flex-wrap gap-x-7 gap-y-2 font-sans text-base text-bt-muted">
+        {slices.some((s) => s.isNext) && (
+          <p className="flex items-center gap-2">
+            <Crosshair aria-hidden="true" strokeWidth={2.5} className="h-5 w-5 shrink-0 text-bt-red" />
+            Buys next
+          </p>
+        )}
+        {slices.some((s) => s.skull) && (
+          <p className="flex items-center gap-2">
+            <Skull aria-hidden="true" className="h-5 w-5 shrink-0 text-bt-red" />
+            Under 15% of the family
+          </p>
+        )}
+      </div>
     </>
   );
 }
