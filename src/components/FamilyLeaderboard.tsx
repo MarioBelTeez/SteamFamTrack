@@ -4,10 +4,7 @@ import { type ReactNode, useMemo, useState } from "react";
 import { ArrowDown, ArrowUp, ArrowUpDown } from "lucide-react";
 import { MemberFace } from "@/components/FairShareWall";
 import {
-  buildFamilyAchievements,
-  buildPowerRankings,
   sortPowerRankings,
-  summarizeWaitlistLibrary,
   type AchievementCategory,
   type FamilyAchievement,
   type LeaderboardSortKey,
@@ -17,9 +14,14 @@ import {
 import {
   FamilyAnalysis,
   MemberLibrary,
-  STEAM_REGIONS,
   SteamRegion,
 } from "@/lib/types";
+import {
+  formatTrophyMoney as formatMoney,
+  plainStat,
+  TROPHY_REASON,
+  useFamilyTrophies,
+} from "@/lib/use-family-trophies";
 
 interface FamilyLeaderboardProps {
   analysis: FamilyAnalysis;
@@ -31,21 +33,6 @@ interface FamilyLeaderboardProps {
 
 type RoleFilter = "ALL" | "ACTIVE" | "WAITLIST";
 type AchievementFilter = "ALL" | AchievementCategory;
-
-/** What each trophy is for, in plain words. */
-const TROPHY_REASON: Record<string, string> = {
-  "high-roller": "Pays the most per game",
-  purist: "Highest part of games nobody else has",
-  "crown-jewel": "Owns the priciest single game",
-  "team-player": "Shares the most games with the others",
-  "no-lifer": "Most hours played",
-  "one-trick": "Most hours in one game",
-  "biggest-whale": "Library worth the most",
-  "library-king": "Most games to share",
-  "exclusive-dealer": "Most games nobody else has",
-  "target-locked": "Next in line to buy",
-  "waitlist-challenger": "Would add the most from the waitlist",
-};
 
 const TROPHY_FILTERS: Array<[AchievementFilter, string]> = [
   ["ALL", "All"],
@@ -65,23 +52,9 @@ const COLUMNS: Array<[LeaderboardSortKey, string]> = [
   ["avgGameValue", "Average game"],
 ];
 
-/** The trophies are shared with the picture cards, which need the short forms. */
-const plainStat = (text: string) => text.replace("/gm", " a game").replace(/ excl\.$/, " games");
-
 const entryKey = (entry: PowerRankingEntry) => `${entry.role}-${entry.memberId}`;
 
 const points = (n: number) => `${n.toLocaleString()} ${n === 1 ? "point" : "points"}`;
-
-function formatMoney(val: number, region: SteamRegion): string {
-  const sym = STEAM_REGIONS[region].symbol;
-  if (region === "jp") {
-    return `${sym}${Math.round(val).toLocaleString()}`;
-  }
-  return `${sym}${val.toLocaleString(undefined, {
-    minimumFractionDigits: 2,
-    maximumFractionDigits: 2,
-  })}`;
-}
 
 function FilterButton({
   active,
@@ -225,90 +198,12 @@ export function FamilyLeaderboard({
   const [compareLeftKey, setCompareLeftKey] = useState<string>("");
   const [compareRightKey, setCompareRightKey] = useState<string>("");
 
-  const memberIdentityById = useMemo(() => {
-    const map = new Map<
-      string,
-      { avatarUrl: string; personaName: string; steamId64: string; name: string }
-    >();
-
-    for (const lib of activeLibraries) {
-      map.set(lib.member.id, {
-        avatarUrl: lib.avatarUrl,
-        personaName: lib.personaName,
-        steamId64: lib.steamId64,
-        name: lib.member.name,
-      });
-    }
-
-    for (const m of analysis.members) {
-      const existing = map.get(m.memberId);
-      map.set(m.memberId, {
-        avatarUrl: m.avatarUrl || existing?.avatarUrl || "",
-        personaName: m.personaName || existing?.personaName || m.name,
-        steamId64: m.steamId64 || existing?.steamId64 || "",
-        name: m.name,
-      });
-    }
-
-    return map;
-  }, [activeLibraries, analysis.members]);
-
-  const activeAppIds = useMemo(() => {
-    const ids = new Set<number>();
-    for (const entry of analysis.catalog) {
-      ids.add(entry.game.appid);
-    }
-    if (ids.size === 0) {
-      for (const lib of activeLibraries) {
-        for (const g of lib.games) {
-          if (includeExcluded || !g.familySharingExcluded) {
-            ids.add(g.appid);
-          }
-        }
-      }
-    }
-    return ids;
-  }, [analysis.catalog, activeLibraries, includeExcluded]);
-
-  const waitlistSummaries = useMemo(() => {
-    return waitlistLibraries.map((lib) => {
-      const stats = summarizeWaitlistLibrary(lib, activeAppIds, includeExcluded);
-      return {
-        lib,
-        ...stats,
-      };
-    });
-  }, [waitlistLibraries, activeAppIds, includeExcluded]);
-
-  const rankings = useMemo(
-    () =>
-      buildPowerRankings(
-        analysis,
-        waitlistSummaries,
-        memberIdentityById,
-        region
-      ),
-    [analysis, waitlistSummaries, memberIdentityById, region]
-  );
-
-  const { achievements, trophyCounts } = useMemo(
-    () =>
-      buildFamilyAchievements(
-        analysis,
-        activeLibraries,
-        waitlistSummaries,
-        rankings,
-        (val) => formatMoney(val, region),
-        includeExcluded
-      ),
-    [
-      analysis,
-      activeLibraries,
-      waitlistSummaries,
-      rankings,
-      region,
-      includeExcluded,
-    ]
+  const { rankings, achievements, trophyCounts } = useFamilyTrophies(
+    analysis,
+    activeLibraries,
+    waitlistLibraries,
+    region,
+    includeExcluded
   );
 
   // Trophies by winner, whoever has the most first.

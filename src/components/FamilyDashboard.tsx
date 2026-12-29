@@ -1900,6 +1900,9 @@ export function FamilyDashboard({
                         )}
                       <ContributionBoard
                           analysis={analysis}
+                          activeLibraries={activeLibraries}
+                          waitlistLibraries={waitlistLibraries}
+                          includeExcluded={includeExcluded}
                           buyHref={pathForTab("checker", addressSlug)}
                           onBuyClick={(e) => onTabLinkClick(e, "checker")}
                         />

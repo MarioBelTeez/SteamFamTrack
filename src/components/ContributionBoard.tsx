@@ -3,10 +3,14 @@
 import { type MouseEvent, useMemo, useState } from "react";
 import { ArrowDown, ArrowUp, ArrowUpDown, Skull } from "lucide-react";
 import { FairShareWall, MemberFace } from "@/components/FairShareWall";
-import type { FamilyAnalysis, MemberContribution } from "@/lib/types";
+import type { FamilyAnalysis, MemberContribution, MemberLibrary } from "@/lib/types";
+import { plainStat, TROPHY_REASON, useFamilyTrophies } from "@/lib/use-family-trophies";
 
 interface ContributionBoardProps {
   analysis: FamilyAnalysis;
+  activeLibraries: MemberLibrary[];
+  waitlistLibraries: MemberLibrary[];
+  includeExcluded: boolean;
   /** The Buy together page of this family. */
   buyHref: string;
   onBuyClick: (e: MouseEvent<HTMLAnchorElement>) => void;
@@ -44,7 +48,14 @@ function seatText({ cooldown }: MemberContribution): string {
   }`;
 }
 
-export function ContributionBoard({ analysis, buyHref, onBuyClick }: ContributionBoardProps) {
+export function ContributionBoard({
+  analysis,
+  activeLibraries,
+  waitlistLibraries,
+  includeExcluded,
+  buyHref,
+  onBuyClick,
+}: ContributionBoardProps) {
   const [sortKey, setSortKey] = useState<SortKey>("totalRawValue");
   const [sortDir, setSortDir] = useState<SortDirection>("desc");
   const [pickedId, setPickedId] = useState<string | null>(null);
@@ -82,9 +93,14 @@ export function ContributionBoard({ analysis, buyHref, onBuyClick }: Contributio
 
   // A picked member can leave the roster, so fall back to whoever is up next.
   const selected = members.find((m) => m.memberId === pickedId) ?? upNext ?? members[0] ?? null;
-  const selectedDelta = selected
-    ? (statusById.get(selected.memberId)?.deltaFromAverageValue ?? 0)
-    : 0;
+  const { achievements } = useFamilyTrophies(
+    analysis,
+    activeLibraries,
+    waitlistLibraries,
+    region,
+    includeExcluded
+  );
+  const trophies = achievements.filter((a) => selected && a.winner?.memberId === selected.memberId);
 
   const sortedMembers = useMemo(
     () =>
@@ -136,20 +152,15 @@ export function ContributionBoard({ analysis, buyHref, onBuyClick }: Contributio
             gapText={gapText}
           />
 
-          {/* Whoever is picked on the wall */}
+          {/* The trophies of whoever is picked on the wall */}
           <div
             aria-live="polite"
-            className="mt-8 grid gap-x-12 gap-y-4 border-l-4 border-bt-red bg-bt-surface px-8 py-7 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.5fr)] max-lg:px-5 max-lg:py-5"
+            className="mt-10 grid gap-x-12 gap-y-6 border-t-2 border-bt-border pt-8 lg:grid-cols-[minmax(0,1fr)_minmax(0,2.4fr)] max-lg:mt-8 max-lg:pt-6"
           >
             <div className="min-w-0">
               <p className="break-words font-display text-5xl leading-none text-white max-lg:text-4xl">
                 {selected.name}
               </p>
-              {selected.personaName && selected.personaName !== selected.name && (
-                <p className="mt-1 truncate font-sans text-base text-bt-muted">
-                  {selected.personaName} on Steam
-                </p>
-              )}
               <a
                 href={selected.profileUrl}
                 target="_blank"
@@ -159,29 +170,28 @@ export function ContributionBoard({ analysis, buyHref, onBuyClick }: Contributio
                 Open Steam profile
               </a>
             </div>
-            <div className="space-y-2 font-sans text-lg leading-relaxed text-bt-muted [&_strong]:font-semibold [&_strong]:tabular-nums [&_strong]:text-bt-ink">
-              <p>
-                <strong>{count(selected.totalGames, "game")}</strong> worth{" "}
-                <strong>{formatMoney(selected.totalRawValue)}</strong>, which is{" "}
-                <strong>{selected.sharePercent.toFixed(1)}%</strong> of the family.{" "}
-                {Math.abs(selectedDelta) < 0.005
-                  ? "Right on an equal share."
-                  : `${formatMoney(Math.abs(selectedDelta))} ${selectedDelta < 0 ? "short of" : "over"} an equal share.`}
-              </p>
-              <p>
-                {selected.sharedGames === 0 ? (
-                  "Nobody else in the family owns any of them."
-                ) : (
-                  <>
-                    Only {selected.name} owns{" "}
-                    <strong>{selected.exclusiveGames.toLocaleString()}</strong> of them, worth{" "}
-                    <strong>{formatMoney(selected.exclusiveValue)}</strong>. Somebody else owns the
-                    other <strong>{selected.sharedGames.toLocaleString()}</strong> too.
-                  </>
-                )}
-              </p>
-              <p>{seatText(selected)}.</p>
-            </div>
+            {trophies.length > 0 ? (
+              <ul className="grid gap-x-10 gap-y-7 sm:grid-cols-2 xl:grid-cols-3">
+                {trophies.map((trophy) => (
+                  <li key={trophy.id} className="min-w-0">
+                    <p className="font-display text-4xl leading-none text-bt-red max-lg:text-3xl">
+                      {trophy.title}
+                    </p>
+                    <p className="mt-1.5 font-sans text-base text-bt-muted">
+                      {TROPHY_REASON[trophy.id] ?? trophy.subtitle}
+                    </p>
+                    {/* The amount short is already in the scope. */}
+                    {trophy.winner && trophy.id !== "target-locked" && (
+                      <p className="break-words font-condensed text-xl font-bold tabular-nums text-white">
+                        {plainStat(trophy.winner.statText)}
+                      </p>
+                    )}
+                  </li>
+                ))}
+              </ul>
+            ) : (
+              <p className="self-center font-sans text-lg text-bt-muted">No trophies yet.</p>
+            )}
           </div>
         </section>
       )}
