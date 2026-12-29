@@ -9,20 +9,10 @@ import {
   useRef,
   useState,
 } from "react";
-import { CatalogEntry, FamilyAnalysis, SteamRegion } from "@/lib/types";
-import {
-  ArrowUpDown,
-  ExternalLink,
-  Gamepad2,
-  Grid3X3,
-  LayoutGrid,
-  List,
-  Search,
-  ShieldAlert,
-  Users,
-  X,
-} from "lucide-react";
+import { Gamepad2, LayoutGrid, List, Search, X } from "lucide-react";
+import { MemberFace } from "@/components/FairShareWall";
 import { PHONE_MEDIA_QUERY } from "@/components/useIsPhone";
+import { CatalogEntry, FamilyAnalysis, SteamRegion } from "@/lib/types";
 
 interface OverlapAndCatalogProps {
   analysis: FamilyAnalysis;
@@ -33,7 +23,9 @@ type SortOption = "price-desc" | "title-asc" | "shared-desc";
 type ViewMode = "grid" | "list";
 
 const PAGE_SIZE = 24;
-const HEATMAP_LEGEND_STEPS = [0, 0.14, 0.28, 0.46, 0.65] as const;
+
+const focus =
+  "focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-bt-red";
 
 function formatCatalogPrice(
   val: number,
@@ -41,7 +33,7 @@ function formatCatalogPrice(
   region: SteamRegion,
   isFree?: boolean
 ): string {
-  if (isFree || val === 0) return "FREE";
+  if (isFree || val === 0) return "Free";
   if (region === "jp") {
     return `${sym}${Math.round(val).toLocaleString()}`;
   }
@@ -75,9 +67,7 @@ const SteamHeaderArt = memo(function SteamHeaderArt({
     return (
       <div className="flex h-full w-full flex-col items-center justify-center gap-1.5 bg-bt-elevated px-4 text-center">
         <Gamepad2 className="h-7 w-7 text-bt-dim" />
-        <span className="font-sans text-[11px] text-bt-dim font-medium">
-          No art · app {appid}
-        </span>
+        <span className="font-sans text-base text-bt-muted">No picture for app {appid}</span>
       </div>
     );
   }
@@ -105,549 +95,278 @@ interface OverlapMatrixProps {
   onToggleMemberFilter: (memberId: string) => void;
 }
 
-/**
- * Isolated heatmap component so hovering cells never re-renders the catalog grid below.
- */
+/** Who owns the same games. On its own, so pointing at a square never redraws the catalog. */
 const OverlapMatrix = memo(function OverlapMatrix({
   analysis,
   effectiveMemberFilter,
   onToggleMemberFilter,
 }: OverlapMatrixProps) {
-  const [hoveredCell, setHoveredCell] = useState<{
-    rowId: string;
-    colId: string;
-  } | null>(null);
+  const [hovered, setHovered] = useState<{ rowId: string; colId: string } | null>(null);
+  const { members, overlapMatrix } = analysis;
 
-  const maxOffDiagonal = useMemo(() => {
-    let max = 1;
-    for (const mA of analysis.members) {
-      for (const mB of analysis.members) {
-        if (mA.memberId === mB.memberId) continue;
-        const val = analysis.overlapMatrix[mA.memberId]?.[mB.memberId] ?? 0;
-        if (val > max) max = val;
+  const best = useMemo(() => {
+    let top = { count: 0, a: "", b: "" };
+    members.forEach((a, i) => {
+      for (const b of members.slice(i + 1)) {
+        const count = overlapMatrix[a.memberId]?.[b.memberId] ?? 0;
+        if (count > top.count) top = { count, a: a.name, b: b.name };
       }
-    }
-    return max;
-  }, [analysis]);
+    });
+    return top;
+  }, [members, overlapMatrix]);
 
-  const hoveredSummary = useMemo(() => {
-    if (!hoveredCell) return null;
-    const row = analysis.members.find((m) => m.memberId === hoveredCell.rowId);
-    const col = analysis.members.find((m) => m.memberId === hoveredCell.colId);
-    if (!row || !col) return null;
-    const count = analysis.overlapMatrix[row.memberId]?.[col.memberId] ?? 0;
-    if (row.memberId === col.memberId) {
-      return `${row.name.toUpperCase()} // ${count} ELIGIBLE`;
+  const summary = useMemo(() => {
+    const row = members.find((m) => m.memberId === hovered?.rowId);
+    const col = members.find((m) => m.memberId === hovered?.colId);
+    if (!row || !col) {
+      return best.count > 0
+        ? `${best.a} and ${best.b} have the most in common: ${best.count} ${best.count === 1 ? "game" : "games"}.`
+        : "No two people own the same game, so nothing was bought twice.";
     }
-    return `${row.name.toUpperCase()} × ${col.name.toUpperCase()} // ${count} SHARED`;
-  }, [analysis.members, analysis.overlapMatrix, hoveredCell]);
+    const count = overlapMatrix[row.memberId]?.[col.memberId] ?? 0;
+    return row.memberId === col.memberId
+      ? `${row.name} has ${count} games to share.`
+      : `${row.name} and ${col.name} both own ${count} ${count === 1 ? "game" : "games"}.`;
+  }, [members, overlapMatrix, hovered, best]);
 
   return (
-    <section className="sft-panel bg-bt-border">
-      <div className="bg-bt-surface overflow-hidden">
-        <div className="border-b border-bt-border bg-bt-elevated/50 px-5 py-4 flex flex-col lg:flex-row lg:items-center justify-between gap-4">
-          <div className="space-y-1">
-            <div className="flex flex-wrap items-center gap-2.5">
-              <span className="h-4 w-1 bg-bt-red" aria-hidden="true" />
-              <Grid3X3 className="h-4 w-4 text-bt-red" />
-              <h2 className="font-condensed text-xl font-bold uppercase tracking-wider text-white">
-                Library Overlap Matrix
-              </h2>
-              <span className="p5-tag inline-flex items-center bg-bt-bg border border-bt-border px-2 py-0.5 font-sans text-[11px] font-semibold text-bt-muted">
-                <span className="p5-unskew tabular-nums">
-                  {analysis.members.length}×{analysis.members.length} overlap
-                </span>
-              </span>
-            </div>
-            <p className="text-xs text-bt-muted">
-              Diagonal cells show each member&apos;s total eligible titles; off-diagonal cells map shared overlap between pairs.
-            </p>
-          </div>
-
-          <div className="flex flex-wrap items-center gap-4">
-            {hoveredSummary && (
-              <div className="border border-bt-red/40 bg-bt-bg px-2.5 py-1 font-mono text-[11px] font-medium tracking-wider text-white tabular-nums">
-                {hoveredSummary}
-              </div>
-            )}
-
-            <div
-              className="flex items-center gap-2 border border-bt-border bg-bt-bg px-3 py-1.5"
-              aria-label="Overlap intensity legend"
-            >
-              <span className="font-sans text-[11px] text-bt-dim font-medium">
-                0
-              </span>
-              <div className="flex items-center gap-1">
-                {HEATMAP_LEGEND_STEPS.map((alpha) => (
-                  <span
-                    key={alpha}
-                    className="h-3 w-4 border border-bt-border/80"
-                    style={{
-                      backgroundColor:
-                        alpha === 0
-                          ? "var(--bt-elevated)"
-                          : `rgb(var(--bt-accent-rgb) / ${alpha})`,
-                    }}
-                  />
-                ))}
-              </div>
-              <span className="font-sans text-[11px] text-bt-red font-semibold">
-                High overlap
-              </span>
-            </div>
-          </div>
-        </div>
-
-        <div
-          className="tier-rail overflow-x-auto p-4 sm:p-5 max-lg:p-2"
-          onMouseLeave={() => setHoveredCell(null)}
-        >
-          {/* Phones: short column labels and flexible cells so the grid fits the screen */}
-          <table className="w-full border-separate border-spacing-1 text-xs max-lg:table-fixed">
-            <thead>
-              <tr>
-                <th className="px-3 py-2 text-left font-sans text-[11px] text-bt-dim font-medium max-lg:w-[30%] max-lg:px-1">
-                  Member
+    <section aria-labelledby="overlap-title">
+      <h3
+        id="overlap-title"
+        className="origin-left -rotate-1 font-display text-5xl leading-none text-white max-lg:text-4xl"
+      >
+        Who owns the same games
+      </h3>
+      <p className="mb-6 mt-4 min-h-[1.6em] font-sans text-xl text-bt-muted max-lg:min-h-[3.2em] max-lg:text-lg">
+        {summary}
+      </p>
+      <div className="tier-rail overflow-x-auto" onMouseLeave={() => setHovered(null)}>
+        <table className="w-full table-fixed border-separate border-spacing-1">
+          <thead>
+            <tr>
+              <th scope="col" className="w-[20%] max-lg:w-[30%]">
+                <span className="sr-only">Member</span>
+              </th>
+              {members.map((col) => (
+                <th key={col.memberId} scope="col" className="p-0 align-bottom">
+                  <button
+                    type="button"
+                    onClick={() => onToggleMemberFilter(col.memberId)}
+                    aria-label={`Show the games of ${col.name}`}
+                    aria-pressed={effectiveMemberFilter === col.memberId}
+                    title={col.name}
+                    className={`flex min-h-11 w-full cursor-pointer flex-col items-center justify-end gap-1.5 px-1 pb-1.5 font-condensed text-lg font-bold transition-colors ${focus} ${
+                      effectiveMemberFilter === col.memberId || hovered?.colId === col.memberId
+                        ? "text-white"
+                        : "text-bt-muted hover:text-white"
+                    }`}
+                  >
+                    <MemberFace
+                      name={col.name}
+                      avatarUrl={col.avatarUrl}
+                      className="h-9 w-9 text-base lg:hidden"
+                    />
+                    <span className="block w-full truncate text-center max-lg:hidden">
+                      {col.name}
+                    </span>
+                  </button>
                 </th>
-                {analysis.members.map((col) => {
-                  const isColHighlighted = hoveredCell?.colId === col.memberId;
-                  const isFilteredMember =
-                    effectiveMemberFilter === col.memberId;
+              ))}
+            </tr>
+          </thead>
+          <tbody>
+            {members.map((row) => (
+              <tr key={row.memberId}>
+                <th scope="row" className="p-0 font-normal">
+                  <button
+                    type="button"
+                    onClick={() => onToggleMemberFilter(row.memberId)}
+                    aria-label={`Show the games of ${row.name}`}
+                    aria-pressed={effectiveMemberFilter === row.memberId}
+                    className={`flex min-h-14 w-full cursor-pointer items-center gap-3 border-l-4 pl-3 pr-2 text-left font-condensed text-xl font-bold text-white transition-colors max-lg:pl-2 max-lg:text-lg ${focus} ${
+                      effectiveMemberFilter === row.memberId
+                        ? "border-bt-red"
+                        : "border-transparent hover:border-bt-dim"
+                    }`}
+                  >
+                    <MemberFace
+                      name={row.name}
+                      avatarUrl={row.avatarUrl}
+                      className="h-10 w-10 text-base max-lg:hidden"
+                    />
+                    <span className="min-w-0 truncate">{row.name}</span>
+                  </button>
+                </th>
+                {members.map((col) => {
+                  const count = overlapMatrix[row.memberId]?.[col.memberId] ?? 0;
+                  const own = row.memberId === col.memberId;
+                  const isHovered =
+                    hovered?.rowId === row.memberId && hovered?.colId === col.memberId;
+                  // Stays under 0.62 so white and ink text both keep enough contrast.
+                  const strength = own || count === 0 ? 0 : 0.1 + (count / best.count) * 0.52;
                   return (
-                    <th
+                    <td
                       key={col.memberId}
-                      className="px-2 py-2 text-center min-w-[82px] max-lg:min-w-0 max-lg:p-0"
+                      onMouseEnter={() => setHovered({ rowId: row.memberId, colId: col.memberId })}
+                      onClick={() => setHovered({ rowId: row.memberId, colId: col.memberId })}
+                      className={`h-14 p-0 text-center font-condensed text-xl font-bold tabular-nums max-lg:text-lg ${
+                        own
+                          ? "bg-bt-elevated text-bt-muted"
+                          : count === 0
+                            ? "bg-bt-surface text-bt-muted"
+                            : "text-white"
+                      } ${isHovered ? "outline-2 -outline-offset-2 outline-bt-ink" : ""}`}
+                      style={
+                        strength > 0
+                          ? { backgroundColor: `rgb(var(--bt-accent-rgb) / ${strength.toFixed(3)})` }
+                          : undefined
+                      }
                     >
-                      <button
-                        type="button"
-                        onClick={() => onToggleMemberFilter(col.memberId)}
-                        title={`Filter catalog by ${col.name}`}
-                        aria-label={`Filter catalog by ${col.name}`}
-                        className={`w-full cursor-pointer max-lg:min-h-11 px-1.5 py-1 max-lg:min-h-11 max-lg:px-0 font-sans text-xs font-semibold transition-colors ${
-                          isFilteredMember
-                            ? "bg-bt-red text-white"
-                            : isColHighlighted
-                              ? "bg-bt-elevated text-white"
-                              : "text-bt-muted hover:text-white"
-                        }`}
-                      >
-                        <span className="block truncate max-lg:hidden">{col.name}</span>
-                        <span className="block truncate lg:hidden" aria-hidden="true">
-                          {col.name.slice(0, 3)}
-                        </span>
-                      </button>
-                    </th>
+                      {count}
+                    </td>
                   );
                 })}
               </tr>
-            </thead>
-            <tbody>
-              {analysis.members.map((row) => {
-                const isRowHighlighted = hoveredCell?.rowId === row.memberId;
-                const isFilteredMember = effectiveMemberFilter === row.memberId;
-                return (
-                  <tr key={row.memberId}>
-                    <td className="pr-2 py-0.5 whitespace-nowrap max-lg:pr-0">
-                      <button
-                        type="button"
-                        onClick={() => onToggleMemberFilter(row.memberId)}
-                        title={`Filter catalog by ${row.name}`}
-                        className={`flex w-full cursor-pointer max-lg:min-h-11 items-center gap-2 px-2.5 py-2 max-lg:min-h-11 max-lg:gap-1.5 max-lg:px-1.5 text-left font-sans text-sm font-semibold transition-colors ${
-                          isFilteredMember
-                            ? "bg-bt-red text-white"
-                            : isRowHighlighted
-                              ? "bg-bt-elevated text-white"
-                              : "text-white hover:bg-bt-elevated/60"
-                        }`}
-                      >
-                        <span
-                          className={`h-2 w-2 shrink-0 ${
-                            isFilteredMember
-                              ? "bg-bt-on-accent"
-                              : isRowHighlighted
-                                ? "bg-bt-red"
-                                : "bg-bt-border"
-                          }`}
-                        />
-                        <span className="max-lg:min-w-0 max-lg:truncate">{row.name}</span>
-                      </button>
-                    </td>
-                    {analysis.members.map((col) => {
-                      const count =
-                        analysis.overlapMatrix[row.memberId]?.[col.memberId] ??
-                        0;
-                      const isDiag = row.memberId === col.memberId;
-                      const isHovered =
-                        hoveredCell?.rowId === row.memberId &&
-                        hoveredCell?.colId === col.memberId;
-                      const isCrosshair =
-                        !isHovered &&
-                        (hoveredCell?.rowId === row.memberId ||
-                          hoveredCell?.colId === col.memberId);
-                      const intensity =
-                        isDiag || count === 0
-                          ? 0
-                          : Math.min(1, count / maxOffDiagonal);
-                      const accentAlpha = 0.1 + intensity * 0.52;
-
-                      return (
-                        <td
-                          key={col.memberId}
-                          className="p-0 text-center"
-                          onMouseEnter={() =>
-                            setHoveredCell({
-                              rowId: row.memberId,
-                              colId: col.memberId,
-                            })
-                          }
-                        >
-                          <div
-                            title={
-                              isDiag
-                                ? `${row.name}: ${count} total eligible games`
-                                : `${row.name} & ${col.name}: ${count} shared games`
-                            }
-                            className={`py-2.5 px-2 max-lg:px-0 max-lg:py-3 font-mono text-xs tabular-nums border transition-colors ${
-                              isDiag
-                                ? "bg-bt-elevated border-bt-border border-b-2 border-b-bt-red font-bold text-white"
-                                : count === 0
-                                  ? "bg-bt-bg/70 border-bt-border/70 font-medium text-bt-dim"
-                                  : "font-semibold text-white"
-                            } ${
-                              isHovered
-                                ? "ring-1 ring-inset ring-bt-ink/80"
-                                : isCrosshair
-                                  ? "ring-1 ring-inset ring-bt-red/35"
-                                  : ""
-                            }`}
-                            style={
-                              isDiag || count === 0
-                                ? undefined
-                                : {
-                                    backgroundColor: `rgb(var(--bt-accent-rgb) / ${accentAlpha.toFixed(3)})`,
-                                    borderColor: `rgb(var(--bt-accent-rgb) / ${(
-                                      0.24 +
-                                      intensity * 0.48
-                                    ).toFixed(3)})`,
-                                  }
-                            }
-                          >
-                            {isDiag ? count : count === 0 ? "—" : count}
-                          </div>
-                        </td>
-                      );
-                    })}
-                  </tr>
-                );
-              })}
-            </tbody>
-          </table>
-        </div>
+            ))}
+          </tbody>
+        </table>
       </div>
+      <p className="mt-3 font-sans text-base text-bt-muted">
+        Grey squares are everything that person can share. The redder the square, the more two people
+        have in common.
+      </p>
     </section>
   );
 });
+
+type Faces = Map<string, string>;
 
 interface CatalogCardProps {
   entry: CatalogEntry;
   sym: string;
   region: SteamRegion;
+  faces: Faces;
   effectiveMemberFilter: string;
   onToggleMemberFilter: (memberId: string) => void;
 }
+
+function ownershipText(entry: CatalogEntry): string {
+  const who = entry.isExclusive
+    ? `Only ${entry.ownerNames[0] ?? "one person"}`
+    : `${entry.ownerNames.length} own it`;
+  return entry.game.familySharingExcluded ? `${who}, can't be shared` : who;
+}
+
+/** The owners as faces; each one filters the catalog to that person. */
+function Owners({
+  entry,
+  faces,
+  effectiveMemberFilter,
+  onToggleMemberFilter,
+}: Pick<CatalogCardProps, "entry" | "faces" | "effectiveMemberFilter" | "onToggleMemberFilter">) {
+  return (
+    <div className="-ml-1 flex flex-wrap">
+      {entry.ownerIds.map((ownerId, idx) => {
+        const name = entry.ownerNames[idx] ?? ownerId;
+        const selected = effectiveMemberFilter === ownerId;
+        return (
+          <button
+            key={ownerId}
+            type="button"
+            onClick={() => onToggleMemberFilter(ownerId)}
+            aria-pressed={selected}
+            aria-label={`Show the games of ${name}`}
+            title={name}
+            className={`inline-flex h-11 w-11 cursor-pointer items-center justify-center ${focus}`}
+          >
+            <MemberFace
+              name={name}
+              avatarUrl={faces.get(ownerId) ?? ""}
+              className={`h-9 w-9 text-base outline-2 -outline-offset-2 transition-[outline-color] ${
+                selected ? "outline-bt-red" : "outline-transparent hover:outline-bt-ink"
+              }`}
+            />
+          </button>
+        );
+      })}
+    </div>
+  );
+}
+
+const storeUrl = (appid: number) => `https://store.steampowered.com/app/${appid}`;
 
 const CatalogGridCard = memo(function CatalogGridCard({
   entry,
   sym,
   region,
-  effectiveMemberFilter,
-  onToggleMemberFilter,
+  ...owners
 }: CatalogCardProps) {
-  const isFree = entry.game.isFree || entry.game.rawPrice === 0;
-
   return (
-    <article className="catalog-card-opt sft-panel p5-frame-interactive bg-bt-border group">
-      <div className="bg-bt-surface flex flex-col overflow-hidden">
-        {/* Steam Header Art Banner */}
-        <div className="relative aspect-[460/215] w-full overflow-hidden bg-bt-bg border-b border-bt-border">
-          <SteamHeaderArt
-            key={entry.game.headerImage}
-            src={entry.game.headerImage}
-            alt={entry.game.name}
-            appid={entry.game.appid}
-            variant="card"
-          />
-
-          {/* Subtle Scrim for Overlay Legibility */}
-          <div
-            className="pointer-events-none absolute inset-0 bg-gradient-to-t from-black/85 via-transparent to-black/45"
-            aria-hidden="true"
-          />
-
-          {/* Top-Left Skewed Tags (no backdrop-blur for smooth 60/120fps scrolling) */}
-          <div className="absolute left-2.5 top-2.5 flex flex-wrap items-center gap-1.5">
-            {entry.isExclusive ? (
-              <span data-keep-white="true" className="p5-tag inline-flex items-center bg-black/70 px-2 py-0.5 font-sans text-[11px] font-semibold text-white">
-                <span className="p5-unskew">Exclusive</span>
-              </span>
-            ) : (
-              <span
-                data-keep-white="true"
-                className="p5-tag inline-flex items-center bg-black/85 border border-white/25 px-2 py-0.5 font-sans text-[11px] font-semibold text-white"
-              >
-                <span className="p5-unskew tabular-nums">
-                  SHARED ×{entry.ownerNames.length}
-                </span>
-              </span>
-            )}
-
-            {entry.game.familySharingExcluded && (
-              <span
-                data-keep-white="true"
-                className="p5-tag inline-flex items-center bg-amber-950/90 border border-amber-400/60 px-2 py-0.5 font-sans text-[11px] font-semibold text-amber-300"
-              >
-                <span className="p5-unskew inline-flex items-center gap-1">
-                  <ShieldAlert className="h-2.5 w-2.5" />
-                  Opt-out
-                </span>
-              </span>
-            )}
-          </div>
-
-          {/* Bottom-Right Price Tag */}
-          <div
-            data-keep-white="true"
-            className={`absolute bottom-2 right-2 bg-black/88 border border-white/20 px-2 py-0.5 font-mono text-xs font-semibold tabular-nums ${
-              isFree ? "text-zinc-300" : "text-white"
-            }`}
-          >
-            {formatCatalogPrice(entry.game.rawPrice, sym, region, entry.game.isFree)}
-          </div>
-        </div>
-
-        {/* Card Body */}
-        <div className="flex flex-1 flex-col justify-between gap-3 p-3.5">
-          <div>
-            <h3
-              title={entry.game.name}
-              className="font-condensed text-lg font-bold leading-snug tracking-wide text-white line-clamp-1"
-            >
-              {entry.game.name}
-            </h3>
-            <div className="mt-0.5 flex items-center justify-between gap-2">
-              <span aria-hidden="true" />
-              <a
-                href={`https://store.steampowered.com/app/${entry.game.appid}`}
-                target="_blank"
-                rel="noopener noreferrer"
-                title={`Open ${entry.game.name} on Steam`}
-                className="cursor-pointer max-lg:min-h-11 inline-flex items-center gap-1 font-sans text-[11px] text-bt-dim hover:text-bt-red transition-colors font-medium"
-              >
-                <span>Store</span>
-                <ExternalLink className="h-2.5 w-2.5" />
-              </a>
-            </div>
-          </div>
-
-          <div className="flex flex-wrap gap-1.5">
-            {entry.ownerIds.map((ownerId, idx) => {
-              const ownerName = entry.ownerNames[idx] ?? ownerId;
-              const isSelectedOwner = effectiveMemberFilter === ownerId;
-              return (
-                <button
-                  key={ownerId}
-                  type="button"
-                  onClick={() => onToggleMemberFilter(ownerId)}
-                  title={`Filter by ${ownerName}`}
-                  className={`cursor-pointer max-lg:min-h-11 border px-2 py-0.5 text-[11px] font-sans transition-colors ${
-                    isSelectedOwner
-                      ? "border-bt-red bg-bt-red/20 text-white"
-                      : "border-bt-border bg-bt-bg text-bt-muted hover:border-bt-red/60 hover:text-white"
-                  }`}
-                >
-                  {ownerName}
-                </button>
-              );
-            })}
-          </div>
-        </div>
-      </div>
-    </article>
-  );
-});
-
-const CatalogListRow = memo(function CatalogListRow({
-  entry,
-  sym,
-  region,
-  effectiveMemberFilter,
-  onToggleMemberFilter,
-}: CatalogCardProps) {
-  const isFree = entry.game.isFree || entry.game.rawPrice === 0;
-
-  return (
-    <tr className="catalog-row-opt hover:bg-bt-elevated/70 transition-colors">
-      <td className="px-5 py-2.5">
-        <div className="flex items-center gap-3 min-w-[240px]">
-          <div className="h-[36px] w-[76px] shrink-0 overflow-hidden border border-bt-border bg-bt-bg">
-            <SteamHeaderArt
-              key={entry.game.headerImage}
-              src={entry.game.headerImage}
-              alt={entry.game.name}
-              appid={entry.game.appid}
-              variant="thumb"
-            />
-          </div>
-          <div className="min-w-0">
-            <div className="flex items-center gap-2">
-              <a
-                href={`https://store.steampowered.com/app/${entry.game.appid}`}
-                target="_blank"
-                rel="noopener noreferrer"
-                className="cursor-pointer max-lg:min-h-11 font-condensed text-base font-bold tracking-wide text-white hover:text-bt-red transition-colors truncate"
-              >
-                {entry.game.name}
-              </a>
-              {entry.game.familySharingExcluded && (
-                <span className="inline-flex shrink-0 items-center gap-1 border border-amber-400/50 bg-amber-500/15 px-1.5 py-0.5 font-sans text-[11px] font-semibold text-amber-300">
-                  <ShieldAlert className="h-2.5 w-2.5" />
-                  Opt-out
-                </span>
-              )}
-            </div>
-            <div className="font-mono text-[10px] tabular-nums text-bt-dim">
-              AppID {entry.game.appid}
-            </div>
-          </div>
-        </div>
-      </td>
-
-      <td className="px-4 py-2.5 whitespace-nowrap">
-        {entry.isExclusive ? (
-          <span className="p5-tag inline-flex items-center bg-bt-red px-2 py-0.5 font-sans text-[11px] font-semibold text-white">
-            <span className="p5-unskew">Exclusive</span>
-          </span>
-        ) : (
-          <span className="p5-tag inline-flex items-center bg-bt-bg border border-bt-border px-2 py-0.5 font-sans text-[11px] font-semibold text-white">
-            <span className="p5-unskew tabular-nums">
-              SHARED ×{entry.ownerNames.length}
-            </span>
-          </span>
-        )}
-      </td>
-
-      <td className="px-4 py-2.5">
-        <div className="flex flex-wrap gap-1.5">
-          {entry.ownerIds.map((ownerId, idx) => {
-            const ownerName = entry.ownerNames[idx] ?? ownerId;
-            const isSelectedOwner = effectiveMemberFilter === ownerId;
-            return (
-              <button
-                key={ownerId}
-                type="button"
-                onClick={() => onToggleMemberFilter(ownerId)}
-                className={`cursor-pointer max-lg:min-h-11 border px-2 py-0.5 text-[11px] font-sans transition-colors ${
-                  isSelectedOwner
-                    ? "border-bt-red bg-bt-red/20 text-white"
-                    : "border-bt-border bg-bt-bg text-bt-muted hover:border-bt-red/60 hover:text-white"
-                }`}
-              >
-                {ownerName}
-              </button>
-            );
-          })}
-        </div>
-      </td>
-
-      <td
-        className={`px-5 py-2.5 text-right font-mono text-sm font-semibold tabular-nums whitespace-nowrap ${
-          isFree ? "text-bt-dim" : "text-white"
-        }`}
+    <article className="catalog-card-opt group min-w-0">
+      <a
+        href={storeUrl(entry.game.appid)}
+        target="_blank"
+        rel="noopener noreferrer"
+        title={`Open ${entry.game.name} on Steam`}
+        className={`block ${focus}`}
       >
-        {formatCatalogPrice(entry.game.rawPrice, sym, region, entry.game.isFree)}
-      </td>
-    </tr>
-  );
-});
-
-/** Phone list view: one compact row per game, no sideways scrolling. */
-const CatalogPhoneRow = memo(function CatalogPhoneRow({
-  entry,
-  sym,
-  region,
-  effectiveMemberFilter,
-  onToggleMemberFilter,
-}: CatalogCardProps) {
-  const isFree = entry.game.isFree || entry.game.rawPrice === 0;
-  return (
-    <li className="catalog-phone-row-opt px-4 py-3 space-y-2">
-      <div className="flex items-center gap-3">
-        <div className="h-[43px] w-[92px] shrink-0 overflow-hidden border border-bt-border bg-bt-bg">
+        <span className="block aspect-[460/215] w-full overflow-hidden bg-bt-surface transition-[translate,box-shadow] duration-200 group-hover:-translate-x-1 group-hover:-translate-y-1 group-hover:shadow-[8px_8px_0_var(--bt-red)]">
           <SteamHeaderArt
             key={entry.game.headerImage}
             src={entry.game.headerImage}
             alt=""
             appid={entry.game.appid}
-            variant="thumb"
+            variant="card"
           />
-        </div>
-        <div className="min-w-0 flex-1">
-          <a
-            href={`https://store.steampowered.com/app/${entry.game.appid}`}
-            target="_blank"
-            rel="noopener noreferrer"
-            className="line-clamp-2 font-condensed text-base font-bold leading-tight tracking-wide text-white"
-          >
-            {entry.game.name}
-          </a>
-          <div className="mt-1 flex flex-wrap items-center gap-1.5">
-            {entry.isExclusive ? (
-              <span className="bg-bt-red px-1.5 py-0.5 font-sans text-xs font-semibold text-white">
-                Exclusive
-              </span>
-            ) : (
-              <span className="border border-bt-border bg-bt-bg px-1.5 py-0.5 font-sans text-xs font-semibold tabular-nums text-white">
-                Shared ×{entry.ownerNames.length}
-              </span>
-            )}
-            {entry.game.familySharingExcluded && (
-              <span className="inline-flex items-center gap-1 border border-amber-400/50 bg-amber-500/15 px-1.5 py-0.5 font-sans text-xs font-semibold text-amber-300">
-                <ShieldAlert className="h-3 w-3" />
-                Opt-out
-              </span>
-            )}
-          </div>
-        </div>
-        <div
-          className={`shrink-0 text-right font-mono text-sm font-semibold tabular-nums ${
-            isFree ? "text-bt-dim" : "text-white"
-          }`}
-        >
-          {formatCatalogPrice(entry.game.rawPrice, sym, region, entry.game.isFree)}
-        </div>
+        </span>
+        <span className="mt-3 flex items-baseline justify-between gap-3 font-condensed text-xl font-bold leading-tight text-white">
+          <span className="min-w-0 truncate">{entry.game.name}</span>
+          <span className="shrink-0 tabular-nums">
+            {formatCatalogPrice(entry.game.rawPrice, sym, region, entry.game.isFree)}
+          </span>
+        </span>
+      </a>
+      <div className="mt-1 flex items-center justify-between gap-3">
+        <Owners entry={entry} {...owners} />
+        <p className="min-w-0 text-right font-sans text-base leading-snug text-bt-muted">
+          {ownershipText(entry)}
+        </p>
       </div>
-      <div className="flex flex-wrap gap-1.5">
-        {entry.ownerIds.map((ownerId, idx) => {
-          const ownerName = entry.ownerNames[idx] ?? ownerId;
-          const isSelectedOwner = effectiveMemberFilter === ownerId;
-          return (
-            <button
-              key={ownerId}
-              type="button"
-              onClick={() => onToggleMemberFilter(ownerId)}
-              aria-pressed={isSelectedOwner}
-              className={`cursor-pointer min-h-11 border px-3 font-sans text-xs transition-colors ${
-                isSelectedOwner
-                  ? "border-bt-red bg-bt-red/20 text-white"
-                  : "border-bt-border bg-bt-bg text-bt-muted"
-              }`}
-            >
-              {ownerName}
-            </button>
-          );
-        })}
+    </article>
+  );
+});
+
+/** List view: one line per game, on every screen size. */
+const CatalogRow = memo(function CatalogRow({ entry, sym, region, ...owners }: CatalogCardProps) {
+  return (
+    <li className="catalog-phone-row-opt grid grid-cols-[108px_minmax(0,1fr)_auto] items-center gap-x-4 gap-y-1 py-3 lg:grid-cols-[140px_minmax(0,1fr)_minmax(0,0.7fr)_minmax(0,1fr)_8rem] lg:gap-x-6">
+      <span className="block aspect-[460/215] overflow-hidden bg-bt-surface">
+        <SteamHeaderArt
+          key={entry.game.headerImage}
+          src={entry.game.headerImage}
+          alt=""
+          appid={entry.game.appid}
+          variant="thumb"
+        />
+      </span>
+      <a
+        href={storeUrl(entry.game.appid)}
+        target="_blank"
+        rel="noopener noreferrer"
+        title={`Open on Steam, app ${entry.game.appid}`}
+        className={`line-clamp-2 font-condensed text-xl font-bold leading-tight text-white underline-offset-4 hover:underline ${focus}`}
+      >
+        {entry.game.name}
+      </a>
+      <p className="font-sans text-base text-bt-muted max-lg:order-2 max-lg:col-span-2 max-lg:text-right">
+        {ownershipText(entry)}
+      </p>
+      <div className="max-lg:order-1">
+        <Owners entry={entry} {...owners} />
       </div>
+      <p className="text-right font-condensed text-xl font-bold tabular-nums text-white">
+        {formatCatalogPrice(entry.game.rawPrice, sym, region, entry.game.isFree)}
+      </p>
     </li>
   );
 });
@@ -667,6 +386,11 @@ export function OverlapAndCatalog({ analysis }: OverlapAndCatalogProps) {
   const [visibleCount, setVisibleCount] = useState<number>(PAGE_SIZE);
 
   const sym = analysis.currencySymbol;
+
+  const faces = useMemo<Faces>(
+    () => new Map(analysis.members.map((m) => [m.memberId, m.avatarUrl])),
+    [analysis.members]
+  );
 
   const effectiveMemberFilter = useMemo(() => {
     if (memberFilter === "all") return "all";
@@ -790,11 +514,6 @@ export function OverlapAndCatalog({ analysis }: OverlapAndCatalogProps) {
     setVisibleCount(PAGE_SIZE);
   };
 
-  const handleMemberChange = (nextMemberId: string) => {
-    setMemberFilter(nextMemberId);
-    setVisibleCount(PAGE_SIZE);
-  };
-
   const handleToggleMemberFilter = useCallback((memberId: string) => {
     setMemberFilter((prev) => (prev === memberId ? "all" : memberId));
     setVisibleCount(PAGE_SIZE);
@@ -814,298 +533,236 @@ export function OverlapAndCatalog({ analysis }: OverlapAndCatalogProps) {
 
   const ownershipTabs: { id: OwnershipFilter; label: string }[] = [
     { id: "all", label: "All" },
-    { id: "exclusive", label: "Exclusive" },
-    { id: "shared", label: "Shared" },
+    { id: "exclusive", label: "Only one owner" },
+    { id: "shared", label: "Owned twice or more" },
     ...(hasExcludedInCatalog
-      ? [{ id: "excluded" as const, label: "Opt-Out" }]
+      ? [{ id: "excluded" as const, label: "Can't be shared" }]
       : []),
   ];
 
+  const left = filteredCatalog.length - visibleCount;
+  const cardProps = {
+    sym,
+    region: analysis.region,
+    faces,
+    effectiveMemberFilter,
+    onToggleMemberFilter: handleToggleMemberFilter,
+  };
+
   return (
-    <div className="space-y-6">
-      {/* N x N Overlap Heatmap Matrix (isolated memoized component) */}
-      <OverlapMatrix
-        analysis={analysis}
-        effectiveMemberFilter={effectiveMemberFilter}
-        onToggleMemberFilter={handleToggleMemberFilter}
-      />
+    <div className="space-y-16 max-lg:space-y-12">
+      <section aria-labelledby="catalog-title">
+        <h3
+          id="catalog-title"
+          className="origin-left -rotate-2 text-balance font-display text-[clamp(3.25rem,6.6vw,8rem)] leading-[0.88] text-white"
+        >
+          {analysis.catalog.length.toLocaleString()}{" "}
+          {analysis.catalog.length === 1 ? "game" : "games"} to play
+        </h3>
 
-      {/* Deduplicated Family Game Catalog */}
-      <section className="sft-panel bg-bt-border">
-        <div className="bg-bt-surface overflow-hidden">
-          {/* Header */}
-          <div className="border-b border-bt-border bg-bt-elevated/50 px-5 py-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-            <div className="space-y-1">
-              <div className="flex flex-wrap items-center gap-2.5">
-                <span className="h-4 w-1 bg-bt-red" aria-hidden="true" />
-                <h2 className="font-condensed text-xl font-bold uppercase tracking-wider text-white">
-                  Shared Family Catalog
-                </h2>
-                <span className="p5-tag inline-flex items-center bg-bt-red px-2 py-0.5 font-sans text-[11px] font-semibold text-white">
-                  <span className="p5-unskew tabular-nums">
-                    {filteredCatalog.length} / {analysis.catalog.length} TITLES
-                  </span>
-                </span>
-              </div>
-              <p className="text-xs text-bt-muted">
-                Deduplicated library across all active members with raw {analysis.region.toUpperCase()} store valuation.
-              </p>
-            </div>
-
-            <div className="flex items-center gap-3 self-start sm:self-center">
-              <div className="border border-bt-border bg-bt-bg px-3 py-1.5 text-right">
-                <div className="font-sans text-[11px] text-bt-dim font-medium">
-                  View Value
-                </div>
-                <div className="font-mono text-sm font-semibold tabular-nums text-white">
-                  {formatTotal(filteredTotalValue)}
-                </div>
-              </div>
-            </div>
-          </div>
-
-          {/* Filter & Control Toolbar */}
-          <div className="border-b border-bt-border bg-bt-elevated/30 px-5 py-3 flex flex-col xl:flex-row xl:items-center justify-between gap-3">
-            {/* Left group: Search + Ownership segmented buttons */}
-            <div className="flex flex-wrap items-center gap-2.5">
-              <div className="relative flex-1 min-w-[210px] sm:flex-initial sm:w-64 max-lg:w-full max-lg:min-w-0 max-lg:flex-none">
-                <Search className="pointer-events-none h-3.5 w-3.5 text-bt-dim absolute left-3 top-1/2 -translate-y-1/2" />
-                <input
-                  type="text"
-                  value={query}
-                  onChange={(e) => handleQueryChange(e.target.value)}
-                  placeholder="Search title or AppID..."
-                  aria-label="Search games by title or AppID"
-                  className="w-full bg-bt-bg border border-bt-border pl-8 pr-8 py-1.5 max-lg:min-h-11 max-lg:pr-11 font-sans text-xs text-white placeholder:text-bt-dim focus:border-bt-red focus:outline-none transition-colors"
-                />
-                {query && (
-                  <button
-                    type="button"
-                    onClick={() => handleQueryChange("")}
-                    aria-label="Clear search"
-                    className="cursor-pointer absolute right-2 top-1/2 -translate-y-1/2 p-0.5 max-lg:right-0 max-lg:h-11 max-lg:w-11 max-lg:inline-flex max-lg:items-center max-lg:justify-center text-bt-dim hover:text-white transition-colors"
-                  >
-                    <X className="h-3.5 w-3.5" />
-                  </button>
-                )}
-              </div>
-
-              <div
-                className="inline-flex border border-bt-border bg-bt-bg p-0.5 max-lg:flex max-lg:w-full"
-                role="group"
-                aria-label="Filter by ownership"
-              >
-                {ownershipTabs.map((tab) => {
-                  const isActive = effectiveFilter === tab.id;
-                  return (
-                    <button
-                      key={tab.id}
-                      type="button"
-                      onClick={() => handleFilterChange(tab.id)}
-                      className={`cursor-pointer max-lg:min-h-11 px-3 py-1 max-lg:min-h-11 max-lg:flex-1 max-lg:px-1.5 font-condensed text-xs font-bold uppercase tracking-wider transition-colors ${
-                        isActive
-                          ? "bg-bt-red text-white"
-                          : "bg-transparent text-bt-muted hover:text-white"
-                      }`}
-                    >
-                      {tab.label}
-                    </button>
-                  );
-                })}
-              </div>
-            </div>
-
-            {/* Right group: Member filter + Sort + Grid/List toggle */}
-            <div className="flex flex-wrap items-center gap-2.5 max-lg:grid max-lg:grid-cols-2">
-              {/* Member Dropdown */}
-              <div className="relative flex items-center">
-                <Users className="pointer-events-none h-3.5 w-3.5 text-bt-dim absolute left-2.5" />
-                <select
-                  value={effectiveMemberFilter}
-                  onChange={(e) => handleMemberChange(e.target.value)}
-                  aria-label="Filter by member"
-                  className="cursor-pointer max-lg:min-h-11 bg-bt-bg border border-bt-border pl-8 pr-7 py-1.5 max-lg:min-h-11 max-lg:w-full max-lg:min-w-0 font-sans text-xs text-white focus:border-bt-red focus:outline-none transition-colors"
-                >
-                  <option value="all">All members</option>
-                  {analysis.members.map((m) => (
-                    <option key={m.memberId} value={m.memberId}>
-                      {m.name} ({m.totalGames})
-                    </option>
-                  ))}
-                </select>
-              </div>
-
-              {/* Sort Dropdown */}
-              <div className="relative flex items-center">
-                <ArrowUpDown className="pointer-events-none h-3.5 w-3.5 text-bt-dim absolute left-2.5" />
-                <select
-                  value={sortBy}
-                  onChange={(e) =>
-                    handleSortChange(e.target.value as SortOption)
-                  }
-                  aria-label="Sort catalog"
-                  className="cursor-pointer max-lg:min-h-11 bg-bt-bg border border-bt-border pl-8 pr-7 py-1.5 max-lg:min-h-11 max-lg:w-full max-lg:min-w-0 font-sans text-xs text-white focus:border-bt-red focus:outline-none transition-colors"
-                >
-                  <option value="price-desc">Price High→Low</option>
-                  <option value="title-asc">Title A→Z</option>
-                  <option value="shared-desc">Most Shared</option>
-                </select>
-              </div>
-
-              {hasActiveFilters && (
-                <button
-                  type="button"
-                  onClick={handleResetFilters}
-                  className="cursor-pointer max-lg:min-h-11 border border-bt-border bg-bt-bg px-2.5 py-1.5 max-lg:min-h-11 font-sans text-[11px] text-bt-muted hover:border-bt-red hover:text-white transition-colors font-medium"
-                >
-                  Reset
-                </button>
-              )}
-
-              {/* Grid / List View Toggle */}
-              <div
-                className="inline-flex border border-bt-border bg-bt-bg p-0.5 max-lg:flex"
-                role="group"
-                aria-label="Catalog view mode"
-              >
-                <button
-                  type="button"
-                  onClick={() => setViewMode("grid")}
-                  title="Art Grid view"
-                  aria-pressed={viewMode === "grid"}
-                  className={`cursor-pointer max-lg:min-h-11 inline-flex items-center gap-1.5 px-2.5 py-1 max-lg:min-h-11 max-lg:flex-1 max-lg:justify-center font-condensed text-xs font-bold uppercase tracking-wider transition-colors ${
-                    viewMode === "grid"
-                      ? "bg-bt-red text-white"
-                      : "text-bt-muted hover:text-white"
-                  }`}
-                >
-                  <LayoutGrid className="h-3.5 w-3.5" />
-                  <span>Grid</span>
-                </button>
-                <button
-                  type="button"
-                  onClick={() => setViewMode("list")}
-                  title="Compact List view"
-                  aria-pressed={viewMode === "list"}
-                  className={`cursor-pointer max-lg:min-h-11 inline-flex items-center gap-1.5 px-2.5 py-1 max-lg:min-h-11 max-lg:flex-1 max-lg:justify-center font-condensed text-xs font-bold uppercase tracking-wider transition-colors ${
-                    viewMode === "list"
-                      ? "bg-bt-red text-white"
-                      : "text-bt-muted hover:text-white"
-                  }`}
-                >
-                  <List className="h-3.5 w-3.5" />
-                  <span>List</span>
-                </button>
-              </div>
-            </div>
-          </div>
-
-          {/* Catalog Content */}
-          {filteredCatalog.length === 0 ? (
-            <div className="px-6 py-14 text-center">
-              <Gamepad2 className="mx-auto mb-3 h-8 w-8 text-bt-dim" />
-              <p className="font-condensed text-lg font-bold uppercase tracking-wider text-white">
-                No Matching Titles
-              </p>
-              <p className="mt-1 font-sans text-xs text-bt-muted">
-                Adjust your search query, ownership filter, or member selection.
-              </p>
-              {hasActiveFilters && (
-                <button
-                  type="button"
-                  onClick={handleResetFilters}
-                  className="cursor-pointer max-lg:min-h-11 mt-4 bg-bt-red px-4 py-1.5 font-condensed text-xs font-bold uppercase tracking-wider text-white hover:bg-bt-red/90 transition-colors"
-                >
-                  Clear All Filters
-                </button>
-              )}
-            </div>
-          ) : viewMode === "grid" ? (
-            <div className="p-4 sm:p-5">
-              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 2xl:grid-cols-4 gap-4">
-                {visibleCatalog.map((entry) => (
-                  <CatalogGridCard
-                    key={entry.game.appid}
-                    entry={entry}
-                    sym={sym}
-                    region={analysis.region}
-                    effectiveMemberFilter={effectiveMemberFilter}
-                    onToggleMemberFilter={handleToggleMemberFilter}
-                  />
-                ))}
-              </div>
-            </div>
-          ) : (
-            /* Compact High-Density List View */
-            <>
-            <ul className="lg:hidden divide-y divide-bt-border/60">
-              {visibleCatalog.map((entry) => (
-                <CatalogPhoneRow
-                  key={entry.game.appid}
-                  entry={entry}
-                  sym={sym}
-                  region={analysis.region}
-                  effectiveMemberFilter={effectiveMemberFilter}
-                  onToggleMemberFilter={handleToggleMemberFilter}
-                />
-              ))}
-            </ul>
-            <div className="tier-rail overflow-x-auto max-lg:hidden">
-              <table className="w-full border-collapse text-left">
-                <thead>
-                  <tr className="border-b border-bt-border bg-bt-bg/90 font-sans text-[11px] text-bt-dim font-medium">
-                    <th className="px-5 py-2.5">Title</th>
-                    <th className="px-4 py-2.5">Status</th>
-                    <th className="px-4 py-2.5">Owners</th>
-                    <th className="px-5 py-2.5 text-right">Raw Price</th>
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-bt-border/60">
-                  {visibleCatalog.map((entry) => (
-                    <CatalogListRow
-                      key={entry.game.appid}
-                      entry={entry}
-                      sym={sym}
-                      region={analysis.region}
-                      effectiveMemberFilter={effectiveMemberFilter}
-                      onToggleMemberFilter={handleToggleMemberFilter}
-                    />
-                  ))}
-                </tbody>
-              </table>
-            </div>
-            </>
-          )}
-
-          {/* Pagination Footer for Large Libraries */}
-          {filteredCatalog.length > visibleCount && (
-            <div
-              ref={loadMoreRef}
-              className="border-t border-bt-border bg-bt-elevated/40 px-5 py-3 flex flex-wrap items-center justify-between gap-3"
+        <div className="relative mt-8 max-lg:mt-6">
+          <Search
+            aria-hidden="true"
+            className="pointer-events-none absolute left-0 top-1/2 h-9 w-9 -translate-y-1/2 text-bt-red max-lg:h-7 max-lg:w-7"
+          />
+          <input
+            type="text"
+            value={query}
+            onChange={(e) => handleQueryChange(e.target.value)}
+            placeholder="Do we have it?"
+            aria-label="Search games by name or app number"
+            className="h-20 w-full border-b-4 border-bt-border bg-transparent pl-14 pr-14 font-condensed text-4xl font-bold text-white transition-colors placeholder:text-bt-muted focus:border-bt-red focus:outline-none max-lg:h-16 max-lg:pl-10 max-lg:text-2xl"
+          />
+          {query && (
+            <button
+              type="button"
+              onClick={() => handleQueryChange("")}
+              aria-label="Clear search"
+              className={`absolute right-0 top-1/2 inline-flex h-11 w-11 -translate-y-1/2 cursor-pointer items-center justify-center text-bt-muted hover:text-white ${focus}`}
             >
-              <span className="font-mono text-xs text-bt-muted tabular-nums">
-                Showing {visibleCatalog.length} of {filteredCatalog.length} titles
-              </span>
-              <div className="flex items-center gap-2">
-                <button
-                  type="button"
-                  onClick={() => setVisibleCount((prev) => prev + PAGE_SIZE)}
-                  className="cursor-pointer max-lg:min-h-11 bg-bt-red px-3.5 py-1.5 max-lg:min-h-11 font-condensed text-xs font-bold uppercase tracking-wider text-white hover:bg-bt-red/90 transition-colors"
-                >
-                  Load +{Math.min(PAGE_SIZE, filteredCatalog.length - visibleCount)} More
-                </button>
-                <button
-                  type="button"
-                  onClick={() => setVisibleCount(filteredCatalog.length)}
-                  className="cursor-pointer max-lg:min-h-11 border border-bt-border bg-bt-bg px-3.5 py-1.5 max-lg:min-h-11 font-condensed text-xs font-bold uppercase tracking-wider text-bt-muted hover:border-bt-red hover:text-white transition-colors"
-                >
-                  Show All ({filteredCatalog.length})
-                </button>
-              </div>
-            </div>
+              <X className="h-7 w-7" />
+            </button>
           )}
         </div>
+
+        <div
+          role="group"
+          aria-label="Whose games"
+          className="mt-6 flex flex-wrap gap-x-6 gap-y-3 max-lg:gap-x-3"
+        >
+          {analysis.members.map((m) => {
+            const selected = effectiveMemberFilter === m.memberId;
+            return (
+              <button
+                key={m.memberId}
+                type="button"
+                onClick={() => handleToggleMemberFilter(m.memberId)}
+                aria-pressed={selected}
+                className={`group flex min-h-14 min-w-0 max-w-full cursor-pointer items-center gap-3 text-left transition-opacity ${focus} ${
+                  effectiveMemberFilter !== "all" && !selected ? "opacity-60 hover:opacity-100" : ""
+                }`}
+              >
+                <MemberFace
+                  name={m.name}
+                  avatarUrl={m.avatarUrl}
+                  className={`h-14 w-14 text-xl transition-[rotate,box-shadow] duration-200 group-hover:-rotate-3 max-lg:h-12 max-lg:w-12 ${
+                    selected ? "-rotate-3 shadow-[5px_5px_0_var(--bt-red)]" : ""
+                  }`}
+                />
+                <span className="min-w-0 max-lg:sr-only">
+                  <span className="block max-w-[14ch] truncate font-condensed text-lg font-bold leading-tight text-white">
+                    {m.name}
+                  </span>
+                  <span className="block font-sans text-base tabular-nums text-bt-muted">
+                    {m.totalGames.toLocaleString()}
+                  </span>
+                </span>
+              </button>
+            );
+          })}
+        </div>
+
+        <div className="mt-6 flex flex-wrap items-center justify-between gap-x-8 gap-y-3 border-b border-bt-border max-lg:pb-3">
+          <div role="group" aria-label="How many own it" className="-ml-3 flex flex-wrap">
+            {ownershipTabs.map((tab) => {
+              const isActive = effectiveFilter === tab.id;
+              return (
+                <button
+                  key={tab.id}
+                  type="button"
+                  onClick={() => handleFilterChange(tab.id)}
+                  aria-pressed={isActive}
+                  className={`min-h-12 cursor-pointer border-b-[3px] px-3 font-condensed text-lg font-bold transition-colors focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-bt-red ${
+                    isActive
+                      ? "border-bt-red text-white"
+                      : "border-transparent text-bt-muted hover:text-white"
+                  }`}
+                >
+                  {tab.label}
+                </button>
+              );
+            })}
+          </div>
+          <div className="flex items-center gap-2 max-lg:w-full">
+            <select
+              value={sortBy}
+              onChange={(e) => handleSortChange(e.target.value as SortOption)}
+              aria-label="Sort games"
+              className="min-h-11 min-w-0 cursor-pointer border border-bt-border bg-bt-surface px-3 font-condensed text-lg font-bold text-white focus:border-bt-red focus:outline-none max-lg:flex-1"
+            >
+              <option value="price-desc">Priciest first</option>
+              <option value="title-asc">A to Z</option>
+              <option value="shared-desc">Most owners first</option>
+            </select>
+            <div role="group" aria-label="View" className="flex border border-bt-border">
+              {(
+                [
+                  ["grid", "Pictures", LayoutGrid],
+                  ["list", "List", List],
+                ] as const
+              ).map(([mode, label, Icon]) => (
+                <button
+                  key={mode}
+                  type="button"
+                  onClick={() => setViewMode(mode)}
+                  aria-label={label}
+                  title={label}
+                  aria-pressed={viewMode === mode}
+                  className={`inline-flex h-11 w-11 cursor-pointer items-center justify-center transition-colors ${focus} ${
+                    viewMode === mode
+                      ? "bg-bt-red text-bt-on-accent"
+                      : "text-bt-muted hover:text-white"
+                  }`}
+                >
+                  <Icon className="h-5 w-5" aria-hidden="true" />
+                </button>
+              ))}
+            </div>
+          </div>
+        </div>
+
+        <div className="flex min-h-16 flex-wrap items-center justify-between gap-x-6">
+          <p aria-live="polite" className="font-sans text-lg text-bt-muted">
+            <strong className="font-semibold tabular-nums text-white">
+              {filteredCatalog.length.toLocaleString()}
+            </strong>{" "}
+            {filteredCatalog.length === 1 ? "game" : "games"}, worth{" "}
+            <strong className="font-semibold tabular-nums text-white">
+              {formatTotal(filteredTotalValue)}
+            </strong>{" "}
+            at full {analysis.region.toUpperCase()} price
+          </p>
+          {hasActiveFilters && (
+            <button
+              type="button"
+              onClick={handleResetFilters}
+              className={`min-h-11 cursor-pointer font-condensed text-lg font-bold text-white underline decoration-bt-red decoration-2 underline-offset-4 hover:text-bt-red ${focus}`}
+            >
+              Show everything
+            </button>
+          )}
+        </div>
+
+        {filteredCatalog.length === 0 ? (
+          <div className="border-l-4 border-bt-red bg-bt-surface px-6 py-8">
+            <p className="break-words font-display text-4xl leading-none text-white">
+              {query.trim() ? `Nobody has "${query.trim()}"` : "No games here"}
+            </p>
+            <p className="mt-3 font-sans text-lg text-bt-muted">
+              {hasActiveFilters
+                ? "Try another name, or show everything again."
+                : "Once a member's Steam library is public, their games show up here."}
+            </p>
+          </div>
+        ) : viewMode === "grid" ? (
+          <div className="grid grid-cols-1 gap-x-6 gap-y-8 sm:grid-cols-2 lg:grid-cols-3 2xl:grid-cols-4">
+            {visibleCatalog.map((entry) => (
+              <CatalogGridCard key={entry.game.appid} entry={entry} {...cardProps} />
+            ))}
+          </div>
+        ) : (
+          <ul className="divide-y divide-bt-border border-y border-bt-border">
+            {visibleCatalog.map((entry) => (
+              <CatalogRow key={entry.game.appid} entry={entry} {...cardProps} />
+            ))}
+          </ul>
+        )}
+
+        {left > 0 && (
+          <div
+            ref={loadMoreRef}
+            className="mt-8 flex flex-wrap items-center justify-between gap-x-6 gap-y-3"
+          >
+            <span className="font-sans text-lg tabular-nums text-bt-muted">
+              {visibleCatalog.length} of {filteredCatalog.length} shown
+            </span>
+            <div className="flex flex-wrap items-center gap-3">
+              <button
+                type="button"
+                onClick={() => setVisibleCount((prev) => prev + PAGE_SIZE)}
+                className={`min-h-12 cursor-pointer bg-bt-red px-7 font-condensed text-lg font-bold text-bt-on-accent transition-colors [clip-path:polygon(10px_0,100%_0,calc(100%_-_10px)_100%,0_100%)] hover:bg-bt-red-hover focus-visible:underline focus-visible:decoration-2`}
+              >
+                Show {Math.min(PAGE_SIZE, left)} more
+              </button>
+              <button
+                type="button"
+                onClick={() => setVisibleCount(filteredCatalog.length)}
+                className={`min-h-12 cursor-pointer px-3 font-condensed text-lg font-bold text-white underline decoration-bt-red decoration-2 underline-offset-4 hover:text-bt-red ${focus}`}
+              >
+                Show all {filteredCatalog.length}
+              </button>
+            </div>
+          </div>
+        )}
       </section>
+
+      {analysis.members.length > 1 && (
+        <OverlapMatrix
+          analysis={analysis}
+          effectiveMemberFilter={effectiveMemberFilter}
+          onToggleMemberFilter={handleToggleMemberFilter}
+        />
+      )}
     </div>
   );
 }

@@ -1712,8 +1712,8 @@ export function FamilyDashboard({
                 )}
               </div>
               {/* Active View Section Header Bar */}
-              <div className="flex flex-wrap items-end justify-between gap-x-8 gap-y-4">
-                <h2 className="min-w-0 font-display text-6xl leading-[0.9] text-white max-lg:text-5xl">
+              <div className="flex flex-wrap items-center justify-between gap-x-8 gap-y-4">
+                <h2 className="min-w-0 font-condensed text-2xl font-bold leading-tight text-bt-muted max-lg:text-xl">
                   {TAB_LABELS[activeTab]}
                 </h2>
 

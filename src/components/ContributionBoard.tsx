@@ -204,7 +204,7 @@ export function ContributionBoard({ analysis, buyHref, onBuyClick }: Contributio
                 Open Steam profile
               </a>
             </div>
-            <div className="space-y-2 font-sans text-lg leading-relaxed text-bt-muted [&_strong]:font-semibold [&_strong]:tabular-nums [&_strong]:text-white">
+            <div className="space-y-2 font-sans text-lg leading-relaxed text-bt-muted [&_strong]:font-semibold [&_strong]:tabular-nums [&_strong]:text-bt-ink">
               <p>
                 <strong>{count(selected.totalGames, "game")}</strong> worth{" "}
                 <strong>{formatMoney(selected.totalRawValue)}</strong>, which is{" "}
