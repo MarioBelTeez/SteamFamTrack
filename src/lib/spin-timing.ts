@@ -58,3 +58,31 @@ export function spinPosition(elapsedMs: number, played: boolean[]): SpinPosition
   }
   return { stage: played.length, phase: "done", phaseElapsedMs: 0 };
 }
+
+/** Which wheel this is, counting only games that get one. */
+export function gameTimingAt(stage: number, played: boolean[]): GameTiming {
+  return gameTiming(
+    played.slice(0, stage).filter(Boolean).length,
+    played.filter(Boolean).length
+  );
+}
+
+/** Late arrivals still see the results for this long, then only when they ask for them. */
+const ON_AIR_GRACE_MS = 30_000;
+
+/** True while a live spin should open by itself on a family member's screen. */
+export function isSpinOnAir(startedAtMs: number, played: boolean[], nowMs: number): boolean {
+  if (!Number.isFinite(startedAtMs)) return false;
+  return (
+    spinPosition(nowMs - startedAtMs - LIVE_LEAD_MS - ON_AIR_GRACE_MS, played).phase !== "done"
+  );
+}
+
+/** How long until `spinPosition` moves on. 0 once it is done. */
+export function msUntilNextPhase(elapsedMs: number, played: boolean[]): number {
+  const { stage, phase, phaseElapsedMs } = spinPosition(elapsedMs, played);
+  if (phase === "done") return 0;
+  if (phase === "ready") return -elapsedMs;
+  const { spinMs, holdMs } = gameTimingAt(stage, played);
+  return (phase === "spin" ? spinMs : holdMs) - phaseElapsedMs;
+}

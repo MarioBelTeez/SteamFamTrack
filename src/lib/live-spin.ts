@@ -28,12 +28,6 @@ export interface LiveSpinStartPayload {
   headerImages: Record<string, string>;
 }
 
-/** Ignore spins older than 15 minutes so joining a VC later doesn't reopen an old wheel. */
-export const LIVE_SPIN_MAX_AGE_MS = 15 * 60 * 1000;
-
-/** Approximate wall-clock duration of one wheel spin + winner hold (3.6s + 2.4s). */
-export const APPROX_PER_GAME_MS = 6000;
-
 const STEAM_IMAGE_HOSTS = ["steamstatic.com", "steampowered.com", "akamaihd.net"];
 
 function isAllowedImageUrl(value: unknown): value is string {
@@ -229,35 +223,4 @@ export function parseLiveSpinState(raw: unknown): LiveSpinState | null {
     status,
     ...payload,
   };
-}
-
-/** True when a spin is active (or recently claimed) and within the freshness window. */
-export function isRecentActiveSpin(
-  spin: LiveSpinState | null,
-  nowMs: number = Date.now(),
-  maxAgeMs: number = LIVE_SPIN_MAX_AGE_MS
-): boolean {
-  if (!spin || spin.status !== "active") return false;
-  const startedMs = Date.parse(spin.startedAt);
-  if (!Number.isFinite(startedMs)) return false;
-  return nowMs - startedMs <= maxAgeMs;
-}
-
-/**
- * Computes which game index a viewer joining mid-spin should start at so everyone
- * stays roughly aligned with the host's wheel. Returns `gameCount` (results screen)
- * once all wheels have elapsed.
- */
-export function computeSyncedGameIndex(
-  startedAtIso: string,
-  nowMs: number,
-  gameCount: number,
-  perGameMs: number = APPROX_PER_GAME_MS
-): number {
-  if (gameCount <= 0) return 0;
-  const startedMs = Date.parse(startedAtIso);
-  if (!Number.isFinite(startedMs) || nowMs <= startedMs) return 0;
-  const elapsed = nowMs - startedMs;
-  const idx = Math.floor(elapsed / Math.max(1000, perGameMs));
-  return Math.min(gameCount, Math.max(0, idx));
 }

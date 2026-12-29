@@ -33,13 +33,13 @@ import {
 import { getActiveSteamSale } from "@/lib/steam-sales";
 import { initialOf } from "@/lib/spin-share";
 import {
-  BatchSpinModal,
   CartBar,
   formatMoney,
   type BatchPerson,
 } from "@/components/BatchSpin";
 import { CartBudgetPanel } from "@/components/CartBudgetPanel";
-import { DiscordMark } from "@/components/DiscordMark";
+import { BuySteps } from "@/components/buy/BuySteps";
+import { SpinScreen } from "@/components/spin/SpinScreen";
 import { useFamilyCart } from "@/components/useFamilyCart";
 import { useLiveSpin } from "@/components/useLiveSpin";
 import {
@@ -49,7 +49,6 @@ import {
   summarizeCartBudgets,
 } from "@/lib/cart-budget";
 import { cartItemKey, isAddedBy, type FamilyCartItem } from "@/lib/family-cart";
-import { isDiscordActivityEnvironment } from "@/lib/discord-activity";
 import {
   AlertTriangle,
   ArrowUpDown,
@@ -83,7 +82,14 @@ import {
 } from "lucide-react";
 
 type RouletteMode = "fairness" | "equal";
-type BrowserTab = "discounts" | "wishlists" | "starred" | "cart";
+type BrowserTab = "discounts" | "wishlists" | "starred";
+interface LocalSpin {
+  id: string;
+  assignments: BatchAssignment[];
+  members: BatchMember[];
+  headerImages: Map<number, string>;
+  claimed: boolean;
+}
 type SortMode = "popular" | "discount" | "price-asc" | "price-desc";
 
 const SORT_LABELS: Record<SortMode, string> = {
@@ -949,14 +955,6 @@ export function GameCheckerCard({
     clearCartBudgets,
   ]);
 
-  const budgetsByMemberId = useMemo(() => {
-    const map = new Map<string, number>();
-    for (const m of budgetSummary.members) {
-      if (m.budgetCents > 0) map.set(m.memberId, m.budgetCents);
-    }
-    return map;
-  }, [budgetSummary]);
-
   const avatarBySteamIdOrName = useMemo(() => {
     const bySid = new Map<string, string>();
     const byName = new Map<string, string>();
@@ -968,26 +966,28 @@ export function GameCheckerCard({
     }
     return { bySid, byName };
   }, [activeLibraries]);
-  // Captured when the spin runs, so the result keeps its pictures after the cart clears.
-  const [cartHeaderImages, setCartHeaderImages] = useState<Map<number, string>>(
-    () => new Map()
-  );
-  const [batch, setBatch] = useState<BatchAssignment[] | null>(null);
-  const [isDiscordActivity, setIsDiscordActivity] = useState(false);
+  const [step, setStep] = useState<"cart" | "budgets">("cart");
+  /** The last spin on this screen, kept as it was: the cart and budgets change after it. */
+  const [batch, setBatch] = useState<LocalSpin | null>(null);
+  const [batchOpen, setBatchOpen] = useState(false);
+  /** The spin that was reopened from the Receipt step, so its wheels are skipped. */
+  const [receiptOf, setReceiptOf] = useState<string | null>(null);
   const [activeSale, setActiveSale] =
     useState<ReturnType<typeof getActiveSteamSale>>(null);
 
   useEffect(() => {
-    // Client clock & environment only, so SSR never disagrees with the browser.
+    // Client clock only, so SSR never disagrees with the browser.
     queueMicrotask(() => {
       setActiveSale(getActiveSteamSale());
-      setIsDiscordActivity(isDiscordActivityEnvironment());
     });
   }, []);
 
-  const liveSpinEnabled = isDiscordActivity && cartShared && Boolean(familySlug);
+  const liveSpinEnabled = cartShared && Boolean(familySlug);
   const {
     liveSpin,
+    lastSpin: lastLiveSpin,
+    reopen: reopenLiveSpin,
+    serverNow,
     starting: liveSpinStarting,
     error: liveSpinError,
     startSpin: startLiveSpinSession,
@@ -1592,8 +1592,7 @@ export function GameCheckerCard({
     const assignments = spinBatch(games, batchMembers, {
       excludeOwners: excludeOwnersFromRoulette,
     });
-    const headerMap = new Map(cart.map((g) => [g.appid, g.headerImage]));
-    setCartHeaderImages(headerMap);
+    setReceiptOf(null);
 
     if (liveSpinEnabled) {
       const headerImages: Record<string, string> = {};
@@ -1613,7 +1612,14 @@ export function GameCheckerCard({
       return;
     }
 
-    setBatch(assignments);
+    setBatch({
+      id: `local-${Date.now()}`,
+      assignments,
+      members: batchMembers,
+      headerImages: new Map(cart.map((g) => [g.appid, g.headerImage])),
+      claimed: false,
+    });
+    setBatchOpen(true);
   }, [
     cart,
     cartItems,
@@ -1626,11 +1632,10 @@ export function GameCheckerCard({
     startLiveSpinSession,
   ]);
 
-  const activeModalAssignments = liveSpin ? liveSpin.assignments : batch;
-  const activeModalMembers = useMemo(
-    () => (liveSpin ? liveSpin.members : batchMembers),
-    [liveSpin, batchMembers]
-  );
+  const localSpin = batchOpen ? batch : null;
+  const openSpinId = liveSpin?.spinId ?? localSpin?.id ?? null;
+  const lastSpinId = (liveSpinEnabled ? lastLiveSpin?.spinId : batch?.id) ?? null;
+  const activeModalAssignments = (liveSpin ?? localSpin)?.assignments ?? null;
   const activeModalPeople = useMemo(() => {
     if (!liveSpin) return batchPeople;
     const map = new Map<string, BatchPerson>();
@@ -1643,15 +1648,14 @@ export function GameCheckerCard({
     }
     return map;
   }, [liveSpin, batchPeople]);
-  const activeModalHeaderImages = useMemo(() => {
-    if (!liveSpin) return cartHeaderImages;
+  const liveHeaderImages = useMemo(() => {
     const map = new Map<number, string>();
-    for (const [k, v] of Object.entries(liveSpin.headerImages)) {
+    for (const [k, v] of Object.entries(liveSpin?.headerImages ?? {})) {
       const id = Number(k);
       if (Number.isInteger(id)) map.set(id, v);
     }
     return map;
-  }, [liveSpin, cartHeaderImages]);
+  }, [liveSpin]);
 
   const saveBatchClaims = useCallback(() => {
     if (!activeModalAssignments) return;
@@ -1681,6 +1685,8 @@ export function GameCheckerCard({
     );
     if (liveSpin) {
       void markLiveSpinClaimed(liveSpin.spinId);
+    } else {
+      setBatch((prev) => prev && { ...prev, claimed: true });
     }
   }, [
     activeModalAssignments,
@@ -1689,6 +1695,17 @@ export function GameCheckerCard({
     liveSpin,
     markLiveSpinClaimed,
   ]);
+
+  function closeSpin() {
+    if (liveSpin) dismissLiveSpin();
+    setBatchOpen(false);
+  }
+
+  function openReceipt() {
+    setReceiptOf(lastSpinId);
+    if (liveSpinEnabled) reopenLiveSpin();
+    else setBatchOpen(true);
+  }
 
   function handleSpinFromHero() {
     rouletteRef.current?.scrollIntoView({
@@ -1702,8 +1719,38 @@ export function GameCheckerCard({
   const resultClaim = result ? claimedGames[String(result.appid)] : undefined;
   const resultStarred = result ? starredAppIds.has(result.appid) : false;
 
+  const spinButtonLabel = liveSpinStarting
+    ? "Starting the spin..."
+    : cartItems.length === 1
+      ? "Spin 1 game"
+      : `Spin all ${cartItems.length} games`;
+  const spinBlockedBecause =
+    cartItems.length === 0
+      ? "Add a game to the cart first"
+      : batchMembers.length === 0
+        ? "Add family members first"
+        : liveSpinStarting
+          ? "The spin is starting"
+          : undefined;
+
   return (
     <div className="space-y-7">
+      <BuySteps
+        className="text-white"
+        step={step}
+        blocked={{
+          spin: spinBlockedBecause,
+          receipt: lastSpinId ? undefined : "Spin first, then see who buys what here",
+        }}
+        onStep={(next) => {
+          if (next === "spin") runBatchSpin();
+          else if (next === "receipt") openReceipt();
+          else setStep(next);
+        }}
+      />
+
+      {step === "cart" && (
+      <>
       <div className="sft-panel bg-bt-border">
         <div className="bg-bt-surface p-6 sm:p-7 space-y-5">
           <div className="flex flex-wrap items-center justify-between gap-3">
@@ -2285,7 +2332,7 @@ export function GameCheckerCard({
         )}
       </div>
 
-      {/* 3-Tab Game Browser */}
+      {/* Games to pick from */}
       <div className="sft-panel bg-bt-border">
         <div className="bg-bt-surface p-5 sm:p-7 space-y-6">
         {cartError && (
@@ -2301,7 +2348,7 @@ export function GameCheckerCard({
             id="sft-game-browser"
             role="tablist"
             aria-label="Game browser tabs"
-            className="flex flex-wrap items-center gap-2 max-lg:grid max-lg:w-full max-lg:grid-cols-2 max-lg:scroll-mt-24"
+            className="flex flex-wrap items-center gap-2 max-lg:grid max-lg:w-full max-lg:grid-cols-3"
           >
             <button
               type="button"
@@ -2364,21 +2411,6 @@ export function GameCheckerCard({
                 }`}
               />
               Starred ({starredGames.length})
-            </button>
-
-            <button
-              type="button"
-              role="tab"
-              aria-selected={activeTab === "cart"}
-              onClick={() => setActiveTab("cart")}
-              className={`px-3.5 py-2 max-lg:min-h-11 max-lg:justify-center max-lg:px-2 border font-condensed font-bold uppercase tracking-wider text-sm inline-flex items-center gap-2 transition-colors cursor-pointer max-lg:min-h-11 ${
-                activeTab === "cart"
-                  ? "bg-bt-red border-bt-red text-white"
-                  : "bg-bt-surface border-bt-border text-bt-muted hover:text-white hover:border-bt-red/60"
-              }`}
-            >
-              <ShoppingCart className="w-4 h-4" />
-              Cart ({cart.length})
             </button>
           </div>
 
@@ -2706,41 +2738,14 @@ export function GameCheckerCard({
             )}
           </div>
         )}
+        </div>
+      </div>
 
-        {/* Tab 4: Cart */}
-        {activeTab === "cart" && (
-          <div className="space-y-4">
-            <CartBudgetPanel
-              summary={budgetSummary}
-              currency={regionInfo.currency}
-              shared={cartShared}
-              canEditAll={!cartShared || familyRole === "owner"}
-              eventMode={effectiveEventMode}
-              canToggleEventMode={canToggleEventMode}
-              onToggleEventMode={() => void toggleEventMode()}
-              budgetRejectTick={budgetRejectTick}
-              currentUserSteamId64={currentUserSteamId64}
-              avatarById={avatarById}
-              viewerKey={viewerKey}
-              chargedKey={chargedKey}
-              localActor={
-                localActor && budgetMembers.length > 1
-                  ? { key: localActor.key, onSelect: setLocalActorKey }
-                  : undefined
-              }
-              ownerProxy={
-                ownerProxyOptions.length > 0
-                  ? {
-                      options: ownerProxyOptions,
-                      selectedKey: ownerProxy?.key ?? null,
-                      onSelect: setOwnerProxyKey,
-                    }
-                  : undefined
-              }
-              onSetBudget={setCartBudget}
-              onClearBudgets={() => void askClearBudgets()}
-            />
-
+      <section id="sft-cart" className="sft-panel bg-bt-border scroll-mt-24">
+        <div className="bg-bt-surface p-5 sm:p-7 space-y-4">
+            <h2 className="font-display text-2xl sm:text-3xl tracking-wide text-white">
+              Your cart
+            </h2>
             <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-bt-muted">
               <span>
                 {cartShared
@@ -2856,16 +2861,13 @@ export function GameCheckerCard({
                 <div className="flex flex-wrap items-center gap-2 max-lg:grid max-lg:grid-cols-[1fr_auto]">
                   <button
                     type="button"
-                    onClick={runBatchSpin}
-                    disabled={batchMembers.length === 0 || liveSpinStarting}
-                    className="cursor-pointer max-lg:min-h-11 bg-bt-red px-4 py-2 max-lg:min-h-12 max-lg:justify-center font-condensed text-sm font-bold uppercase tracking-wider text-white disabled:cursor-not-allowed disabled:opacity-50 inline-flex items-center gap-2"
+                    onClick={() => {
+                      setStep("budgets");
+                      window.scrollTo({ top: 0 });
+                    }}
+                    className="cursor-pointer min-h-12 justify-center bg-bt-red px-6 py-2 font-condensed text-lg font-bold text-white inline-flex items-center gap-2"
                   >
-                    <Dices className="h-4 w-4" />
-                    {liveSpinEnabled
-                      ? liveSpinStarting
-                        ? "Starting live spin..."
-                        : "Spin live together"
-                      : "Spin the cart"}
+                    Set budgets
                   </button>
                   {removableCount > 0 && (
                     <button
@@ -2877,33 +2879,75 @@ export function GameCheckerCard({
                     </button>
                   )}
                 </div>
-
-                {liveSpinError && (
-                  <p className="text-xs text-red-300">{liveSpinError}</p>
-                )}
-
-                {!isDiscordActivity && (
-                  <div className="flex items-center gap-2.5 border border-[#5865F2]/40 bg-[#5865F2]/[0.08] px-3.5 py-2.5 text-xs text-bt-muted">
-                    <DiscordMark className="h-4 w-4 shrink-0 text-[#8ea1e1]" />
-                    <span>
-                      <strong className="text-white">
-                        Live synced wheel spins
-                      </strong>{" "}
-                      are a Discord Activity exclusive — launch SteamFT in a
-                      Discord voice channel so the whole family watches the same
-                      wheel spin together.
-                    </span>
-                  </div>
-                )}
               </>
             )}
-          </div>
-        )}
         </div>
-      </div>
+      </section>
+      </>
+      )}
+
+      {step === "budgets" && (
+        <div className="space-y-5">
+            <CartBudgetPanel
+              summary={budgetSummary}
+              currency={regionInfo.currency}
+              shared={cartShared}
+              canEditAll={!cartShared || familyRole === "owner"}
+              eventMode={effectiveEventMode}
+              canToggleEventMode={canToggleEventMode}
+              onToggleEventMode={() => void toggleEventMode()}
+              budgetRejectTick={budgetRejectTick}
+              currentUserSteamId64={currentUserSteamId64}
+              avatarById={avatarById}
+              viewerKey={viewerKey}
+              chargedKey={chargedKey}
+              localActor={
+                localActor && budgetMembers.length > 1
+                  ? { key: localActor.key, onSelect: setLocalActorKey }
+                  : undefined
+              }
+              ownerProxy={
+                ownerProxyOptions.length > 0
+                  ? {
+                      options: ownerProxyOptions,
+                      selectedKey: ownerProxy?.key ?? null,
+                      onSelect: setOwnerProxyKey,
+                    }
+                  : undefined
+              }
+              onSetBudget={setCartBudget}
+              onClearBudgets={() => void askClearBudgets()}
+            />
+          <div className="flex flex-wrap items-center gap-x-5 gap-y-3">
+            <button
+              type="button"
+              onClick={cartItems.length === 0 ? () => setStep("cart") : runBatchSpin}
+              disabled={cartItems.length > 0 && Boolean(spinBlockedBecause)}
+              className="cursor-pointer min-h-12 justify-center bg-bt-red px-6 py-2 font-condensed text-lg font-bold text-white disabled:cursor-not-allowed disabled:opacity-50 inline-flex items-center gap-2"
+            >
+              <Dices className="h-5 w-5" />
+              {cartItems.length === 0 ? "Add games to the cart" : spinButtonLabel}
+            </button>
+            <p className="text-base text-bt-muted">
+              {cartItems.length > 0 && !budgetsDecide
+                ? "No budgets yet, so anyone can get any game. "
+                : ""}
+              {liveSpinEnabled
+                ? "Family members with the cart open watch the same wheel."
+                : ""}
+            </p>
+          </div>
+        </div>
+      )}
+
+      {liveSpinError && !openSpinId && (
+        <p role="alert" className="text-base text-red-300">
+          {liveSpinError}
+        </p>
+      )}
 
       {/* Leave room so the fixed cart bar never hides the last row */}
-      {cart.length > 0 && <div aria-hidden="true" className="h-24 max-lg:h-28" />}
+      {step === "cart" && cart.length > 0 && <div aria-hidden="true" className="h-24 max-lg:h-28" />}
 
       {/* Bottom-right toast for budget cap & cart errors so it is always visible */}
       {cartError && (
@@ -2912,7 +2956,7 @@ export function GameCheckerCard({
           role="alert"
           aria-live="assertive"
           className={`fixed right-4 z-50 max-w-sm border border-bt-red bg-bt-surface/95 backdrop-blur px-4 py-3 shadow-[0_14px_45px_rgba(232,0,45,0.35)] max-lg:left-3 max-lg:right-3 max-lg:max-w-none ${
-            cart.length > 0
+            step === "cart" && cart.length > 0
               ? "bottom-24 sm:bottom-28 max-lg:bottom-[calc(var(--sft-tabbar-h,0px)+env(safe-area-inset-bottom)+7.5rem)]!"
               : "bottom-5 max-lg:bottom-[calc(var(--sft-tabbar-h,0px)+env(safe-area-inset-bottom)+0.75rem)]!"
           } ${budgetRejectTick > 0 ? "sft-shake-red" : ""}`}
@@ -2934,6 +2978,8 @@ export function GameCheckerCard({
         </div>
       )}
 
+      {/* The Budgets step has its own totals and Spin button. */}
+      {step === "cart" && (
       <CartBar
         items={cartItems}
         currency={regionInfo.currency}
@@ -2967,47 +3013,44 @@ export function GameCheckerCard({
             : undefined
         }
         budgetRejectTick={budgetRejectTick}
-        spinLabel={liveSpinEnabled ? "Spin live" : "Spin all"}
+        spinLabel="Spin all"
         onClear={removableCount > 0 ? () => void askClearCart() : undefined}
         clearLabel={clearsOwnOnly ? "Clear mine" : "Clear"}
         isLocked={(item) => !canRemoveFromCart(item)}
         onOpenCart={() => {
-          setActiveTab("cart");
-          document
-            .getElementById("sft-game-browser")
-            ?.scrollIntoView({ behavior: "smooth", block: "start" });
+          setStep("cart");
+          // After the cart is back on the page.
+          requestAnimationFrame(() =>
+            document
+              .getElementById("sft-cart")
+              ?.scrollIntoView({ behavior: "smooth", block: "start" })
+          );
         }}
         onRemove={(item) => void askRemoveFromCart(item)}
         onSpin={runBatchSpin}
       />
+      )}
 
       {activeModalAssignments && (
-        <BatchSpinModal
+        <SpinScreen
+          key={openSpinId}
           assignments={activeModalAssignments}
-          members={activeModalMembers}
+          members={liveSpin ? liveSpin.members : (localSpin?.members ?? batchMembers)}
           people={activeModalPeople}
           currency={regionInfo.currency}
-          modeLabel={liveSpin ? liveSpin.modeLabel : batchModeLabel}
-          headerImages={activeModalHeaderImages}
-          budgetsByMemberId={
-            effectiveEventMode && budgetSummary.active ? budgetsByMemberId : undefined
-          }
-          liveSpin={
-            liveSpin
-              ? {
-                  spinId: liveSpin.spinId,
-                  startedByName: liveSpin.startedByName,
-                  startedAt: liveSpin.startedAt,
-                  status: liveSpin.status,
-                }
-              : undefined
-          }
-          onRespin={runBatchSpin}
+          headerImages={localSpin && !liveSpin ? localSpin.headerImages : liveHeaderImages}
+          liveSpin={liveSpin ?? undefined}
+          now={liveSpin ? serverNow : undefined}
+          startOnReceipt={openSpinId === receiptOf}
+          claimed={liveSpin ? liveSpin.status === "claimed" : localSpin?.claimed}
+          error={liveSpinError}
+          onRespin={spinBlockedBecause ? undefined : runBatchSpin}
           onSaveClaims={saveBatchClaims}
-          onClose={() => {
-            if (liveSpin) dismissLiveSpin();
-            else setBatch(null);
+          onGoToStep={(next) => {
+            closeSpin();
+            setStep(next);
           }}
+          onClose={closeSpin}
         />
       )}
     </div>

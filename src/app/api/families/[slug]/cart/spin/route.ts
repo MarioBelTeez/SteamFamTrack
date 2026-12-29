@@ -87,7 +87,8 @@ export async function GET(req: NextRequest, context: RouteContext) {
 
   try {
     const spin = await getLiveSpin(access.db, access.familyId);
-    return NextResponse.json({ spin });
+    // `now` lets every screen run the wheel on the same clock.
+    return NextResponse.json({ spin, now: Date.now() });
   } catch (error) {
     console.error("[live-spin] get failed:", error);
     return NextResponse.json(
@@ -137,7 +138,7 @@ export async function POST(req: NextRequest, context: RouteContext) {
       access.personaName,
       payload
     );
-    return NextResponse.json({ spin });
+    return NextResponse.json({ spin, now: Date.now() });
   } catch (error) {
     console.error("[live-spin] start failed:", error);
     return NextResponse.json(

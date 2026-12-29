@@ -1,166 +1,163 @@
 "use client";
 
-import { useEffect, useId, useState } from "react";
+import { useEffect, useId, useRef, useState } from "react";
 import {
   landingRotation,
   polar,
   slicePath,
+  SPIN_EASING,
   type WheelSlice,
 } from "@/lib/wheel";
+import { activityImageUrl } from "@/lib/discord-activity";
 import { initialOf } from "@/lib/spin-share";
+import type { SpinPhase } from "@/lib/spin-timing";
 import type { BatchPerson } from "@/components/BatchSpin";
 
-const RADIUS = 100;
-const SLICE_COLORS = ["#E8002D", "#2A1F26", "#B0001F", "#3A2B33", "#7A0016", "#4A3640"];
-/** Long ease-out: quick start, then a slow crawl onto the winner, like a real wheel. */
-const SPIN_EASING = "cubic-bezier(0.12, 0.62, 0.08, 1)";
-const REDUCED_MOTION_MS = 900;
+const RADIUS = 96;
+/** Theme colours only. A person keeps theirs for the whole spin. */
+const SLICE_COLORS = [
+  "var(--bt-red)",
+  "var(--bt-ink)",
+  "var(--bt-bg)",
+  "color-mix(in srgb, var(--bt-red) 58%, #000)",
+  "var(--bt-muted)",
+  "var(--bt-border)",
+];
+/** Browsers without linear() would drop the whole transition. */
+const OLD_EASING = "cubic-bezier(0.3, 0.3, 0.2, 1)";
 
-function personInitial(person: BatchPerson | undefined): string {
-  return initialOf(person?.name ?? "?");
+/** Where in the slice the wheel stops: varied, but the same on every screen. */
+function stopFraction(seed: number): number {
+  return 0.2 + ((Math.imul(seed, 2654435761) >>> 0) / 4294967296) * 0.6;
 }
 
 /**
- * The wheel: one slice per member sized by their odds, each showing the member's picture
- * and percentage. It spins once on mount and stops with the pointer on `winnerId`.
+ * The wheel: one slice per person sized by their chance, with their picture. It stays the
+ * same element for the whole spin, so each game carries on from where the last one stopped.
  */
 export function SpinWheel({
   slices,
+  memberOrder,
   people,
   winnerId,
-  durationMs,
-  onLanded,
+  gameKey,
+  fractionSeed,
+  phase,
+  elapsedMs,
+  spinMs,
+  inActivity,
 }: {
   slices: WheelSlice[];
+  /** Everyone in the spin, for steady colours. */
+  memberOrder: string[];
   people: Map<string, BatchPerson>;
   winnerId: string;
-  durationMs: number;
-  onLanded: () => void;
+  gameKey: number;
+  fractionSeed: number;
+  phase: SpinPhase;
+  /** How far into the phase this screen joined. */
+  elapsedMs: number;
+  spinMs: number;
+  inActivity: boolean;
 }) {
-  const uid = useId().replace(/:/g, "");
-  const [rotation, setRotation] = useState(0);
-  const [landed, setLanded] = useState(false);
-  // Where inside the winner's slice it stops, so it is not always dead centre.
-  const [fraction] = useState(() => 0.15 + Math.random() * 0.7);
-  const [reduced, setReduced] = useState(false);
+  const uid = useId().replace(/[^a-zA-Z0-9]/g, "");
+  const discRef = useRef<SVGSVGElement>(null);
+  const angleRef = useRef(0);
+  const turnedForRef = useRef<number | null>(null);
+  const [failed, setFailed] = useState<ReadonlySet<string>>(new Set());
 
   useEffect(() => {
-    const reducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-    queueMicrotask(() => setReduced(reducedMotion));
-    const total = reducedMotion ? REDUCED_MOTION_MS : durationMs;
-    const turns = reducedMotion ? 1 : 6;
+    const disc = discRef.current;
+    if (!disc || phase === "ready" || phase === "done") return;
+    // Already on its way to this game's winner.
+    if (turnedForRef.current === gameKey) return;
+    turnedForRef.current = gameKey;
 
-    // Paint the wheel at rest first, so the turn is animated rather than jumped to.
-    let frame = requestAnimationFrame(() => {
-      frame = requestAnimationFrame(() => {
-        setRotation(landingRotation(slices, winnerId, { turns, fraction }));
-      });
+    const from = angleRef.current % 360;
+    const to = landingRotation(slices, winnerId, {
+      turns: spinMs > 4000 ? 4 : 2,
+      fraction: stopFraction(fractionSeed),
+      from,
     });
-    const timer = window.setTimeout(() => {
-      setLanded(true);
-      onLanded();
-    }, total + 250);
-    return () => {
-      cancelAnimationFrame(frame);
-      window.clearTimeout(timer);
-    };
-    // The wheel is keyed by game, so it runs once per mount.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
+    angleRef.current = to;
 
-  const single = slices.length === 1;
-  const ms = reduced ? REDUCED_MOTION_MS : durationMs;
+    disc.style.transition = "none";
+    disc.style.transform = `rotate(${from}deg)`;
+    if (phase === "spin") {
+      disc.getBoundingClientRect();
+      const easing = CSS.supports("transition-timing-function", "linear(0, 1)")
+        ? SPIN_EASING
+        : OLD_EASING;
+      // A negative delay joins a wheel that is already turning.
+      disc.style.transition = `transform ${spinMs}ms ${easing} ${-Math.round(elapsedMs)}ms`;
+    }
+    disc.style.transform = `rotate(${to}deg)`;
+  }, [phase, gameKey, slices, winnerId, fractionSeed, spinMs, elapsedMs]);
 
   return (
-    <div className="relative mx-auto aspect-square w-full max-w-[22rem] max-sm:order-1 max-sm:max-w-[min(22rem,42dvh)]">
-      {/* Pointer, fixed at the top while the disc turns underneath it */}
-      <svg
-        viewBox="-12 -12 24 24"
-        className="absolute left-1/2 top-0 z-10 h-8 w-8 -translate-x-1/2 -translate-y-1/3 drop-shadow-[0_2px_6px_rgba(0,0,0,0.8)]"
-        aria-hidden="true"
-      >
-        <path d="M -9 -9 L 9 -9 L 0 10 Z" fill="#FFFFFF" stroke="#08060A" strokeWidth="1.5" />
-      </svg>
-
-      <svg
-        viewBox={`${-RADIUS - 4} ${-RADIUS - 4} ${(RADIUS + 4) * 2} ${(RADIUS + 4) * 2}`}
-        className="h-full w-full"
-        style={{
-          transform: `rotate(${rotation}deg)`,
-          transition: rotation === 0 ? "none" : `transform ${ms}ms ${SPIN_EASING}`,
-        }}
-        role="img"
-        aria-label="Spin wheel"
-      >
-        <circle r={RADIUS + 3} fill="#08060A" stroke="#E8002D" strokeWidth="2" />
-        {slices.map((slice, i) => {
-          const color = SLICE_COLORS[i % SLICE_COLORS.length];
-          const dim = landed && slice.memberId !== winnerId;
+    <div className="spin-wheel">
+      <div className="spin-pin" aria-hidden="true" />
+      <svg ref={discRef} viewBox="-104 -104 208 208" role="img" aria-label="Wheel sized by each person's chance">
+        <circle r="104" fill="var(--bt-bg)" />
+        <circle r={RADIUS + 3} fill="var(--bt-ink)" />
+        {slices.map((slice) => {
+          const index = Math.max(0, memberOrder.indexOf(slice.memberId));
           const mid = (slice.startDeg + slice.endDeg) / 2;
-          const sweep = slice.endDeg - slice.startDeg;
+          const half = Math.min(90, (slice.endDeg - slice.startDeg) / 2);
+          const at = polar(mid, 64);
+          const r = Math.min(27, Math.max(6, 64 * Math.sin((half * Math.PI) / 180) * 0.84));
           const person = people.get(slice.memberId);
-          const pfpAt = polar(mid, RADIUS * 0.62);
-          const arc = (sweep * Math.PI * RADIUS * 0.62) / 180;
-          const pfp = Math.max(14, Math.min(34, arc * 0.85));
-          const clipId = `${uid}-clip-${i}`;
+          const picture = failed.has(slice.memberId)
+            ? undefined
+            : activityImageUrl(person?.avatarUrl, inActivity);
+          const fill = SLICE_COLORS[index % SLICE_COLORS.length];
+          const clipId = `${uid}k${index}`;
           return (
-            <g key={slice.memberId} opacity={dim ? 0.35 : 1} style={{ transition: "opacity 400ms" }}>
-              {single ? (
-                <circle r={RADIUS} fill={color} />
+            <g key={slice.memberId}>
+              {slices.length === 1 ? (
+                <circle r={RADIUS} fill={fill} />
               ) : (
                 <path
                   d={slicePath(slice.startDeg, slice.endDeg, RADIUS)}
-                  fill={color}
-                  stroke="#08060A"
-                  strokeWidth="1.5"
+                  fill={fill}
+                  stroke="var(--bt-ink)"
+                  strokeWidth="2"
                 />
               )}
-              <g transform={`translate(${pfpAt.x.toFixed(2)} ${pfpAt.y.toFixed(2)}) rotate(${mid.toFixed(2)})`}>
-                <clipPath id={clipId}>
-                  <circle r={pfp / 2} />
-                </clipPath>
-                {person?.avatarUrl ? (
-                  <image
-                    href={person.avatarUrl}
-                    x={-pfp / 2}
-                    y={-pfp / 2}
-                    width={pfp}
-                    height={pfp}
-                    preserveAspectRatio="xMidYMid slice"
-                    clipPath={`url(#${clipId})`}
-                  />
-                ) : (
+              <g transform={`translate(${at.x.toFixed(2)} ${at.y.toFixed(2)}) rotate(${mid.toFixed(2)})`}>
+                <circle r={r + 2.5} fill="var(--bt-bg)" />
+                {picture ? (
                   <>
-                    <circle r={pfp / 2} fill="#110C0F" />
-                    <text
-                      textAnchor="middle"
-                      dominantBaseline="central"
-                      fontSize={pfp * 0.5}
-                      fill="#FFFFFF"
-                      fontWeight="700"
-                    >
-                      {personInitial(person)}
-                    </text>
+                    <clipPath id={clipId}>
+                      <circle r={r} />
+                    </clipPath>
+                    <image
+                      href={picture}
+                      x={-r}
+                      y={-r}
+                      width={r * 2}
+                      height={r * 2}
+                      preserveAspectRatio="xMidYMid slice"
+                      clipPath={`url(#${clipId})`}
+                      onError={() => setFailed((prev) => new Set(prev).add(slice.memberId))}
+                    />
                   </>
+                ) : (
+                  <text
+                    className="spin-initial"
+                    textAnchor="middle"
+                    dominantBaseline="central"
+                    fontSize={r * 1.2}
+                  >
+                    {initialOf(person?.name ?? "?")}
+                  </text>
                 )}
-                <circle r={pfp / 2} fill="none" stroke="#FFFFFF" strokeWidth="1.5" />
               </g>
-              {sweep >= 14 && (
-                <text
-                  transform={`rotate(${mid.toFixed(2)}) translate(0 ${-RADIUS * 0.88})`}
-                  textAnchor="middle"
-                  dominantBaseline="central"
-                  fontSize="9"
-                  fontWeight="700"
-                  fill="#FFFFFF"
-                >
-                  {Math.round(slice.odds * 100)}%
-                </text>
-              )}
             </g>
           );
         })}
-        <circle r="6" fill="#08060A" stroke="#FFFFFF" strokeWidth="1.5" />
+        <circle r="15" fill="var(--bt-bg)" />
+        <path d="M0-9L9 0L0 9L-9 0Z" fill="var(--bt-red)" />
       </svg>
     </div>
   );

@@ -1,7 +1,7 @@
 import { describe, it } from "node:test";
 import assert from "node:assert/strict";
 
-const { gameTiming, spinPosition } = (await import(
+const { gameTiming, isSpinOnAir, msUntilNextPhase, spinPosition } = (await import(
   `./spin-timing${".ts"}`
 )) as typeof import("./spin-timing");
 
@@ -44,9 +44,30 @@ describe("spinPosition", () => {
     assert.equal(spinPosition(14600, played).phase, "done");
   });
 
+  it("says how long until the next change", () => {
+    const played = [false, true, true];
+    assert.equal(msUntilNextPhase(-400, played), 400);
+    assert.equal(msUntilNextPhase(800, played), 5000);
+    assert.equal(msUntilNextPhase(6000, played), 1300);
+    assert.equal(msUntilNextPhase(99_999, played), 0);
+  });
+
   it("ends on the results", () => {
     assert.deepEqual(spinPosition(10_000_000, all(3)), { stage: 3, phase: "done", phaseElapsedMs: 0 });
     assert.equal(spinPosition(0, [false, false]).phase, "done");
     assert.equal(spinPosition(0, []).phase, "done");
+  });
+});
+
+describe("isSpinOnAir", () => {
+  const start = 1_000_000;
+  // Lead 2.5 s + one long game 7.3 s + 30 s to look at the results.
+  it("opens a live spin by itself while it runs and shortly after", () => {
+    assert.equal(isSpinOnAir(start, [true], start), true);
+    assert.equal(isSpinOnAir(start, [true], start + 39_000), true);
+  });
+  it("leaves an old spin closed", () => {
+    assert.equal(isSpinOnAir(start, [true], start + 40_000), false);
+    assert.equal(isSpinOnAir(NaN, [true], start), false);
   });
 });

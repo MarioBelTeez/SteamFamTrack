@@ -2,8 +2,6 @@ import { describe, it } from "node:test";
 import assert from "node:assert/strict";
 
 const {
-  isRecentActiveSpin,
-  LIVE_SPIN_MAX_AGE_MS,
   parseLiveSpinStartPayload,
   parseLiveSpinState,
 } = (await import(`./live-spin${".ts"}`)) as typeof import("./live-spin");
@@ -73,27 +71,18 @@ describe("parseLiveSpinStartPayload", () => {
   });
 });
 
-describe("isRecentActiveSpin", () => {
-  it("accepts fresh active spins and ignores closed or stale spins", () => {
-    const now = Date.parse("2026-12-22T20:00:00.000Z");
-    const fresh = parseLiveSpinState({
-      ...samplePayload,
-      spinId: "spin-1",
-      startedBySteamId64: "76561198000000001",
-      startedByName: "Alice",
-      startedAt: "2026-12-22T19:59:30.000Z",
-      status: "active",
-    });
-    assert.ok(fresh);
-    assert.equal(isRecentActiveSpin(fresh, now), true);
-    assert.equal(
-      isRecentActiveSpin({ ...fresh, status: "closed" }, now),
-      false
-    );
-    assert.equal(
-      isRecentActiveSpin(fresh, now + LIVE_SPIN_MAX_AGE_MS + 1000),
-      false
-    );
+describe("parseLiveSpinState", () => {
+  const row = {
+    ...samplePayload,
+    spinId: "spin-1",
+    startedBySteamId64: "76561198000000001",
+    startedByName: "Alice",
+    startedAt: "2026-12-22T19:59:30.000Z",
+    status: "claimed",
+  };
+  it("reads a stored spin and turns down one without an id", () => {
+    assert.equal(parseLiveSpinState(row)?.status, "claimed");
+    assert.equal(parseLiveSpinState({ ...row, spinId: "" }), null);
   });
 });
 
