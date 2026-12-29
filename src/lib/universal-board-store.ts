@@ -1,9 +1,11 @@
 import { analyzeFamily } from "./analyzer";
 import type { SteamFamDb } from "./family-access";
-import { fetchMemberLibrariesLive, parseSteamIdentifier, resolveSteamId64 } from "./steam";
+import type { BoardLoader } from "./board-libraries";
+import { parseSteamIdentifier, resolveSteamId64 } from "./steam";
 import type { FamilyMemberInput, MemberLibrary } from "./types";
 import {
   buildBoard,
+  copiedFamilies,
   type BoardKind,
   type BoardRow,
   type LeaderboardsPayload,
@@ -14,8 +16,6 @@ const DAY_MS = 86_400_000;
 const SHOW_DAYS = 28;
 const KEEP_DAYS = 90;
 const PAGE = 1000;
-/** Steam prices are looked up in parts; a huge library needs a few rounds the first time. */
-const PRICE_ROUNDS = 4;
 
 type Page = PromiseLike<{ data: unknown[] | null; error: { message: string } | null }>;
 
@@ -38,20 +38,19 @@ const allHours = (lib: MemberLibrary) =>
 
 const round1 = (n: number) => Math.round(n * 10) / 10;
 
-/** Counts one family and its players for the week, in US prices. */
+/**
+ * Counts one family and its players for the week. `load` has to use US prices. Answers how many
+ * players were saved, and throws without saving anything when Steam failed for one of them.
+ */
 export async function recordFamilyOnBoards(
   db: SteamFamDb,
   family: { id: string; name: string },
   members: FamilyMemberInput[],
   week: string,
-  apiKey: string
-): Promise<void> {
-  let result = await fetchMemberLibrariesLive(members, "us", apiKey);
-  for (let i = 1; i < PRICE_ROUNDS && result.missingPrices > 0; i += 1) {
-    result = await fetchMemberLibrariesLive(members, "us", apiKey);
-  }
-  const libraries = result.libraries.filter((l) => l.games.length > 0);
-  if (libraries.length === 0) return;
+  load: BoardLoader
+): Promise<number> {
+  const libraries = (await load(members)).filter((l) => l.games.length > 0);
+  if (libraries.length === 0) return 0;
 
   const analysis = analyzeFamily(libraries, "us");
   const byId = new Map(libraries.map((l) => [l.member.id, l]));
@@ -99,6 +98,7 @@ export async function recordFamilyOnBoards(
     .from("leaderboard_entries")
     .upsert(rows, { onConflict: "kind,subject_id,week" });
   if (error) throw new Error(error.message);
+  return players.size;
 }
 
 /** Families already counted this week. Null when the boards' tables aren't there yet. */
@@ -198,6 +198,10 @@ export async function readBoards(
   for (const h of hiddenRows) hidden[h.kind].add(h.subject_id);
   const owned = viewer ? families.filter((f) => f.owner_steam_id64 === viewer) : [];
   const names = new Map(families.map((f) => [f.id, f.name]));
+  const copies = copiedFamilies(
+    families.map((f) => ({ id: f.id, owned: Boolean(f.owner_steam_id64) })),
+    members
+  );
 
   const rowsOf = (kind: BoardKind): BoardRow[] =>
     entries
@@ -221,7 +225,7 @@ export async function readBoards(
       mine: new Set(viewer ? [viewer] : []),
     }),
     families: buildBoard(rowsOf("family"), {
-      known: new Set(families.map((f) => f.id)),
+      known: new Set(families.map((f) => f.id).filter((id) => !copies.has(id))),
       hidden: hidden.family,
       mine: new Set([
         ...owned.map((f) => f.id),

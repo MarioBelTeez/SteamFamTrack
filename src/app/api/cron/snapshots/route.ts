@@ -1,6 +1,7 @@
 import crypto from "crypto";
 import { NextRequest, NextResponse } from "next/server";
 import { analyzeFamily } from "@/lib/analyzer";
+import { createBoardLoader } from "@/lib/board-libraries";
 import { getIsoWeekKey, getMonthKey } from "@/lib/snapshot-periods";
 import { fetchMemberLibrariesLive } from "@/lib/steam";
 import { getSteamFamDb, hasSupabaseConfig } from "@/lib/supabase";
@@ -14,7 +15,9 @@ import { FamilyMemberInput, STEAM_REGIONS, SteamRegion } from "@/lib/types";
 
 const MAX_FAMILIES_PER_RUN = 15;
 /** The boards only start on another family while this much time is not used up. */
-const BOARDS_TIME_MS = 60_000;
+const BOARDS_TIME_MS = 120_000;
+
+export const maxDuration = 300;
 
 interface MemberRow {
   id: string;
@@ -48,12 +51,22 @@ async function countForBoards(
   week: string,
   apiKey: string,
   startedAt: number
-): Promise<{ counted: number; failed: number; left: number } | null> {
+): Promise<{
+  counted: number;
+  players: number;
+  failed: number;
+  left: number;
+  reasons: string[];
+} | null> {
   const done = await familiesOnBoards(db, week);
   if (!done) return null;
   const todo = families.filter((f) => !done.has(f.id));
+  const load = createBoardLoader((members) => fetchMemberLibrariesLive(members, "us", apiKey));
   let counted = 0;
+  let players = 0;
+  let reached = 0;
   let failed = 0;
+  const reasons = new Set<string>();
   for (const family of todo) {
     if (Date.now() - startedAt > BOARDS_TIME_MS) break;
     try {
@@ -64,15 +77,20 @@ async function countForBoards(
         .eq("is_waitlist", false)
         .order("position", { ascending: true });
       if (error) throw new Error(error.message);
-      await recordFamilyOnBoards(db, family, toMembers(data), week, apiKey);
-      counted += 1;
+      const saved = await recordFamilyOnBoards(db, family, toMembers(data), week, load);
+      if (saved > 0) counted += 1;
+      else reasons.add("Nobody in the family has a public library");
+      players += saved;
+      reached += 1;
     } catch (err) {
       failed += 1;
+      reached += 1;
+      reasons.add(err instanceof Error ? err.message : "Unknown error");
       console.error("Leaderboard count failed:", family.id, err);
     }
   }
   await forgetOldCounts(db);
-  return { counted, failed, left: todo.length - counted - failed };
+  return { counted, players, failed, left: todo.length - reached, reasons: [...reasons] };
 }
 
 function isAuthorized(req: NextRequest, expectedSecret: string): boolean {

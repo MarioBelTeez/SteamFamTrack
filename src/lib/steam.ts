@@ -526,8 +526,8 @@ export async function fetchMemberLibrariesLive(
 ): Promise<{
   libraries: MemberLibrary[];
   warnings: MemberLookupWarning[];
-  /** Games Steam gave no price for in this run; asking again looks up the next part. */
-  missingPrices: number;
+  /** Steam left out a price, a name and picture, or free game hours. Asking again may fill it in. */
+  incomplete: boolean;
 }> {
   const settledMembers = await Promise.allSettled(
     members.map(async (member) => {
@@ -558,7 +558,8 @@ export async function fetchMemberLibrariesLive(
           ? withFreeResult.value.filter((g) => !ownedIds.has(g.appid) && Number(g.playtime_forever) > 0)
           : [];
 
-      return { member, steamId64, summary, owned: ownedResult.value, freePlayed };
+      const partial = summaryResult.status === "rejected" || withFreeResult.status === "rejected";
+      return { member, steamId64, summary, owned: ownedResult.value, freePlayed, partial };
     })
   );
 
@@ -568,6 +569,7 @@ export async function fetchMemberLibrariesLive(
     summary: { personaName: string; avatarUrl: string; profileUrl: string };
     owned: RawOwnedGame[];
     freePlayed: RawOwnedGame[];
+    partial: boolean;
   }[] = [];
   const warnings: MemberLookupWarning[] = [];
 
@@ -586,7 +588,7 @@ export async function fetchMemberLibrariesLive(
   });
 
   if (resolved.length === 0) {
-    return { libraries: [], warnings, missingPrices: 0 };
+    return { libraries: [], warnings, incomplete: false };
   }
 
   const uniqueAppNames = new Map<number, string>();
@@ -601,9 +603,10 @@ export async function fetchMemberLibrariesLive(
   const allAppIds = Array.from(uniqueAppNames.keys());
   const detailsMap = await loadCachedPrices(allAppIds, region);
 
-  const uncachedIds = allAppIds
-    .filter((id) => !detailsMap.has(id))
-    .slice(0, MAX_STORE_LOOKUPS_PER_RUN);
+  const allUncached = allAppIds.filter((id) => !detailsMap.has(id));
+  const uncachedIds = allUncached.slice(0, MAX_STORE_LOOKUPS_PER_RUN);
+  // Games the store simply has no page for any more don't count: they never get a price.
+  let incomplete = resolved.some((r) => r.partial) || allUncached.length > uncachedIds.length;
 
   const newlyFetched: {
     appid: number;
@@ -625,7 +628,9 @@ export async function fetchMemberLibrariesLive(
         if (browseMap !== null) {
           return browseMap;
         }
-        return fetchFallbackAppDetails(batch, region);
+        const fallback = await fetchFallbackAppDetails(batch, region);
+        if (fallback.size < batch.length) incomplete = true;
+        return fallback;
       })
     );
 
@@ -688,8 +693,7 @@ export async function fetchMemberLibrariesLive(
     }
   );
 
-  const missingPrices = allAppIds.filter((id) => !detailsMap.has(id)).length;
-  return { libraries, warnings, missingPrices };
+  return { libraries, warnings, incomplete };
 }
 
 export interface SteamProfileFlexGame {

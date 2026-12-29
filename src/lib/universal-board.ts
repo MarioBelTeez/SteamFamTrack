@@ -125,6 +125,30 @@ export function buildBoard(
   return { total: now.length, entries };
 }
 
+/**
+ * Families that hold exactly the same people as another one, so nobody is on the board twice.
+ * The one that someone owns stays.
+ */
+export function copiedFamilies(
+  families: ReadonlyArray<{ id: string; owned: boolean }>,
+  members: ReadonlyArray<{ familyId: string; steamId: string | null }>
+): Set<string> {
+  const people = new Map<string, Array<string | null>>();
+  for (const m of members) people.set(m.familyId, [...(people.get(m.familyId) ?? []), m.steamId]);
+
+  const taken = new Set<string>();
+  const copies = new Set<string>();
+  for (const { id } of [...families].sort((a, b) => Number(b.owned) - Number(a.owned))) {
+    const ids = people.get(id) ?? [];
+    // Someone we can't identify could be anyone, so that family is never called a copy.
+    if (ids.length === 0 || ids.includes(null)) continue;
+    const roster = [...new Set(ids)].sort().join();
+    if (taken.has(roster)) copies.add(id);
+    else taken.add(roster);
+  }
+  return copies;
+}
+
 /** The entries of a board from first to last by one number. */
 export function sortBoard(entries: readonly BoardEntry[], metric: BoardMetric): BoardEntry[] {
   return [...entries].sort(

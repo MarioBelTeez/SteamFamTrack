@@ -2,7 +2,7 @@ import { describe, it } from "node:test";
 import assert from "node:assert/strict";
 import type { BoardRow } from "./universal-board";
 
-const { boardNumber, buildBoard, ordinal, sortBoard } = (await import(
+const { boardNumber, buildBoard, copiedFamilies, ordinal, sortBoard } = (await import(
   `./universal-board${".ts"}`
 )) as typeof import("./universal-board");
 
@@ -17,6 +17,27 @@ const row = (subjectId: string, week: string, value: number, games = value, hour
 });
 const all = (...ids: string[]) => new Set(ids);
 const none = new Set<string>();
+
+describe("copiedFamilies", () => {
+  const people = (familyId: string, ...ids: Array<string | null>) =>
+    ids.map((steamId) => ({ familyId, steamId }));
+
+  it("keeps one family per group of people, the owned one first", () => {
+    const copies = copiedFamilies(
+      [{ id: "old", owned: false }, { id: "test", owned: false }, { id: "real", owned: true }, { id: "other", owned: false }],
+      [...people("old", "1", "2"), ...people("test", "2", "1"), ...people("real", "1", "2"), ...people("other", "1", "2", "3")]
+    );
+    assert.deepEqual([...copies].sort(), ["old", "test"]);
+  });
+
+  it("never calls a family with someone unknown a copy", () => {
+    const copies = copiedFamilies(
+      [{ id: "a", owned: false }, { id: "b", owned: false }],
+      [...people("a", "1", null), ...people("b", "1", null)]
+    );
+    assert.equal(copies.size, 0);
+  });
+});
 
 describe("buildBoard", () => {
   it("ranks the newest count and shares a place between equals", () => {
