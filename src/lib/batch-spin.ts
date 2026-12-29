@@ -45,6 +45,8 @@ export interface BatchAssignment {
   odds: Record<string, number>;
   skipReason?: BatchSkipReason;
   addedBy?: string;
+  /** What priceCents is in. Missing on spins from before it was kept. */
+  currency?: string;
 }
 
 export interface BatchPersonSummary {

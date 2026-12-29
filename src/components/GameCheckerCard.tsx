@@ -31,6 +31,7 @@ import {
   type BatchAssignment,
   type BatchMember,
 } from "@/lib/batch-spin";
+import { countOwed, owedByBuyer } from "@/lib/purchases";
 import { getActiveSteamSale } from "@/lib/steam-sales";
 import {
   CartBar,
@@ -38,7 +39,8 @@ import {
   type BatchPerson,
 } from "@/components/BatchSpin";
 import { CartBudgetPanel } from "@/components/CartBudgetPanel";
-import { BuySteps } from "@/components/buy/BuySteps";
+import { BuySteps, type BuyStep } from "@/components/buy/BuySteps";
+import { ReceiptBoard } from "@/components/buy/ReceiptBoard";
 import {
   type BudgetBlock,
   CartToggle,
@@ -50,10 +52,12 @@ import { MemberFace } from "@/components/FairShareWall";
 import { SpinScreen } from "@/components/spin/SpinScreen";
 import { useFamilyCart } from "@/components/useFamilyCart";
 import { useLiveSpin } from "@/components/useLiveSpin";
+import { usePurchases } from "@/components/usePurchases";
 import {
   budgetKeyForMember,
   gameBudgetBlock,
   gameBudgetBlockLabel,
+  hasActiveBudgets,
   summarizeCartBudgets,
 } from "@/lib/cart-budget";
 import { cartItemKey, isAddedBy, type FamilyCartItem } from "@/lib/family-cart";
@@ -330,7 +334,7 @@ export function GameCheckerCard({
   );
 
   const regionCurrency = STEAM_REGIONS[region].currency;
-  // Saved-family members always have the 50% cap enforced; elsewhere only in Event Mode.
+  // Saved-family members always have the 50% cap enforced; elsewhere only with budgets on.
   const enforceBudgetCap =
     Boolean(familySlug) && (familyRole === "owner" || familyRole === "active")
       ? true
@@ -397,7 +401,7 @@ export function GameCheckerCard({
   );
   const [ownerProxyKey, setOwnerProxyKey] = useState<string | null>(null);
   const ownerProxy =
-    eventMode && ownerProxyKey
+    (eventMode || hasActiveBudgets(cartBudgets)) && ownerProxyKey
       ? (ownerProxyOptions.find((o) => o.key === ownerProxyKey) ?? null)
       : null;
 
@@ -453,7 +457,7 @@ export function GameCheckerCard({
     [cartItems, budgetMembers, cartBudgets]
   );
 
-  // In a shared family, active DB budgets keep Event Mode on for everyone so the
+  // In a shared family, active DB budgets keep budgets on for everyone so the
   // UI never disagrees with server-side 50% cap enforcement.
   const effectiveEventMode = cartShared
     ? eventMode || budgetSummary.active
@@ -522,12 +526,12 @@ export function GameCheckerCard({
     if (!next) {
       const clearsBudgets = cartShared && budgetSummary.active;
       const ok = await confirmAction({
-        title: "Turn off Event Mode?",
+        title: "Turn off budgets?",
         body: clearsBudgets
           ? "This clears the budget of every family member. The games in the cart stay."
-          : "Budgets and wheel limits are hidden until you turn it back on. The games in the cart stay.",
+          : "They stop counting until you turn them back on. The games in the cart stay.",
         confirmLabel: "Turn off",
-        cancelLabel: "Keep it on",
+        cancelLabel: "Keep them",
       });
       if (!ok) return;
     }
@@ -559,7 +563,7 @@ export function GameCheckerCard({
     }
     return { bySid, byName };
   }, [activeLibraries]);
-  const [step, setStep] = useState<"cart" | "budgets">("cart");
+  const [step, setStep] = useState<Exclude<BuyStep, "spin">>("budgets");
   /** The last spin on this screen, kept as it was: the cart and budgets change after it. */
   const [batch, setBatch] = useState<LocalSpin | null>(null);
   const [batchOpen, setBatchOpen] = useState(false);
@@ -590,6 +594,22 @@ export function GameCheckerCard({
     familySlug,
     enabled: liveSpinEnabled,
   });
+
+  // Who still has to buy what, for families that share a cart.
+  const {
+    purchases,
+    loaded: purchasesLoaded,
+    busy: purchasesBusy,
+    error: purchasesError,
+    saveSpin,
+    correct: correctPurchase,
+    remove: removePurchase,
+  } = usePurchases(liveSpinEnabled ? familySlug : undefined);
+  const owedById = useMemo(() => {
+    const owed = owedByBuyer(purchases, regionCurrency);
+    return new Map(activeLibraries.map((l) => [l.member.id, owed.get(l.steamId64) ?? 0]));
+  }, [purchases, regionCurrency, activeLibraries]);
+  const owedGames = purchases.filter((p) => p.status === "owed").length;
 
   const spinTimersRef = useRef<number[]>([]);
   const checkAbortRef = useRef<AbortController | null>(null);
@@ -917,7 +937,9 @@ export function GameCheckerCard({
       const fairnessMember = fairness?.members.find(
         (m) => m.memberId === lib.member.id
       );
-      const delta = fairnessMember?.deltaFromAverageValue ?? 0;
+      // Games they still have to buy count as given already.
+      const delta =
+        (fairnessMember?.deltaFromAverageValue ?? 0) + (owedById.get(lib.member.id) ?? 0) / 100;
       const weight =
         rouletteMode === "equal"
           ? 1
@@ -950,6 +972,7 @@ export function GameCheckerCard({
     canExcludeOwners,
     excludeOwnersFromRoulette,
     activeOwnerIdSet,
+    owedById,
   ]);
 
   const selectedWinner = useMemo(
@@ -1130,7 +1153,7 @@ export function GameCheckerCard({
         const fairnessMember = fairness?.members.find(
           (m) => m.memberId === lib.member.id
         );
-        return {
+        const member: BatchMember = {
           memberId: lib.member.id,
           name: lib.personaName || lib.member.name,
           baseDelta:
@@ -1143,8 +1166,9 @@ export function GameCheckerCard({
               ? (cartBudgets[budgetKeyForMember({ memberId: lib.member.id, steamId64: lib.steamId64 })] ?? 0)
               : 0,
         };
+        return countOwed(member, owedById.get(lib.member.id) ?? 0, rouletteMode === "fairness");
       }),
-    [activeLibraries, fairness, rouletteMode, cartBudgets, effectiveEventMode]
+    [activeLibraries, fairness, rouletteMode, cartBudgets, effectiveEventMode, owedById]
   );
 
   const batchPeople = useMemo(() => {
@@ -1172,12 +1196,14 @@ export function GameCheckerCard({
   }, [activeLibraries]);
 
   const budgetsDecide = batchMembers.some((m) => (m.budgetCents ?? 0) > 0);
+  /** Spinning now would treat it as a spin without budgets, and charge people twice. */
+  const budgetsUsedUp = effectiveEventMode && budgetSummary.active && !budgetsDecide;
   const batchModeLabel = `${budgetsDecide ? "Budget" : rouletteMode === "fairness" ? "Fairness" : "Equal"} odds${
     excludeOwnersFromRoulette ? ", owners skipped" : ""
   }`;
 
   const runBatchSpin = useCallback(() => {
-    if (cartItems.length === 0 || batchMembers.length === 0) return;
+    if (cartItems.length === 0 || batchMembers.length === 0 || budgetsUsedUp) return;
     const games = cartItems.map(({ game: g, addedBySteamId64 }) => ({
       appid: g.appid,
       name: g.name,
@@ -1187,7 +1213,7 @@ export function GameCheckerCard({
     }));
     const assignments = spinBatch(games, batchMembers, {
       excludeOwners: excludeOwnersFromRoulette,
-    });
+    }).map((a) => ({ ...a, currency: regionCurrency }));
 
     if (liveSpinEnabled) {
       const headerImages: Record<string, string> = {};
@@ -1222,6 +1248,8 @@ export function GameCheckerCard({
     batchMembers,
     batchPeople,
     batchModeLabel,
+    budgetsUsedUp,
+    regionCurrency,
     ownerIdsByAppId,
     excludeOwnersFromRoulette,
     liveSpinEnabled,
@@ -1302,6 +1330,33 @@ export function GameCheckerCard({
     else setBatchOpen(true);
   }
 
+  function goToStep(next: Exclude<BuyStep, "spin">) {
+    setStep(next);
+    window.scrollTo({ top: 0 });
+  }
+
+  function goToReceipt() {
+    closeSpin();
+    goToStep("receipt");
+  }
+
+  /** Puts the spin on the family's receipt, then takes its games out of the cart. */
+  async function saveReceipt(): Promise<boolean> {
+    if (!liveSpin) return false;
+    const firstTime = liveSpin.status !== "claimed";
+    if (!(await saveSpin(liveSpin.spinId, regionCurrency))) return false;
+    // An older spin was taken out of the cart when it was claimed.
+    if (firstTime) saveBatchClaims();
+    goToReceipt();
+    return true;
+  }
+
+  const onReceipt = (spinId: string) => purchases.some((p) => p.spinId === spinId);
+  const lastSpinUnsaved =
+    purchasesLoaded &&
+    Boolean(lastLiveSpin?.assignments.some((a) => a.memberId && a.priceCents > 0)) &&
+    !onReceipt(lastLiveSpin?.spinId ?? "");
+
   const regionInfo = STEAM_REGIONS[region];
   const resultClaim = result ? claimedGames[String(result.appid)] : undefined;
   const resultStarred = result ? starredAppIds.has(result.appid) : false;
@@ -1324,7 +1379,9 @@ export function GameCheckerCard({
         ? "Add family members first"
         : liveSpinStarting
           ? "The spin is starting"
-          : undefined;
+          : budgetsUsedUp
+            ? "Every budget is taken by games people still have to buy"
+            : undefined;
 
   const filtersOut = hasBrowserFilters
     ? { label: "Clear filters", onClick: clearBrowserFilters }
@@ -1361,11 +1418,14 @@ export function GameCheckerCard({
         step={step}
         blocked={{
           spin: spinBlockedBecause,
-          receipt: lastSpinId ? undefined : "Spin first, then see who buys what here",
+          receipt:
+            lastSpinId || purchases.length > 0
+              ? undefined
+              : "Spin first, then see who buys what here",
         }}
         onStep={(next) => {
           if (next === "spin") runBatchSpin();
-          else if (next === "receipt") openReceipt();
+          else if (next === "receipt" && !liveSpinEnabled) openReceipt();
           else setStep(next);
         }}
       />
@@ -1936,13 +1996,11 @@ export function GameCheckerCard({
                 <div className="mt-6 flex flex-wrap items-center gap-x-8 gap-y-3">
                   <button
                     type="button"
-                    onClick={() => {
-                      setStep("budgets");
-                      window.scrollTo({ top: 0 });
-                    }}
+                    onClick={runBatchSpin}
+                    disabled={Boolean(spinBlockedBecause)}
                     className={mainButton}
                   >
-                    Set budgets
+                    {spinButtonLabel}
                   </button>
                   {removableCount > 0 && (
                     <button type="button" onClick={() => void askClearCart()} className={quietButton}>
@@ -1957,56 +2015,84 @@ export function GameCheckerCard({
       )}
 
       {step === "budgets" && (
-        <div className="space-y-5">
-            <CartBudgetPanel
-              summary={budgetSummary}
-              currency={regionInfo.currency}
-              shared={cartShared}
-              canEditAll={!cartShared || familyRole === "owner"}
-              eventMode={effectiveEventMode}
-              canToggleEventMode={canToggleEventMode}
-              onToggleEventMode={() => void toggleEventMode()}
-              budgetRejectTick={budgetRejectTick}
-              currentUserSteamId64={currentUserSteamId64}
-              avatarById={avatarById}
-              viewerKey={viewerKey}
-              chargedKey={chargedKey}
-              localActor={
-                localActor && budgetMembers.length > 1
-                  ? { key: localActor.key, onSelect: setLocalActorKey }
-                  : undefined
-              }
-              ownerProxy={
-                ownerProxyOptions.length > 0
-                  ? {
-                      options: ownerProxyOptions,
-                      selectedKey: ownerProxy?.key ?? null,
-                      onSelect: setOwnerProxyKey,
-                    }
-                  : undefined
-              }
-              onSetBudget={setCartBudget}
-              onClearBudgets={() => void askClearBudgets()}
+        <div className="space-y-10 max-lg:space-y-8">
+          <CartBudgetPanel
+            summary={budgetSummary}
+            currency={regionInfo.currency}
+            shared={cartShared}
+            canEditAll={!cartShared || familyRole === "owner"}
+            eventMode={effectiveEventMode}
+            canToggleEventMode={canToggleEventMode}
+            onToggleEventMode={() => void toggleEventMode()}
+            budgetRejectTick={budgetRejectTick}
+            currentUserSteamId64={currentUserSteamId64}
+            avatarById={avatarById}
+            owedById={owedById}
+            viewerKey={viewerKey}
+            chargedKey={chargedKey}
+            localActor={
+              localActor && budgetMembers.length > 1
+                ? { key: localActor.key, onSelect: setLocalActorKey }
+                : undefined
+            }
+            ownerProxy={
+              ownerProxyOptions.length > 0
+                ? {
+                    options: ownerProxyOptions,
+                    selectedKey: ownerProxy?.key ?? null,
+                    onSelect: setOwnerProxyKey,
+                  }
+                : undefined
+            }
+            onSetBudget={setCartBudget}
+            onClearBudgets={() => void askClearBudgets()}
+          />
+          <button type="button" onClick={() => goToStep("cart")} className={mainButton}>
+            {cartItems.length === 0
+              ? "Pick the games"
+              : `Go to the cart, ${cartItems.length} ${cartItems.length === 1 ? "game" : "games"} in it`}
+          </button>
+          {owedGames > 0 && (
+            <Notice action={{ label: "See the receipt", onClick: () => goToStep("receipt") }}>
+              {owedGames === 1 ? "1 game" : `${owedGames} games`} from earlier spins still
+              {owedGames === 1 ? " has" : " have"} to be bought.{" "}
+              {budgetsUsedUp
+                ? "They take up every budget, so there's nothing left to spin with."
+                : "The next spin counts them as paid."}
+            </Notice>
+          )}
+        </div>
+      )}
+
+      {step === "receipt" && (
+        <div className="space-y-10 max-lg:space-y-8">
+          {lastSpinUnsaved && (
+            <Notice action={{ label: "Open the last spin", onClick: openReceipt }}>
+              The last spin isn&apos;t on the receipt yet. Open it and save it, so nobody forgets
+              what they have to buy.
+            </Notice>
+          )}
+          {purchases.length > 0 ? (
+            <ReceiptBoard
+              purchases={purchases}
+              libraries={activeLibraries}
+              isOwner={familyRole === "owner"}
+              busy={purchasesBusy}
+              error={purchasesError}
+              onCorrect={correctPurchase}
+              onRemove={removePurchase}
             />
-          <div className="flex flex-wrap items-center gap-x-5 gap-y-3">
-            <button
-              type="button"
-              onClick={cartItems.length === 0 ? () => setStep("cart") : runBatchSpin}
-              disabled={cartItems.length > 0 && Boolean(spinBlockedBecause)}
-              className="cursor-pointer min-h-12 justify-center bg-bt-red px-6 py-2 font-condensed text-lg font-bold text-white disabled:cursor-not-allowed disabled:opacity-50 inline-flex items-center gap-2"
-            >
-              <Dices className="h-5 w-5" />
-              {cartItems.length === 0 ? "Add games to the cart" : spinButtonLabel}
-            </button>
-            <p className="text-base text-bt-muted">
-              {cartItems.length > 0 && !budgetsDecide
-                ? "No budgets yet, so anyone can get any game. "
-                : ""}
-              {liveSpinEnabled
-                ? "Family members with the cart open watch the same wheel."
-                : ""}
-            </p>
-          </div>
+          ) : purchasesError ? (
+            <Notice>{purchasesError}</Notice>
+          ) : !purchasesLoaded ? (
+            <Notice loading>Loading the receipt.</Notice>
+          ) : (
+            !lastSpinUnsaved && (
+              <Notice action={{ label: "Go to the cart", onClick: () => goToStep("cart") }}>
+                Nobody has to buy anything. Spin the cart and save it to fill the receipt.
+              </Notice>
+            )
+          )}
         </div>
       )}
 
@@ -2053,7 +2139,7 @@ export function GameCheckerCard({
       <CartBar
         items={cartItems}
         currency={regionInfo.currency}
-        canSpin={batchMembers.length > 0 && !liveSpinStarting}
+        canSpin={!spinBlockedBecause}
         allowances={
           effectiveEventMode && budgetSummary.active
             ? budgetSummary.members.map((m) => ({
@@ -2116,6 +2202,8 @@ export function GameCheckerCard({
           error={liveSpinError}
           onRespin={spinBlockedBecause ? undefined : runBatchSpin}
           onSaveClaims={saveBatchClaims}
+          onSaveReceipt={liveSpin ? saveReceipt : undefined}
+          onOpenReceipt={liveSpin && onReceipt(liveSpin.spinId) ? goToReceipt : undefined}
           onGoToStep={(next) => {
             closeSpin();
             setStep(next);

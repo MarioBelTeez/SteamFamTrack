@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useId, useMemo, useRef, useState } from "react";
-import { Check, Copy, RotateCcw, Share2, X } from "lucide-react";
+import { Check, Copy, Loader2, ReceiptText, RotateCcw, Share2, X } from "lucide-react";
 import {
   summarizeBatch,
   type BatchAssignment,
@@ -78,7 +78,7 @@ export function SpinScreen({
   assignments,
   members,
   people,
-  currency,
+  currency: viewerCurrency,
   headerImages,
   liveSpin,
   now = Date.now,
@@ -87,6 +87,8 @@ export function SpinScreen({
   error,
   onRespin,
   onSaveClaims,
+  onSaveReceipt,
+  onOpenReceipt,
   onGoToStep,
   onClose,
 }: {
@@ -110,6 +112,10 @@ export function SpinScreen({
   /** Left out when there is nothing to spin. */
   onRespin?: () => void;
   onSaveClaims: () => void;
+  /** Saved families: keeps who has to buy what. Resolves to false when it didn't work. */
+  onSaveReceipt?: () => Promise<boolean>;
+  /** Set once this spin is on the family's receipt. */
+  onOpenReceipt?: () => void;
   onGoToStep: (step: "cart" | "budgets") => void;
   onClose: () => void;
 }) {
@@ -117,6 +123,7 @@ export function SpinScreen({
   const dialogRef = useRef<HTMLDialogElement>(null);
   const [copied, setCopied] = useState<"yes" | "blocked" | null>(null);
   const [saved, setSaved] = useState(false);
+  const [receipt, setReceipt] = useState<"idle" | "saving" | "failed">("idle");
   // The result as it was when Share was pressed, so a live update can't change it midway.
   const [sharing, setSharing] = useState<SpinShareModel | null>(null);
   const [inActivity] = useState(isDiscordActivityEnvironment);
@@ -137,6 +144,9 @@ export function SpinScreen({
   );
   const memberOrder = useMemo(() => members.map((m) => m.memberId), [members]);
   const claimsSaved = saved || claimed;
+  // Prices are in the currency of whoever pressed Spin, not of whoever is watching.
+  const currency = assignments.find((a) => a.currency)?.currency ?? viewerCurrency;
+  const keepsReceipt = Boolean(onSaveReceipt);
   const anyBought = played.some(Boolean);
 
   useEffect(() => {
@@ -267,9 +277,35 @@ export function SpinScreen({
 
           {done ? (
             <div key="done" className="spin-actions">
+              {onSaveReceipt && (
+                <button
+                  type="button"
+                  className="spin-main"
+                  disabled={!anyBought || receipt === "saving"}
+                  onClick={() => {
+                    if (onOpenReceipt) {
+                      onOpenReceipt();
+                      return;
+                    }
+                    setReceipt("saving");
+                    void onSaveReceipt().then((ok) => setReceipt(ok ? "idle" : "failed"));
+                  }}
+                >
+                  {receipt === "saving" ? (
+                    <Loader2 aria-hidden="true" className="animate-spin" />
+                  ) : (
+                    <ReceiptText aria-hidden="true" />
+                  )}{" "}
+                  {onOpenReceipt
+                    ? "Open the receipt"
+                    : receipt === "saving"
+                      ? "Saving"
+                      : "Save the receipt"}
+                </button>
+              )}
               <button
                 type="button"
-                className="spin-main"
+                className={keepsReceipt ? undefined : "spin-main"}
                 disabled={!anyBought}
                 onClick={() =>
                   setSharing(
@@ -283,18 +319,20 @@ export function SpinScreen({
                   )
                 }
               >
-                <Share2 aria-hidden="true" /> Share picture
+                <Share2 aria-hidden="true" /> {keepsReceipt ? "Share" : "Share picture"}
               </button>
-              <button
-                type="button"
-                disabled={claimsSaved || !anyBought}
-                onClick={() => {
-                  onSaveClaims();
-                  setSaved(true);
-                }}
-              >
-                <Check aria-hidden="true" /> {claimsSaved ? "Claims saved" : "Mark as claimed"}
-              </button>
+              {!keepsReceipt && (
+                <button
+                  type="button"
+                  disabled={claimsSaved || !anyBought}
+                  onClick={() => {
+                    onSaveClaims();
+                    setSaved(true);
+                  }}
+                >
+                  <Check aria-hidden="true" /> {claimsSaved ? "Claims saved" : "Mark as claimed"}
+                </button>
+              )}
               <button
                 type="button"
                 onClick={() =>
@@ -309,7 +347,10 @@ export function SpinScreen({
               <button type="button" disabled={!onRespin} onClick={onRespin}>
                 <RotateCcw aria-hidden="true" /> Spin again
               </button>
-              {error && <p role="alert">{error}</p>}
+              {!keepsReceipt && <p>Save your family to keep a receipt of who still has to buy what.</p>}
+              {(error || receipt === "failed") && (
+                <p role="alert">{error ?? "Could not save the receipt. Try again."}</p>
+              )}
             </div>
           ) : (
             <div key="spinning" className="spin-actions">

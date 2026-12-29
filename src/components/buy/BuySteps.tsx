@@ -3,8 +3,8 @@
 export type BuyStep = "cart" | "budgets" | "spin" | "receipt";
 
 const STEPS: { id: BuyStep; label: string }[] = [
-  { id: "cart", label: "Cart" },
   { id: "budgets", label: "Budgets" },
+  { id: "cart", label: "Cart" },
   { id: "spin", label: "Spin" },
   { id: "receipt", label: "Receipt" },
 ];

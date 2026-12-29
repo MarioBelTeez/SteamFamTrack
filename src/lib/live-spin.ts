@@ -121,6 +121,9 @@ function parseAssignment(raw: unknown): BatchAssignment | null {
   const addedBy =
     typeof a.addedBy === "string" && /^\d{17}$/.test(a.addedBy) ? a.addedBy : undefined;
 
+  const currency =
+    typeof a.currency === "string" && /^[A-Z]{3}$/.test(a.currency) ? a.currency : undefined;
+
   return {
     appid: a.appid,
     name: a.name,
@@ -129,6 +132,7 @@ function parseAssignment(raw: unknown): BatchAssignment | null {
     odds,
     ...(skipReason ? { skipReason } : {}),
     ...(addedBy ? { addedBy } : {}),
+    ...(currency ? { currency } : {}),
   };
 }
 
