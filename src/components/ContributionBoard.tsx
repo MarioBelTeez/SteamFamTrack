@@ -118,58 +118,11 @@ export function ContributionBoard({ analysis, buyHref, onBuyClick }: Contributio
 
   return (
     <div className="space-y-14 max-lg:space-y-10">
-      {/* The answer: who buys next. The red is its own layer so its text rules stay out of the button. */}
-      <section aria-labelledby="up-next-title" className="relative isolate">
-        <div
-          aria-hidden="true"
-          className="absolute inset-0 -z-10 bg-bt-red [clip-path:polygon(0_0,100%_0,100%_calc(100%_-_44px),0_100%)] max-lg:[clip-path:polygon(0_0,100%_0,100%_calc(100%_-_20px),0_100%)]"
-        />
-        <div className="flex items-center justify-between gap-10 px-10 pb-20 pt-12 max-lg:px-5 max-lg:pb-12 max-lg:pt-8">
-          <div className="min-w-0">
-            <h3
-              id="up-next-title"
-              className="origin-left -rotate-2 text-balance break-words font-display text-[clamp(3.25rem,6.6vw,8rem)] leading-[0.88] text-bt-on-accent"
-            >
-              {upNext
-                ? `${upNext.name} buys next`
-                : members.length > 1
-                  ? "Everyone is even"
-                  : members.length === 1
-                    ? "One library so far"
-                    : "Nobody here yet"}
-            </h3>
-            <p className="mt-6 max-w-[46ch] font-sans text-xl leading-snug text-bt-on-accent max-lg:mt-4 max-lg:text-lg">
-              {upNext
-                ? `${shortMoney(upNextDelta)} short of an equal share. ${upNext.name} brings ${upNext.sharePercent.toFixed(1)}% of what the family paid for; equal is ${fairness.expectedSharePercent.toFixed(1)}%.`
-                : members.length > 1
-                  ? "Nobody is behind, so anyone can take the next game."
-                  : "Add the rest of the family to see who buys next."}
-            </p>
-            <a
-              href={buyHref}
-              onClick={onBuyClick}
-              className="mt-7 inline-flex min-h-13 items-center bg-bt-bg px-8 py-3 font-condensed text-xl font-bold text-white transition-[translate,box-shadow] duration-200 [clip-path:polygon(12px_0,100%_0,calc(100%_-_12px)_100%,0_100%)] hover:-translate-y-0.5 focus-visible:underline focus-visible:decoration-2 focus-visible:underline-offset-4 max-lg:mt-5"
-            >
-              Buy a game together
-            </a>
-          </div>
-          {upNext && (
-            <div className="mr-4 shrink-0 -rotate-3 bg-bt-bg p-2 shadow-[14px_14px_0_rgb(0_0_0_/_0.35)] max-md:hidden">
-              <MemberFace
-                name={upNext.name}
-                avatarUrl={upNext.avatarUrl}
-                className="h-52 w-52 text-7xl xl:h-64 xl:w-64"
-              />
-            </div>
-          )}
-        </div>
-      </section>
-
       {selected && (
         <section aria-labelledby="wall-title">
           <h3
             id="wall-title"
-            className="mb-8 origin-left -rotate-1 font-display text-5xl leading-none text-white max-lg:mb-5 max-lg:text-4xl"
+            className="mb-10 origin-left -rotate-2 text-balance font-display text-[clamp(3.25rem,6.6vw,8rem)] leading-[0.88] text-white max-lg:mb-7"
           >
             Who carries the family
           </h3>
@@ -232,6 +185,53 @@ export function ContributionBoard({ analysis, buyHref, onBuyClick }: Contributio
           </div>
         </section>
       )}
+
+      {/* The answer: who buys next. The red is its own layer so its text rules stay out of the button. */}
+      <section aria-labelledby="up-next-title" className="relative isolate">
+        <div
+          aria-hidden="true"
+          className="absolute inset-0 -z-10 bg-bt-red [clip-path:polygon(0_0,100%_0,100%_calc(100%_-_44px),0_100%)] max-lg:[clip-path:polygon(0_0,100%_0,100%_calc(100%_-_20px),0_100%)]"
+        />
+        <div className="flex items-center justify-between gap-10 px-10 pb-20 pt-12 max-lg:px-5 max-lg:pb-12 max-lg:pt-8">
+          <div className="min-w-0">
+            <h3
+              id="up-next-title"
+              className="origin-left -rotate-2 text-balance break-words font-display text-[clamp(3.25rem,6.6vw,8rem)] leading-[0.88] text-bt-on-accent"
+            >
+              {upNext
+                ? `${upNext.name} buys next`
+                : members.length > 1
+                  ? "Everyone is even"
+                  : members.length === 1
+                    ? "One library so far"
+                    : "Nobody here yet"}
+            </h3>
+            <p className="mt-6 max-w-[46ch] font-sans text-xl leading-snug text-bt-on-accent max-lg:mt-4 max-lg:text-lg">
+              {upNext
+                ? `${shortMoney(upNextDelta)} short of an equal share. ${upNext.name} brings ${upNext.sharePercent.toFixed(1)}% of what the family paid for; equal is ${fairness.expectedSharePercent.toFixed(1)}%.`
+                : members.length > 1
+                  ? "Nobody is behind, so anyone can take the next game."
+                  : "Add the rest of the family to see who buys next."}
+            </p>
+            <a
+              href={buyHref}
+              onClick={onBuyClick}
+              className="mt-7 inline-flex min-h-13 items-center bg-bt-bg px-8 py-3 font-condensed text-xl font-bold text-white transition-[translate,box-shadow] duration-200 [clip-path:polygon(12px_0,100%_0,calc(100%_-_12px)_100%,0_100%)] hover:-translate-y-0.5 focus-visible:underline focus-visible:decoration-2 focus-visible:underline-offset-4 max-lg:mt-5"
+            >
+              Buy a game together
+            </a>
+          </div>
+          {upNext && (
+            <div className="mr-4 shrink-0 -rotate-3 bg-bt-bg p-2 shadow-[14px_14px_0_rgb(0_0_0_/_0.35)] max-md:hidden">
+              <MemberFace
+                name={upNext.name}
+                avatarUrl={upNext.avatarUrl}
+                className="h-52 w-52 text-7xl xl:h-64 xl:w-64"
+              />
+            </div>
+          )}
+        </div>
+      </section>
 
       <section aria-labelledby="together-title" className="border-y-2 border-bt-red py-10 max-lg:py-7">
         <h3
