@@ -159,4 +159,21 @@ describe("summarizeWaitlistLibrary & buildPowerRankings", () => {
     assert.ok(achievements.some((a) => a.id === "purist"));
     assert.ok(trophyCounts.length === 2);
   });
+
+  it("gives the playtime trophies to whoever has the most hours, free and unshareable games too", () => {
+    const paid = makeLibrary("1", "Paid", [{ ...makeGame(1, "Paid game", 10), playtimeMinutes: 6000 }]);
+    const free = makeLibrary("2", "Free", [
+      { ...makeGame(2, "Unshareable", 10, true), playtimeMinutes: 1200 },
+    ]);
+    free.freeGamesPlayed = [{ ...makeGame(3, "Free game", 0), playtimeMinutes: 9000 }];
+    const analysis = analyzeFamily([paid, free], "us", false);
+    const rankings = buildPowerRankings(analysis, [], new Map(), "us");
+    const { achievements } = buildFamilyAchievements(analysis, [paid, free], [], rankings, String);
+    const winner = (id: string) => achievements.find((a) => a.id === id)?.winner;
+
+    assert.deepEqual([winner("no-lifer")?.memberId, winner("no-lifer")?.statText], ["2", "170h"]);
+    assert.deepEqual([winner("one-trick")?.memberId, winner("one-trick")?.subText], ["2", "Free game"]);
+    // The free game itself is not part of the library.
+    assert.ok(analysis.catalog.every((entry) => entry.game.appid !== 3));
+  });
 });

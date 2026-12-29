@@ -66,7 +66,19 @@ describe("solo stats", () => {
     assert.equal(stats?.mostPlayed, null);
   });
 
-  it("counts only the games the family's numbers count", () => {
+  it("counts the hours of free games without counting the games", () => {
+    const lib = {
+      ...library("a", [game(1, "Paid", 60), game(2, "Unplayed", 0)]),
+      freeGamesPlayed: [{ ...game(3, "Free one", 6000), rawPrice: 0, isFree: true }],
+    };
+    const stats = soloStats(analysis, [lib], "765a");
+    assert.deepEqual(
+      [stats?.games, stats?.hours, stats?.neverPlayed, stats?.mostPlayed?.name],
+      [4, 101, 1, "Free one"]
+    );
+  });
+
+  it("counts every hour, but only lists shareable games as never played", () => {
     const libs = [
       library("a", [
         game(1, "Shared", 60),
@@ -75,7 +87,7 @@ describe("solo stats", () => {
       ]),
     ];
     const without = soloStats(analysis, libs, "765a");
-    assert.deepEqual([without?.hours, without?.neverPlayed, without?.mostPlayed?.name], [1, 0, "Shared"]);
+    assert.deepEqual([without?.hours, without?.neverPlayed, without?.mostPlayed?.name], [101, 0, "Not shareable"]);
     const all = soloStats(analysis, libs, "765a", true);
     assert.deepEqual([all?.hours, all?.neverPlayed, all?.mostPlayed?.name], [101, 1, "Not shareable"]);
   });

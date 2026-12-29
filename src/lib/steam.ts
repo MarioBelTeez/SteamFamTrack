@@ -213,13 +213,14 @@ export async function fetchSteamLevel(
 
 async function fetchOwnedGames(
   steamId64: string,
-  apiKey: string
+  apiKey: string,
+  withFreeGames = false
 ): Promise<RawOwnedGame[]> {
   const url = `https://api.steampowered.com/IPlayerService/GetOwnedGames/v1/?key=${encodeURIComponent(
     apiKey
   )}&steamid=${encodeURIComponent(
     steamId64
-  )}&include_appinfo=1&include_played_free_games=0`;
+  )}&include_appinfo=1&include_played_free_games=${withFreeGames ? 1 : 0}`;
   const res = await fetch(url);
   if (!res.ok) {
     throw new Error(`Steam GetOwnedGames failed (${res.status})`);
@@ -526,9 +527,10 @@ export async function fetchMemberLibrariesLive(
   const settledMembers = await Promise.allSettled(
     members.map(async (member) => {
       const steamId64 = await resolveSteamId64(member.steamUrlOrId, apiKey);
-      const [summaryResult, ownedResult] = await Promise.allSettled([
+      const [summaryResult, ownedResult, withFreeResult] = await Promise.allSettled([
         fetchPlayerSummary(steamId64, apiKey),
         fetchOwnedGames(steamId64, apiKey),
+        fetchOwnedGames(steamId64, apiKey, true),
       ]);
 
       if (ownedResult.status === "rejected") {
@@ -544,7 +546,14 @@ export async function fetchMemberLibrariesLive(
               profileUrl: `https://steamcommunity.com/profiles/${steamId64}`,
             };
 
-      return { member, steamId64, summary, owned: ownedResult.value };
+      // Whatever the second list adds is a played free game. Without it, only hours are lost.
+      const ownedIds = new Set(ownedResult.value.map((g) => g.appid));
+      const freePlayed =
+        withFreeResult.status === "fulfilled"
+          ? withFreeResult.value.filter((g) => !ownedIds.has(g.appid) && Number(g.playtime_forever) > 0)
+          : [];
+
+      return { member, steamId64, summary, owned: ownedResult.value, freePlayed };
     })
   );
 
@@ -553,6 +562,7 @@ export async function fetchMemberLibrariesLive(
     steamId64: string;
     summary: { personaName: string; avatarUrl: string; profileUrl: string };
     owned: RawOwnedGame[];
+    freePlayed: RawOwnedGame[];
   }[] = [];
   const warnings: MemberLookupWarning[] = [];
 
@@ -634,21 +644,24 @@ export async function fetchMemberLibrariesLive(
   await persistPriceCache(newlyFetched, region);
 
   const libraries: MemberLibrary[] = resolved.map(
-    ({ member, steamId64, summary, owned }) => {
+    ({ member, steamId64, summary, owned, freePlayed }) => {
       let excludedCount = 0;
+      const basics = (g: RawOwnedGame) => ({
+        appid: g.appid,
+        name: g.name ?? `App ${g.appid}`,
+        headerImage: `https://shared.fastly.steamstatic.com/store_item_assets/steam/apps/${g.appid}/header.jpg`,
+        playtimeMinutes: Math.max(0, Math.round(Number(g.playtime_forever) || 0)),
+        lastPlayedUnix: Math.max(0, Math.round(Number(g.rtime_last_played) || 0)),
+      });
       const games: GameInfo[] = owned.map((g) => {
         const details = detailsMap.get(g.appid);
         const excluded = Boolean(details?.familySharingExcluded);
         if (excluded) excludedCount += 1;
         return {
-          appid: g.appid,
-          name: g.name ?? `App ${g.appid}`,
+          ...basics(g),
           rawPrice: details?.rawPrice ?? 0,
           isFree: details?.isFree ?? false,
           familySharingExcluded: excluded,
-          headerImage: `https://shared.fastly.steamstatic.com/store_item_assets/steam/apps/${g.appid}/header.jpg`,
-          playtimeMinutes: Math.max(0, Math.round(Number(g.playtime_forever) || 0)),
-          lastPlayedUnix: Math.max(0, Math.round(Number(g.rtime_last_played) || 0)),
         };
       });
 
@@ -660,6 +673,12 @@ export async function fetchMemberLibrariesLive(
         profileUrl: summary.profileUrl,
         games,
         excludedCount,
+        freeGamesPlayed: freePlayed.map((g) => ({
+          ...basics(g),
+          rawPrice: 0,
+          isFree: true,
+          familySharingExcluded: false,
+        })),
       };
     }
   );
@@ -728,14 +747,9 @@ export async function fetchSteamProfileFlex(
   let shareableGames = 0;
   let totalMinutes = 0;
 
-  const mapped: SteamProfileFlexGame[] = lib.games.map((g) => {
+  const toFlexGame = (g: GameInfo): SteamProfileFlexGame => {
     const mins = g.playtimeMinutes ?? 0;
     totalMinutes += mins;
-    totalRawValue += g.rawPrice;
-    if (!g.familySharingExcluded) {
-      shareableGames += 1;
-      shareableRawValue += g.rawPrice;
-    }
     return {
       appid: g.appid,
       name: g.name,
@@ -745,7 +759,16 @@ export async function fetchSteamProfileFlex(
       playtimeHours: Math.round((mins / 60) * 10) / 10,
       headerImage: g.headerImage,
     };
-  });
+  };
+
+  for (const g of lib.games) {
+    totalRawValue += g.rawPrice;
+    if (!g.familySharingExcluded) {
+      shareableGames += 1;
+      shareableRawValue += g.rawPrice;
+    }
+  }
+  const mapped = [...lib.games, ...(lib.freeGamesPlayed ?? [])].map(toFlexGame);
 
   const topValueGames = [...mapped]
     .filter((g) => !g.isFree && g.rawPrice > 0)

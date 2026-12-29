@@ -29,14 +29,15 @@ export function soloStats(
   if (!me) return null;
 
   // The same games the family's numbers count, so the rows add up.
-  const games = (libraries.find((l) => l.steamId64 === steamId64)?.games ?? []).filter(
-    (g) => includeExcluded || !g.familySharingExcluded
-  );
-  const minutes = games.reduce((sum, g) => sum + (g.playtimeMinutes ?? 0), 0);
+  const library = libraries.find((l) => l.steamId64 === steamId64);
+  const games = (library?.games ?? []).filter((g) => includeExcluded || !g.familySharingExcluded);
+  // Hours count everything they played, free and unshareable games too, like on Steam.
+  const played = [...(library?.games ?? []), ...(library?.freeGamesPlayed ?? [])];
+  const minutes = played.reduce((sum, g) => sum + (g.playtimeMinutes ?? 0), 0);
   // Steam sends 0 for every game when playtime is private, so no minutes means unknown.
   const known = minutes > 0;
   const top = known
-    ? games.reduce((a, b) => ((b.playtimeMinutes ?? 0) > (a.playtimeMinutes ?? 0) ? b : a))
+    ? played.reduce((a, b) => ((b.playtimeMinutes ?? 0) > (a.playtimeMinutes ?? 0) ? b : a))
     : null;
 
   return {
