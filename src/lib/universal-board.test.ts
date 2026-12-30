@@ -2,7 +2,7 @@ import { describe, it } from "node:test";
 import assert from "node:assert/strict";
 import type { BoardRow } from "./universal-board";
 
-const { boardNumber, buildBoard, copiedFamilies, ordinal, sortBoard } = (await import(
+const { boardNumber, buildBoard, climbText, copiedFamilies, gapText, mostPlayed, ordinal, showableGames, sortBoard } = (await import(
   `./universal-board${".ts"}`
 )) as typeof import("./universal-board");
 
@@ -14,9 +14,62 @@ const row = (subjectId: string, week: string, value: number, games = value, hour
   games,
   value,
   hours,
+  topGame: null,
+  profileUrl: null,
 });
 const all = (...ids: string[]) => new Set(ids);
 const none = new Set<string>();
+
+describe("gapText and climbText", () => {
+  const top = (values: number[]) =>
+    buildBoard(
+      values.map((v, i) => row(String(i), "2026-W53", v)),
+      { known: all("0", "1"), hidden: none, mine: none }
+    ).entries;
+
+  it("says what second place is missing, rounded up so it is always enough", () => {
+    const [a, b] = top([100.4, 90]);
+    assert.equal(gapText(a, b, "value"), "Name 1 needs $11 to take the top spot");
+    const [c, d] = top([91, 90]);
+    assert.equal(gapText(c, d, "games"), "Name 1 needs 1 more game to take the top spot");
+  });
+
+  it("handles a shared first place and a board of one", () => {
+    const [a, b] = top([90, 90]);
+    assert.equal(gapText(a, b, "value"), "Name 0 and Name 1 share the top spot");
+    assert.equal(gapText(top([90])[0], undefined, "value"), "Name 0 is on top");
+  });
+
+  it("only speaks up when someone moved", () => {
+    assert.deepEqual([2, -1, 0, null].map(climbText), ["up 2", "down 1", "", ""]);
+  });
+});
+
+describe("most played game", () => {
+  it("adds up hours over a family, free games included", () => {
+    const list = mostPlayed(
+      [
+        { games: [{ appid: 1, playtimeMinutes: 60 }, { appid: 2, playtimeMinutes: 90 }] },
+        { games: [{ appid: 1, playtimeMinutes: 60 }, { appid: 3, playtimeMinutes: 0 }], freeGamesPlayed: [{ appid: 4, playtimeMinutes: 600 }] },
+      ],
+      2
+    );
+    assert.deepEqual(list, [{ appid: 4, hours: 10 }, { appid: 1, hours: 2 }]);
+  });
+
+  it("never shows software, adult games or games without a picture", () => {
+    const assets = { asset_url_format: "steam/apps/1/${FILENAME}?t=1", library_hero: "hero.jpg" };
+    const games = showableGames([
+      { appid: 1, name: "Fine", type: 0, assets, content_descriptorids: [2, 5] },
+      { appid: 2, name: "Wallpapers", type: 6, assets },
+      { appid: 3, name: "Adult", type: 0, assets, content_descriptorids: [3] },
+      { appid: 4, name: "No picture", type: 0 },
+    ]);
+    assert.deepEqual([...games], [
+      [1, { name: "Fine", image: "https://shared.fastly.steamstatic.com/store_item_assets/steam/apps/1/hero.jpg?t=1" }],
+    ]);
+  });
+});
 
 describe("copiedFamilies", () => {
   const people = (familyId: string, ...ids: Array<string | null>) =>

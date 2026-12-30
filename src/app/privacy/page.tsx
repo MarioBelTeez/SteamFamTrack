@@ -106,9 +106,10 @@ export default function PrivacyPage() {
                 <a href="/leaderboards" className="text-bt-red hover:underline">
                   steamft.com/leaderboards
                 </a>
-                : for a player, their Steam name, picture, number of games,
-                library value and hours played; for a family, its name and
-                totals. We never show who is in which family, and we can only
+                : for a player, their Steam name, picture, a link to their Steam
+                profile, number of games, library value, hours played and most
+                played game; for a family, its name, totals and most played
+                game. We never show who is in which family, and we can only
                 count libraries that are public on Steam. You can hide yourself,
                 and an owner can hide their family, on that page at any time.
                 Counts are deleted after 90 days.

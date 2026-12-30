@@ -945,6 +945,8 @@ export function FamilyDashboard({
     !isDiscordActivity && hasDatabase && discordOAuthConfigured;
 
   const activeGroup = groupOfTab(activeTab);
+  // The leaderboards of everyone are one step from the family ranking.
+  const hasSubNav = activeGroup.tabs.length > 1 || activeGroup.id === "ranking";
   const activeRegion = STEAM_REGIONS[region];
   const myStats = soloStats(
     analysis,
@@ -1620,8 +1622,8 @@ export function FamilyDashboard({
         ) : (
           <>
           {/* The pages inside a section; the sections themselves are in the bar */}
-          <div className={activeGroup.tabs.length > 1 ? "mb-6 max-lg:mb-3" : "hidden"}>
-            {activeGroup.tabs.length > 1 && (
+          <div className={hasSubNav ? "mb-6 max-lg:mb-3" : "hidden"}>
+            {hasSubNav && (
               <nav
                 aria-label={`${activeGroup.label} pages`}
                 className="flex flex-wrap items-center gap-x-1"
@@ -1649,6 +1651,14 @@ export function FamilyDashboard({
                     </a>
                   );
                 })}
+                {(activeGroup.id === "more" || activeGroup.id === "ranking") && (
+                  <Link
+                    href="/leaderboards"
+                    className="inline-flex min-h-11 items-center gap-1.5 border-b-[3px] border-transparent px-3 font-condensed text-base font-bold text-bt-muted transition-colors hover:text-white focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-bt-red"
+                  >
+                    Leaderboards
+                  </Link>
+                )}
                 {activeGroup.id === "more" && (
                   <Link
                     href="/lfg"
@@ -2057,6 +2067,15 @@ export function FamilyDashboard({
                   </button>
                 );
               })}
+              <Link
+                href="/leaderboards"
+                onClick={closePhoneSheet}
+                className="flex min-h-12 items-center gap-3 border border-bt-border bg-bt-bg/60 px-3.5 text-bt-muted focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-bt-red"
+              >
+                <Trophy className="h-5 w-5 shrink-0" />
+                <span className="flex-1 font-condensed text-base font-bold">Leaderboards</span>
+                <ChevronRight className="h-4 w-4 shrink-0 text-bt-dim" />
+              </Link>
               <Link
                 href="/lfg"
                 onClick={closePhoneSheet}

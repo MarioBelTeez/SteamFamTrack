@@ -2,9 +2,8 @@
 
 import Link from "next/link";
 import { useCallback, useEffect, useState } from "react";
-import { MemberFace } from "@/components/FairShareWall";
+import { Strip, TitleFight } from "@/components/universal/TitleFight";
 import {
-  boardNumber,
   ordinal,
   sortBoard,
   type BoardEntry,
@@ -17,10 +16,10 @@ const FOCUS =
   "focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-bt-red";
 const QUIET = `inline-flex min-h-11 cursor-pointer items-center font-condensed text-lg font-bold text-white underline decoration-bt-red decoration-2 underline-offset-4 transition-colors hover:text-bt-red disabled:cursor-not-allowed disabled:opacity-50 ${FOCUS}`;
 
-const METRICS: Array<{ key: BoardMetric; label: string; unit: string }> = [
-  { key: "value", label: "Worth the most", unit: "" },
-  { key: "games", label: "Most games", unit: "games" },
-  { key: "hours", label: "Most hours", unit: "hours" },
+const METRICS: Array<{ key: BoardMetric; label: string }> = [
+  { key: "value", label: "Worth the most" },
+  { key: "games", label: "Most games" },
+  { key: "hours", label: "Most hours" },
 ];
 
 const BOARDS: Array<{ kind: BoardKind; label: string; href: string }> = [
@@ -29,121 +28,6 @@ const BOARDS: Array<{ kind: BoardKind; label: string; href: string }> = [
 ];
 
 const FIRST_ROWS = 50;
-
-function Climb({ places }: { places: number | null }) {
-  if (places === null) return <span>New</span>;
-  if (places === 0) return null;
-  return <span>{places > 0 ? `Up ${places}` : `Down ${-places}`}</span>;
-}
-
-function Score({ entry, metric, className }: { entry: BoardEntry; metric: BoardMetric; className: string }) {
-  const unit = METRICS.find((m) => m.key === metric)?.unit;
-  return (
-    <span className="flex flex-wrap items-baseline gap-x-2">
-      <span className={`font-display leading-[0.9] tabular-nums ${className}`}>
-        {boardNumber(entry[metric], metric)}
-      </span>
-      {unit && <span className="font-condensed text-lg font-bold">{unit}</span>}
-    </span>
-  );
-}
-
-/** The top three. Taller means higher; on a phone they stack, the first one biggest. */
-function Podium({ top, metric, kind }: { top: BoardEntry[]; metric: BoardMetric; kind: BoardKind }) {
-  const faces = kind === "player";
-  const heights = faces
-    ? ["lg:min-h-[30rem]", "lg:min-h-[24rem]", "lg:min-h-[20rem]"]
-    : ["lg:min-h-[26rem]", "lg:min-h-[21rem]", "lg:min-h-[17rem]"];
-  const order = ["lg:order-2", "lg:order-1", "lg:order-3"];
-  return (
-    <ol className="grid items-end gap-3 lg:grid-cols-[1fr_1.25fr_1fr] lg:gap-4">
-      {top.map((entry, i) => {
-        const first = i === 0;
-        return (
-          <li
-            key={entry.key}
-            className={`flex min-w-0 lg:flex-col ${order[i]} ${heights[i]} ${
-              first ? "bg-bt-red text-bt-on-accent max-lg:min-h-40" : "bg-bt-elevated text-white max-lg:min-h-28"
-            }`}
-          >
-            {faces && (
-              <span
-                className={`relative shrink-0 overflow-hidden lg:min-h-0 lg:w-full lg:flex-1 ${
-                  first ? "max-lg:w-36" : "max-lg:w-28"
-                }`}
-              >
-                <MemberFace
-                  name={entry.name}
-                  avatarUrl={entry.avatarUrl}
-                  className="absolute inset-0 h-full w-full bg-bt-dim text-6xl"
-                />
-              </span>
-            )}
-            <div className={`flex min-w-0 flex-1 items-center gap-4 p-4 lg:p-6 ${
-                faces ? "lg:flex-none lg:items-end lg:gap-5" : "lg:flex-col lg:items-start lg:justify-between"
-              }`}
-            >
-              <span
-                className={`font-display leading-[0.8] tabular-nums ${
-                  first
-                    ? `text-7xl ${faces ? "lg:text-[9rem]" : "lg:text-[14rem]"}`
-                    : `text-5xl text-bt-muted ${faces ? "lg:text-8xl" : i === 1 ? "lg:text-[10rem]" : "lg:text-[7rem]"}`
-                }`}
-              >
-                {entry.rank[metric]}
-              </span>
-              <span className={`min-w-0 ${faces ? "flex-1" : "max-lg:flex-1 lg:w-full"}`}>
-                <span
-                  className={`block break-words font-display leading-[0.95] ${
-                    first ? "text-4xl lg:text-6xl" : "text-3xl lg:text-4xl"
-                  }`}
-                >
-                  {entry.name}
-                </span>
-                <span className="mt-1.5 block">
-                  <Score entry={entry} metric={metric} className={first ? "text-4xl lg:text-5xl" : "text-3xl"} />
-                </span>
-                <span className="mt-1 flex gap-x-3 font-condensed text-lg font-bold">
-                  {entry.mine && <span>{kind === "player" ? "You" : "Your family"}</span>}
-                  <Climb places={entry.climbed[metric]} />
-                </span>
-              </span>
-            </div>
-          </li>
-        );
-      })}
-    </ol>
-  );
-}
-
-function Row({ entry, metric, kind }: { entry: BoardEntry; metric: BoardMetric; kind: BoardKind }) {
-  return (
-    <li
-      className={`flex min-h-16 items-center gap-4 border-b border-bt-border py-2 pr-1 max-sm:gap-3 ${
-        entry.mine ? "bg-bt-elevated shadow-[inset_4px_0_0_var(--bt-red)]" : ""
-      }`}
-    >
-      <span className="w-14 shrink-0 text-right font-display text-3xl leading-none tabular-nums text-bt-muted max-sm:w-9 max-sm:text-2xl">
-        {entry.rank[metric]}
-      </span>
-      {kind === "player" && (
-        <MemberFace name={entry.name} avatarUrl={entry.avatarUrl} className="h-11 w-11 text-lg" />
-      )}
-      <span className="min-w-0 flex-1">
-        <span className="block truncate font-condensed text-xl font-bold leading-tight text-white">
-          {entry.name}
-        </span>
-        <span className="flex gap-x-3 font-sans text-base leading-tight text-bt-muted">
-          {entry.mine && <span className="text-white">{kind === "player" ? "You" : "Your family"}</span>}
-          <Climb places={entry.climbed[metric]} />
-        </span>
-      </span>
-      <span className="shrink-0 font-condensed text-xl font-bold tabular-nums text-white">
-        {boardNumber(entry[metric], metric)}
-      </span>
-    </li>
-  );
-}
 
 /** Where the visitor stands, and the switch to stay off the board. */
 function MySpot({
@@ -260,41 +144,30 @@ export function UniversalBoard({ kind }: { kind: BoardKind }) {
   const loaded = data !== null && data !== "failed" ? data : null;
   const board = loaded ? (kind === "player" ? loaded.players : loaded.families) : null;
   const sorted = board ? sortBoard(board.entries, metric) : [];
-  const rest = sorted.slice(3);
+  const rest = sorted.slice(2);
   const people = kind === "player" ? "players" : "families";
+  const mineLabel = kind === "player" ? "you" : "your family";
+  const longest = rest[0]?.[metric] || 1;
 
   return (
-    <div className="pb-20 pt-10 max-lg:pt-6">
-      <nav aria-label="Which board" className="-ml-3 flex flex-wrap">
-        {BOARDS.map((b) => (
-          <Link
-            key={b.kind}
-            href={b.href}
-            aria-current={b.kind === kind ? "page" : undefined}
-            className={`inline-flex min-h-12 items-center border-b-4 px-3 font-condensed text-2xl font-bold transition-colors ${FOCUS} ${
-              b.kind === kind
-                ? "border-bt-red text-white"
-                : "border-transparent text-bt-muted hover:text-white"
-            }`}
-          >
-            {b.label}
-          </Link>
-        ))}
-      </nav>
-
-      <h1 className="mt-10 origin-left -rotate-2 text-balance break-words font-display text-[clamp(3rem,7vw,8rem)] leading-[0.88] text-white max-lg:mt-7">
-        {sorted[0] ? `${sorted[0].name} is on top` : `The top ${people} on SteamFT`}
-      </h1>
-
-      <div className="mt-8 flex flex-wrap items-end justify-between gap-x-10 gap-y-4 max-lg:mt-5">
-        <div className="min-w-0">
-          {loaded?.ready && (
-            <MySpot data={loaded} kind={kind} metric={metric} onHide={hide} busy={busy} />
-          )}
-          <p role="status" className="font-sans text-lg text-white">
-            {problem}
-          </p>
-        </div>
+    <div className="pb-20 pt-5 max-lg:pt-3">
+      <div className="mb-5 flex flex-wrap items-center justify-between gap-x-10 gap-y-1 max-lg:mb-3">
+        <nav aria-label="Which board" className="-ml-3 flex flex-wrap">
+          {BOARDS.map((b) => (
+            <Link
+              key={b.kind}
+              href={b.href}
+              aria-current={b.kind === kind ? "page" : undefined}
+              className={`inline-flex min-h-12 items-center border-b-4 px-3 font-condensed text-2xl font-bold transition-colors ${FOCUS} ${
+                b.kind === kind
+                  ? "border-bt-red text-white"
+                  : "border-transparent text-bt-muted hover:text-white"
+              }`}
+            >
+              {b.label}
+            </Link>
+          ))}
+        </nav>
         {sorted.length > 0 && (
           <div role="group" aria-label="Rank by" className="-ml-3 flex flex-wrap">
             {METRICS.map((m) => (
@@ -316,7 +189,24 @@ export function UniversalBoard({ kind }: { kind: BoardKind }) {
         )}
       </div>
 
-      <div className="mt-8 max-lg:mt-5">
+      {sorted.length > 0 ? (
+        <TitleFight top={sorted.slice(0, 2)} metric={metric} mineLabel={mineLabel} />
+      ) : (
+        <h1 className="mt-10 origin-left -rotate-2 text-balance break-words font-display text-[clamp(3rem,7vw,8rem)] leading-[0.88] text-white max-lg:mt-7">
+          The top {people} on SteamFT
+        </h1>
+      )}
+
+      <div className="mt-6">
+        {loaded?.ready && (
+          <MySpot data={loaded} kind={kind} metric={metric} onHide={hide} busy={busy} />
+        )}
+        <p role="status" className="font-sans text-lg text-white">
+          {problem}
+        </p>
+      </div>
+
+      <div className="mt-6">
         {data === null && (
           <p role="status" className="font-sans text-lg text-bt-muted">
             Loading the board
@@ -344,11 +234,16 @@ export function UniversalBoard({ kind }: { kind: BoardKind }) {
         )}
         {sorted.length > 0 && (
           <>
-            <Podium top={sorted.slice(0, 3)} metric={metric} kind={kind} />
             {rest.length > 0 && (
-              <ol className="mt-8 xl:columns-2 xl:gap-14 max-lg:mt-5 [&>li]:break-inside-avoid">
+              <ol className="space-y-2.5" start={3}>
                 {(showAll ? rest : rest.slice(0, FIRST_ROWS)).map((entry) => (
-                  <Row key={entry.key} entry={entry} metric={metric} kind={kind} />
+                  <Strip
+                    key={entry.key}
+                    entry={entry}
+                    metric={metric}
+                    width={30 + 70 * (entry[metric] / longest)}
+                    mineLabel={mineLabel}
+                  />
                 ))}
               </ol>
             )}
@@ -363,7 +258,8 @@ export function UniversalBoard({ kind }: { kind: BoardKind }) {
             )}
             <p className="mt-8 max-w-[70ch] font-sans text-base leading-relaxed text-bt-muted">
               {board?.total.toLocaleString("en-US")} {people}, counted once a week. Everyone is
-              counted in US store prices, so it doesn&apos;t matter which store you buy from.
+              counted in US store prices, so it doesn&apos;t matter which store you buy from. The
+              picture is the game {kind === "player" ? "they have" : "the family has"} played the most.
               {kind === "family" && " Games two people own count once."}
             </p>
           </>

@@ -9,6 +9,13 @@ export const BOARD_METRICS: readonly BoardMetric[] = ["value", "games", "hours"]
 /** How many of each ranking are sent to the page. */
 const TOP = 100;
 
+/** The game someone has played the most, with Steam's wide picture of it. */
+export interface TopGame {
+  name: string;
+  image: string;
+  hours: number;
+}
+
 /** One player's or family's numbers for one week. Value is in US dollars. */
 export interface BoardRow {
   subjectId: string;
@@ -18,10 +25,13 @@ export interface BoardRow {
   games: number;
   value: number;
   hours: number;
+  topGame: TopGame | null;
+  /** The Steam profile of a player. Null for a family: who is in it stays private. */
+  profileUrl: string | null;
 }
 
 export interface BoardEntry {
-  /** Only tells rows apart on the page. Steam and family ids stay on the server. */
+  /** Only tells rows apart on the page. Family ids stay on the server. */
   key: string;
   name: string;
   avatarUrl: string;
@@ -32,6 +42,8 @@ export interface BoardEntry {
   /** Places climbed since the count before (minus means dropped). Null when new. */
   climbed: Record<BoardMetric, number | null>;
   mine: boolean;
+  topGame: TopGame | null;
+  profileUrl: string | null;
 }
 
 export interface Board {
@@ -116,6 +128,8 @@ export function buildBoard(
           return then === undefined || since === undefined ? null : then - since;
         }),
         mine: mine.has(id),
+        topGame: row.topGame,
+        profileUrl: row.profileUrl,
       };
     })
     .filter((e) => e.mine || BOARD_METRICS.some((m) => e.rank[m] <= TOP))
@@ -168,4 +182,67 @@ export function ordinal(n: number): string {
 export function boardNumber(value: number, metric: BoardMetric): string {
   const whole = Math.round(value).toLocaleString("en-US");
   return metric === "value" ? `$${whole}` : whole;
+}
+
+/** What second place is missing, for the title. */
+export function gapText(first: BoardEntry, second: BoardEntry | undefined, metric: BoardMetric): string {
+  if (!second) return `${first.name} is on top`;
+  const gap = Math.ceil(first[metric] - second[metric]);
+  if (gap <= 0) return `${first.name} and ${second.name} share the top spot`;
+  const unit = metric === "value" ? "" : ` more ${gap === 1 ? metric.slice(0, -1) : metric}`;
+  return `${second.name} needs ${boardNumber(gap, metric)}${unit} to take the top spot`;
+}
+
+/** Nothing for newcomers: in the first weeks that would be everyone. */
+export function climbText(places: number | null): string {
+  if (!places) return "";
+  return places > 0 ? `up ${places}` : `down ${-places}`;
+}
+
+/** Everyone's most played games, most hours first, free ones too. */
+export function mostPlayed(
+  libraries: ReadonlyArray<{
+    games: ReadonlyArray<{ appid: number; playtimeMinutes?: number }>;
+    freeGamesPlayed?: ReadonlyArray<{ appid: number; playtimeMinutes?: number }>;
+  }>,
+  limit: number
+): Array<{ appid: number; hours: number }> {
+  const minutes = new Map<number, number>();
+  for (const lib of libraries) {
+    for (const g of [...lib.games, ...(lib.freeGamesPlayed ?? [])]) {
+      if (g.playtimeMinutes) minutes.set(g.appid, (minutes.get(g.appid) ?? 0) + g.playtimeMinutes);
+    }
+  }
+  return [...minutes]
+    .sort((a, b) => b[1] - a[1])
+    .slice(0, limit)
+    .map(([appid, m]) => ({ appid, hours: Math.round(m / 6) / 10 }));
+}
+
+export interface StoreArtItem {
+  appid?: number;
+  id?: number;
+  success?: number;
+  name?: string;
+  /** 0 is a game. Tools and software have other numbers. */
+  type?: number;
+  content_descriptorids?: number[];
+  assets?: { asset_url_format?: string; library_hero?: string };
+}
+
+const ART_ROOT = "https://shared.fastly.steamstatic.com/store_item_assets/";
+/** Steam's marks for adult-only games and for frequent nudity: not on a public page. */
+const NOT_SHOWN = [3, 4];
+
+/** The games that may stand behind someone on the board, with their picture. */
+export function showableGames(items: readonly StoreArtItem[]): Map<number, { name: string; image: string }> {
+  return new Map(
+    items.flatMap((item) => {
+      const appid = item.appid ?? item.id;
+      const { asset_url_format: format, library_hero: file } = item.assets ?? {};
+      if (!appid || !item.name || !format || !file || item.type !== 0) return [];
+      if ((item.success ?? 1) !== 1 || item.content_descriptorids?.some((d) => NOT_SHOWN.includes(d))) return [];
+      return [[appid, { name: item.name, image: ART_ROOT + format.replace("${FILENAME}", file) }] as const];
+    })
+  );
 }

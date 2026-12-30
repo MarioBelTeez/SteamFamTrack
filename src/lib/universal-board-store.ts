@@ -6,9 +6,12 @@ import type { FamilyMemberInput, MemberLibrary } from "./types";
 import {
   buildBoard,
   copiedFamilies,
+  mostPlayed,
+  showableGames,
   type BoardKind,
   type BoardRow,
   type LeaderboardsPayload,
+  type StoreArtItem,
 } from "./universal-board";
 
 const DAY_MS = 86_400_000;
@@ -38,6 +41,31 @@ const allHours = (lib: MemberLibrary) =>
 
 const round1 = (n: number) => Math.round(n * 10) / 10;
 
+/** How far down someone's most played list to look for a game that may be shown. */
+const TOP_TRIES = 8;
+
+/** Name and picture of these games. Empty when Steam's store doesn't answer: the next run asks again. */
+async function fetchShowable(appids: number[]): Promise<ReturnType<typeof showableGames>> {
+  if (appids.length === 0) return new Map();
+  try {
+    const input = {
+      ids: appids.map((appid) => ({ appid })),
+      context: { language: "english", country_code: "US", steam_realm: 1 },
+      data_request: { include_basic_info: true, include_assets: true },
+    };
+    const res = await fetch(
+      `https://api.steampowered.com/IStoreBrowseService/GetItems/v1/?input_json=${encodeURIComponent(JSON.stringify(input))}`,
+      { signal: AbortSignal.timeout(10_000) }
+    );
+    if (!res.ok) throw new Error(`Steam answered ${res.status}`);
+    const json = (await res.json()) as { response?: { store_items?: StoreArtItem[] } };
+    return showableGames(json.response?.store_items ?? []);
+  } catch (err) {
+    console.error("Leaderboard game pictures failed:", err);
+    return new Map();
+  }
+}
+
 /**
  * Counts one family and its players for the week. `load` has to use US prices. Answers how many
  * players were saved, and throws without saving anything when Steam failed for one of them.
@@ -55,6 +83,22 @@ export async function recordFamilyOnBoards(
   const analysis = analyzeFamily(libraries, "us");
   const byId = new Map(libraries.map((l) => [l.member.id, l]));
   const updated_at = new Date().toISOString();
+
+  const played = new Map(libraries.map((l) => [l.steamId64, mostPlayed([l], TOP_TRIES)]));
+  const familyPlayed = mostPlayed(libraries, TOP_TRIES);
+  const showable = await fetchShowable([
+    ...new Set([...played.values(), familyPlayed].flat().map((g) => g.appid)),
+  ]);
+  const topOf = (list: Array<{ appid: number; hours: number }>) => {
+    const top = list.find((g) => showable.has(g.appid));
+    const shown = top && showable.get(top.appid);
+    return {
+      top_appid: top?.appid ?? null,
+      top_name: shown?.name ?? null,
+      top_image: shown?.image ?? null,
+      top_hours: top?.hours ?? null,
+    };
+  };
   const players = new Map(
     analysis.members.flatMap((m) => {
       const lib = byId.get(m.memberId);
@@ -72,6 +116,7 @@ export async function recordFamilyOnBoards(
             games: m.totalGames,
             value: m.totalRawValue,
             hours: round1(allHours(lib)),
+            ...topOf(played.get(lib.steamId64) ?? []),
             updated_at,
           },
         ] as const,
@@ -91,6 +136,7 @@ export async function recordFamilyOnBoards(
       games: analysis.uniqueGamesCount,
       value: analysis.uniqueCatalogValue,
       hours: round1(libraries.reduce((sum, l) => sum + allHours(l), 0)),
+      ...topOf(familyPlayed),
       updated_at,
     });
   }
@@ -101,13 +147,14 @@ export async function recordFamilyOnBoards(
   return players.size;
 }
 
-/** Families already counted this week. Null when the boards' tables aren't there yet. */
+/** Families already counted this week, with their most played game. Null when the boards' tables aren't there yet. */
 export async function familiesOnBoards(db: SteamFamDb, week: string): Promise<Set<string> | null> {
   const { data, error } = await db
     .from("leaderboard_entries")
     .select("subject_id")
     .eq("kind", "family")
-    .eq("week", week);
+    .eq("week", week)
+    .not("top_appid", "is", null);
   if (error) return null;
   return new Set((data ?? []).map((r) => r.subject_id as string));
 }
@@ -150,6 +197,9 @@ interface EntryRow {
   games: number;
   value: number | string;
   hours: number | string;
+  top_name?: string | null;
+  top_image?: string | null;
+  top_hours?: number | string | null;
 }
 
 /** Both boards, ranked for this visitor. */
@@ -162,7 +212,8 @@ export async function readBoards(
     allRows<EntryRow>((from, to) =>
       db
         .from("leaderboard_entries")
-        .select("kind, subject_id, week, name, avatar_url, games, value, hours")
+        // Everything, so the boards still load before migration 021 is applied.
+        .select("*")
         .gte("updated_at", since)
         .order("week", { ascending: false })
         .order("kind")
@@ -215,6 +266,11 @@ export async function readBoards(
         games: Number(e.games),
         value: Number(e.value),
         hours: Number(e.hours),
+        topGame:
+          e.top_name && e.top_image
+            ? { name: e.top_name, image: e.top_image, hours: Number(e.top_hours) }
+            : null,
+        profileUrl: kind === "player" ? `https://steamcommunity.com/profiles/${e.subject_id}` : null,
       }));
 
   return {
