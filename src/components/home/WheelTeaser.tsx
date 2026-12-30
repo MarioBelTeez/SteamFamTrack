@@ -1,14 +1,16 @@
 "use client";
 
 import { useState } from "react";
+import "@/components/spin/spin.css";
 import { SAMPLE_FAMILY } from "@/lib/sample-family";
 import { SPIN_EASING, landingRotation, polar, slicePath, wheelSlices } from "@/lib/wheel";
 
 const ART = "https://shared.fastly.steamstatic.com/store_item_assets/steam/apps";
+/** Games nobody in the example family owns yet. */
 const GAMES = [
-  { appid: 1245620, name: "ELDEN RING" },
   { appid: 1174180, name: "Red Dead Redemption 2" },
-  { appid: 1091500, name: "Cyberpunk 2077" },
+  { appid: 1086940, name: "Baldur's Gate 3" },
+  { appid: 1593500, name: "God of War" },
 ];
 
 /** The fewer games someone added, the bigger their slice. */
@@ -55,6 +57,7 @@ export function WheelTeaser() {
     );
   };
   const paid = !spinning && buyer;
+  const winner = SAMPLE_FAMILY.find((m) => m.name === paid);
 
   return (
     <section
@@ -90,14 +93,17 @@ export function WheelTeaser() {
               transform: `rotate(${turn}deg)`,
               transition: spinning ? `transform 4200ms ${SPIN_EASING}` : "none",
             }}
-            onTransitionEnd={() => setSpinning(false)}
+            onTransitionEnd={(e) => e.target === e.currentTarget && setSpinning(false)}
           >
             {SLICES.map((s, i) => {
               const { fill, ink } = PAINT[i % PAINT.length];
               const middle = (s.startDeg + s.endDeg) / 2;
               const at = polar(middle, 396);
               return (
-                <g key={s.memberId}>
+                <g
+                  key={s.memberId}
+                  className={`transition-opacity duration-200 ${paid && paid !== s.memberId ? "opacity-35" : ""}`}
+                >
                   <path d={slicePath(s.startDeg, s.endDeg, 468)} fill={fill} stroke="#08060a" strokeWidth="6" />
                   <g
                     transform={`translate(${at.x.toFixed(2)} ${at.y.toFixed(2)}) rotate(${(middle + 90).toFixed(2)})`}
@@ -117,13 +123,23 @@ export function WheelTeaser() {
         <path d="M-534 -48L-422 0L-534 48L-508 0Z" fill="var(--bt-red)" stroke="#f6f2f3" strokeWidth="8" />
       </svg>
 
+      {/* The same slash that names the buyer on the real spin screen. */}
+      <div className="spin-won sft-home-won" role="status">
+        {winner && (
+          <div key={turn}>
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            <img src={winner.avatar} alt="" />
+            <span className="spin-won-name">{shortName(winner.name)}</span> <em>buys it</em>
+          </div>
+        )}
+      </div>
+
       <div className="absolute inset-x-4 bottom-8 sm:inset-x-6 md:bottom-[9%] md:right-auto md:w-[44%] lg:left-8">
         <h2
           id="wheel-title"
-          aria-live="polite"
-          className="origin-bottom-left -rotate-3 font-display text-[clamp(4.5rem,min(10vw,22svh),13rem)] leading-[0.86] [text-shadow:5px_5px_0_#08060a]"
+          className={`origin-bottom-left -rotate-3 font-display text-[clamp(4.5rem,min(10vw,22svh),13rem)] leading-[0.86] [text-shadow:5px_5px_0_#08060a] ${paid ? "opacity-0" : ""}`}
         >
-          {paid ? `${shortName(paid)} pays` : "Who's buying?"}
+          Who&apos;s buying?
         </h2>
         {/* eslint-disable-next-line @next/next/no-img-element */}
         <img

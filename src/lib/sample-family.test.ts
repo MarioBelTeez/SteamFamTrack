@@ -8,12 +8,12 @@ test("sample family is the Abou Ali family in ranking order", () => {
   assert.deepEqual(
     SAMPLE_FAMILY.map(({ name, games }) => [name, games]),
     [
-      ["MarioBelTeez", 68],
-      ["adam_bel_khara", 48],
-      ["hello33368", 43],
-      ["Smoky", 28],
-      ["Amo", 23],
-      ["Rocker6600", 20],
+      ["MarioBelTeez", 92],
+      ["hello33368", 48],
+      ["adam_bel_khara", 46],
+      ["Smoky", 31],
+      ["Amo", 27],
+      ["Rocker6600", 19],
     ],
   );
 });

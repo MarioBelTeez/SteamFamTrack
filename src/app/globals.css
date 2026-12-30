@@ -441,36 +441,56 @@ body {
   background: rgb(0 0 0 / 0.7);
 }
 
-/* The home page's piles of game cases. A pile is as tall as its games, so the tallest (68) sets the
-   thickness of one case from the room there is. */
-.sft-piles {
-  --case: clamp(4px, calc(46svh / 68), 6px);
-}
-
+/* The home page's piles of game cases. The tallest pile has ten, which sets the size of one case from
+   the room there is. */
 .sft-case {
   display: block;
-  height: calc(var(--case) - 1px);
-  margin-bottom: 1px;
-  background: #1a1418 url("/sample-family/cases.webp") 0 0 / 100% 4800%;
-  box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.3), inset 0 -2px 0 rgb(0 0 0 / 0.4), 2px 2px 0 rgb(0 0 0 / 0.4);
+  width: min(100%, calc(var(--case, 100vw) * 3.409));
+  aspect-ratio: 600 / 176;
+  background: #1a1418 url("/sample-family/cases.webp") 0 0 / 100% 2800%;
+  box-shadow: inset 0 2px 0 rgb(255 255 255 / 0.22), inset 0 -4px 0 rgb(0 0 0 / 0.45), 4px 4px 0 rgb(0 0 0 / 0.35);
+  animation: sft-case-drop 240ms cubic-bezier(0.3, 0, 0.6, 1) backwards;
 }
 
 @media (min-width: 768px) {
   .sft-piles {
     --hero: clamp(38rem, calc(100svh - 72px), 84rem);
-    --case: calc((var(--hero) - 7.5rem) / 68);
+    --case: calc((var(--hero) - 8.5rem) / 10);
     height: var(--hero);
   }
 }
 
-@keyframes sft-pile-up {
+@keyframes sft-case-drop {
   from {
-    transform: translateY(105%);
+    translate: 0 -100svh;
   }
 }
 
-.sft-pile-up {
-  animation: sft-pile-up 300ms cubic-bezier(0.2, 0.9, 0.3, 1) backwards;
+/* The home page's wheel names its buyer over the headline, in the dark section's own colours. */
+.spin-won.sft-home-won {
+  --bt-ink: #f6f2f3;
+  --bt-bg: #08060a;
+  inset: 21% -4% auto;
+  height: clamp(110px, 22%, 220px);
+}
+
+.spin-won.sft-home-won > div {
+  font-size: clamp(3rem, 8.5vw, 11rem);
+}
+
+@media (max-width: 767px) {
+  /* Sits just above the game's logo, which grows with the screen's height. */
+  .spin-won.sft-home-won {
+    top: auto;
+    bottom: calc(15rem + clamp(4.5rem, 13svh, 8rem));
+    height: 92px;
+  }
+
+  .spin-won.sft-home-won > div {
+    gap: 0.25em;
+    padding-inline: 3%;
+    font-size: clamp(1.8rem, 9.2vw, 4rem);
+  }
 }
 
 @keyframes sft-seat-in {

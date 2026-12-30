@@ -48,7 +48,7 @@ function Hero({ signedIn, onTrack }: { signedIn: boolean; onTrack: (links: strin
     >
       <span className="absolute inset-0 -z-10 bg-[#08060a] [clip-path:polygon(0_90%,100%_80%,100%_100%,0_100%)]" />
       <div className="relative z-10 px-4 pt-7 sm:px-6 md:absolute md:right-0 md:top-0 md:pt-[5svh] lg:px-8">
-        <h1 className="origin-top-right -rotate-3 font-display text-[clamp(3.9rem,19.5vw,7rem)] leading-[0.86] md:text-right md:text-[min(8.4vw,16svh)]">
+        <h1 className="origin-top-right -rotate-3 font-display text-[clamp(3.9rem,19.5vw,7rem)] leading-[0.86] md:text-right md:text-[min(10vw,17svh)] md:[@media(max-height:760px)]:text-[min(10vw,14.5svh)]">
           <span className="block">Who&apos;s carrying</span>{" "}
           <span className="block">your Steam family?</span>
         </h1>
@@ -76,8 +76,8 @@ function Hero({ signedIn, onTrack }: { signedIn: boolean; onTrack: (links: strin
             Show my family
           </button>
         </form>
-        <p className="mt-4 text-base font-semibold md:ml-auto md:max-w-[42vw] md:text-right xl:text-lg">
-          Free, nothing to install.
+        <p className="mt-4 text-base font-semibold md:ml-auto md:max-w-[min(42vw,46rem)] md:text-right xl:text-lg md:[@media(max-height:760px)]:mt-3 md:[@media(max-height:760px)]:text-base">
+          Free, nothing to install. These piles are our own family&apos;s real games.
           {!signedIn && (
             <>
               {" "}
@@ -101,15 +101,16 @@ function Hero({ signedIn, onTrack }: { signedIn: boolean; onTrack: (links: strin
   );
 }
 
+/** Games from the same family, with who really owns them. Numbers are places in SAMPLE_FAMILY. */
 const SHELF: { appid: number; name: string; owners: number[] }[] = [
-  { appid: 1086940, name: "Baldur's Gate 3", owners: [0, 3] },
+  { appid: 1966720, name: "Lethal Company", owners: [0, 1, 2, 3, 4, 5] },
+  { appid: 413150, name: "Stardew Valley", owners: [0, 2] },
+  { appid: 1172620, name: "Sea of Thieves", owners: [0, 1, 2, 3] },
   { appid: 1145360, name: "Hades", owners: [1] },
-  { appid: 292030, name: "The Witcher 3", owners: [0, 2, 4] },
-  { appid: 413150, name: "Stardew Valley", owners: [3, 5] },
-  { appid: 268910, name: "Cuphead", owners: [2] },
-  { appid: 367520, name: "Hollow Knight", owners: [1, 4] },
-  { appid: 782330, name: "DOOM Eternal", owners: [0] },
-  { appid: 105600, name: "Terraria", owners: [0, 1, 5] },
+  { appid: 739630, name: "Phasmophobia", owners: [1, 2, 3, 4, 5] },
+  { appid: 1245620, name: "ELDEN RING", owners: [0] },
+  { appid: 105600, name: "Terraria", owners: [0, 3, 4] },
+  { appid: 945360, name: "Among Us", owners: [1, 2, 3] },
 ];
 
 function Shelf() {
@@ -123,7 +124,7 @@ function Shelf() {
       <ul
         className={`mt-9 flex gap-3 overflow-x-auto px-4 pb-3 sm:px-6 lg:px-8 ${BLEED}`}
         tabIndex={0}
-        aria-label="Example games and who owns them"
+        aria-label="Some of our family's games and who owns them"
       >
         {SHELF.map(({ appid, name, owners }) => (
           <li key={appid} className="w-[clamp(8.5rem,14vw,19rem)] shrink-0">

@@ -1,75 +1,76 @@
 import { SAMPLE_FAMILY } from "@/lib/sample-family";
 
-/** Game cases in public/sample-family/cases.webp, stacked in one picture so the page stays light. */
-const CASES = 48;
+/** How many cases are in public/sample-family/cases.webp, one under the other. */
+const CASES = 28;
+/** A case stands for about this many games, so the piles keep their real proportions. */
+const GAMES_PER_CASE = 9.2;
 
-interface Case {
-  art: number;
-  shift: number;
-  tilt: number;
-}
-
-/** A fixed shuffle: the server and the browser must draw the same piles. */
-const PILES: Case[][] = (() => {
-  let seed = 7;
-  const next = () => {
-    seed = (seed * 16807) % 2147483647;
-    return seed / 2147483647;
-  };
-  return SAMPLE_FAMILY.map(({ games }) => {
-    let last = -1;
-    return Array.from({ length: games }, () => {
-      let art = Math.floor(next() * CASES);
-      if (art === last) art = (art + 1) % CASES;
-      last = art;
-      return {
-        art,
-        shift: Math.round((next() - 0.5) * 70) / 10,
-        tilt: Math.round((next() - 0.5) * 7) / 10,
-      };
-    });
-  });
+/** Every case is a game that person really owns. The picture holds them in the family's order. */
+const PILES = (() => {
+  let art = 0;
+  return SAMPLE_FAMILY.map(({ games }) =>
+    Array.from({ length: Math.round(games / GAMES_PER_CASE) }, () => art++)
+  );
 })();
+
+/** How crooked a case lies: percent sideways, degrees. */
+const LIE = [
+  [2, -0.7],
+  [-2.5, 0.5],
+  [1, 0.9],
+  [-1.5, -0.4],
+  [3, 0.3],
+  [-0.5, -1],
+  [1.5, 0.6],
+];
 
 /** Everyone's games as a pile of cases. The tallest pile is the one carrying the family. */
 export function GamePiles() {
   return (
     <ol
-      aria-label="An example family, by games added"
-      className="flex items-end gap-[1.6vw] max-md:gap-1.5"
+      aria-label="Our own family, by games they can share"
+      className="flex items-end gap-[1.6vw] max-md:gap-3"
     >
       {SAMPLE_FAMILY.map(({ name, games, avatar }, i) => (
         <li
           key={name}
-          className="sft-pile-up min-w-0 flex-1"
-          style={{ animationDelay: `${(SAMPLE_FAMILY.length - 1 - i) * 45}ms` }}
+          // A phone has room for three: the one who carries, the runner-up and the slacker.
+          className={`min-w-0 flex-1 ${i > 1 && i < SAMPLE_FAMILY.length - 1 ? "max-md:hidden" : ""}`}
         >
-          <div className="mb-1.5 flex items-end gap-2.5 max-md:flex-col max-md:items-start max-md:gap-1">
+          <div className="mb-2.5 flex items-end gap-3">
             {/* eslint-disable-next-line @next/next/no-img-element */}
             <img
               src={avatar}
               alt=""
-              width={48}
-              height={48}
-              className="h-9 w-9 -rotate-3 border-2 border-[#f6f2f3] object-cover md:h-12 md:w-12"
+              width={56}
+              height={56}
+              className="h-11 w-11 shrink-0 -rotate-3 border-2 border-[#f6f2f3] object-cover md:h-14 md:w-14 max-lg:hidden"
             />
-            <span className="sr-only">{name}</span>
-            <span className="font-display text-[clamp(2.1rem,4.4vw,5.5rem)] leading-[0.8] tabular-nums">
-              {games}
-              <span className="sr-only"> games</span>
+            <span className="min-w-0">
+              <span className="block whitespace-nowrap font-condensed text-lg font-bold leading-tight xl:text-xl">
+                {name}
+              </span>
+              <span className="block font-display text-[clamp(2.6rem,3.8vw,5rem)] leading-[0.8] tabular-nums">
+                {games}
+                <span className="sr-only"> games</span>
+              </span>
             </span>
           </div>
           <div aria-hidden="true">
-            {PILES[i].map((c, n) => (
-              <span
-                key={n}
-                className="sft-case"
-                style={{
-                  backgroundPosition: `0 ${((c.art / (CASES - 1)) * 100).toFixed(3)}%`,
-                  transform: `translateX(${c.shift}%) rotate(${c.tilt}deg)`,
-                }}
-              />
-            ))}
+            {PILES[i].map((art, n) => {
+              const [shift, tilt] = LIE[art % LIE.length];
+              return (
+                <span
+                  key={art}
+                  className="sft-case"
+                  style={{
+                    backgroundPosition: `0 ${((art / (CASES - 1)) * 100).toFixed(3)}%`,
+                    transform: `translateX(${shift}%) rotate(${tilt}deg)`,
+                    animationDelay: `${(PILES[i].length - 1 - n) * 40 + i * 25}ms`,
+                  }}
+                />
+              );
+            })}
           </div>
         </li>
       ))}
