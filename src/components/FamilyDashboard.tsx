@@ -38,6 +38,7 @@ import {
 } from "@/lib/start-screen";
 import { SeatListingCard } from "@/components/lfg/SeatListingCard";
 import { MemberConfirmationsCard } from "@/components/MemberConfirmationsCard";
+import { FamilySettings } from "@/components/FamilySettings";
 import { InboxBell } from "@/components/InboxBell";
 import { UnconfirmedSeatsNotice } from "@/components/UnconfirmedSeatsNotice";
 import { SwapSimulator } from "@/components/SwapSimulator";
@@ -1251,6 +1252,20 @@ export function FamilyDashboard({
           <RotateCcw className="h-4 w-4 text-bt-red" />
           Start new family
         </button>
+      )}
+
+      {activeSavedFamily && steamUser && (
+        <FamilySettings
+          key={activeSavedFamily.slug}
+          slug={activeSavedFamily.slug}
+          name={activeSavedFamily.name}
+          isOwner={isOwner}
+          onRenamed={(name) => {
+            const { slug } = activeSavedFamily;
+            setActiveSavedFamily((prev) => (prev?.slug === slug ? { ...prev, name } : prev));
+            setMyActiveFamily((prev) => (prev?.slug === slug ? { ...prev, name } : prev));
+          }}
+        />
       )}
 
       {/* LFG: owners can list open seats, or (full family) list to replace a member */}

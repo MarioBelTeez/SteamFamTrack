@@ -101,6 +101,19 @@ describe("filterRelevantItems", () => {
   });
 });
 
+describe("inboxDmText for the family page notice", () => {
+  it("gives the same day as the rule that opens the pages", async () => {
+    const { FAMILIES_OPEN_AT, FAMILIES_OPEN_DAY } = (await import(
+      `./family-page${".ts"}`
+    )) as typeof import("./family-page");
+    assert.ok(inboxDmText("family_public").includes(FAMILIES_OPEN_DAY));
+    assert.equal(
+      new Date(FAMILIES_OPEN_AT).toLocaleDateString("en-GB", { day: "numeric", month: "long", timeZone: "UTC" }),
+      FAMILIES_OPEN_DAY
+    );
+  });
+});
+
 describe("inboxDmText for a replacement notice", () => {
   it("is a generic pointer that never says what the notice is about", () => {
     const text = inboxDmText("replacement_notice");

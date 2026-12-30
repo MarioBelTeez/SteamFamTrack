@@ -8,6 +8,7 @@ import {
   type MatchGainSummary,
 } from "./inbox";
 import type { OpenSeat } from "./lfg";
+import { familyPageState, type FamilyPageChoice } from "./family-page";
 import { lookupAppInfo, type AppInfo } from "./lfg-games";
 import type { Side } from "./lfg-match";
 
@@ -301,6 +302,47 @@ export async function listInboxItems(
         state: item.state,
         createdAt: item.createdAt,
         family: { id: item.familyId, name: names.get(item.familyId) ?? "" },
+      });
+    }
+  }
+
+  const pageItems = rows.filter((r) => r.type === "family_public");
+  if (pageItems.length > 0) {
+    const ids = pageItems.map((r) => r.refId);
+    const [familiesRes, hiddenRes] = await Promise.all([
+      db.from("families").select("id, name, slug, owner_steam_id64, page").in("id", ids),
+      db.from("leaderboard_hidden").select("subject_id").eq("kind", "family").in("subject_id", ids),
+    ]);
+    if (familiesRes.error) fail("load inbox family pages", familiesRes.error.message);
+    if (hiddenRes.error) fail("load inbox hidden families", hiddenRes.error.message);
+    const hidden = new Set((hiddenRes.data ?? []).map((h) => String(h.subject_id)));
+    const byId = new Map((familiesRes.data ?? []).map((f) => [String(f.id), f]));
+    for (const item of pageItems) {
+      const family = byId.get(item.refId);
+      const page = family
+        ? familyPageState({
+            owned: Boolean(family.owner_steam_id64),
+            choice: family.page as FamilyPageChoice,
+            hidden: hidden.has(item.refId),
+          })
+        : "private";
+      // Deleted, or its owner already keeps it private: nothing left to tell.
+      if (!family || page === "private") {
+        staleIds.push(item.id);
+        continue;
+      }
+      views.push({
+        id: item.id,
+        type: "family_public",
+        state: item.state,
+        createdAt: item.createdAt,
+        family: {
+          id: item.refId,
+          name: String(family.name ?? ""),
+          slug: String(family.slug),
+          isOwner: family.owner_steam_id64 === steamId64,
+          isOpen: page === "open",
+        },
       });
     }
   }

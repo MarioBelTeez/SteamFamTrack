@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { ArrowLeft, Bell, Database, KeyRound, ShieldCheck, Trash2, Users } from "lucide-react";
+import { FAMILIES_OPEN_DAY } from "@/lib/family-page";
 
 export const metadata: Metadata = {
   title: "Privacy & Steam API Data Policy",
@@ -93,7 +94,7 @@ export default function PrivacyPage() {
                 When you explicitly save a family while signed in, we store the
                 family name, chosen pricing region, owner SteamID64, member
                 SteamID64s/display names/join dates, and recorded weekly/monthly
-                contribution snapshots. A family&apos;s page, member list, cart
+                contribution snapshots. A family&apos;s dashboard, cart, waitlist
                 and history are private to the owner and listed family/waitlist
                 members.
               </li>
@@ -109,10 +110,24 @@ export default function PrivacyPage() {
                 : for a player, their Steam name, picture, a link to their Steam
                 profile, number of games, library value, hours played and most
                 played game; for a family, its name, totals and most played
-                game. We never show who is in which family, and we can only
-                count libraries that are public on Steam. You can hide yourself,
-                and an owner can hide their family, on that page at any time.
-                Counts are deleted after 90 days.
+                game. We can only count libraries that are public on Steam. You
+                can hide yourself, and an owner can hide their family, on that
+                page at any time. Counts are deleted after 90 days.
+              </li>
+              <li>
+                <span className="font-semibold text-white">
+                  Public family pages:
+                </span>{" "}
+                From {FAMILIES_OPEN_DAY} 2027 anyone can open a saved family from
+                the leaderboards, or earlier if its owner opens it. The page
+                shows the family&apos;s name, the Steam names, pictures and
+                profile links of its members, what each member&apos;s games are
+                worth, and the games they share. It doesn&apos;t show the
+                waitlist, cart, purchases, history or names typed in by the
+                owner, and search engines are asked not to list it. The owner
+                can keep it private at any time in Manage family. If you hide
+                yourself from the leaderboards you are left out of your
+                family&apos;s page too. A family without an owner stays private.
               </li>
               <li>
                 <span className="font-semibold text-white">

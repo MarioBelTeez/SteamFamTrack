@@ -140,6 +140,11 @@ describe("parseInboxDmType", () => {
     assert.equal(parseInboxDmType("replacement_notice"), "replacement_notice");
   });
 
+  it("has the family page notice, which names no family", () => {
+    assert.equal(parseInboxDmType("family_public"), "family_public");
+    assert.match(buildInboxDm("family_public"), /keeps it private.*https:\/\/steamft\.com$/);
+  });
+
   it("accepts match_offer and match_revealed, and returns null for any other unknown type", () => {
     assert.equal(parseInboxDmType("match_offer"), "match_offer");
     assert.equal(parseInboxDmType("match_revealed"), "match_revealed");

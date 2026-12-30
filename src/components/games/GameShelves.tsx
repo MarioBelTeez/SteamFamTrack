@@ -87,13 +87,18 @@ export function GameCover({
   );
 }
 
-const ShelfItem = memo(function ShelfItem({
+/** What one box on a shelf needs to know about its game. */
+interface ShelfItemGame extends Pick<GameInfo, "appid" | "name" | "headerImage"> {
+  entry: Pick<CatalogEntry, "ownerIds" | "ownerNames">;
+}
+
+export const ShelfItem = memo(function ShelfItem({
   game,
   label,
   cover,
   faces,
 }: {
-  game: ShelfGame;
+  game: ShelfItemGame;
   label: string;
   cover: string;
   faces: Map<string, string>;

@@ -26,8 +26,15 @@ export interface BoardRow {
   value: number;
   hours: number;
   topGame: TopGame | null;
-  /** The Steam profile of a player. Null for a family: who is in it stays private. */
+  /** The Steam profile of a player, or the page of a family this visitor may open. */
   profileUrl: string | null;
+  /** The people in a family this visitor may open. Empty for players and closed families. */
+  faces: BoardFace[];
+}
+
+export interface BoardFace {
+  name: string;
+  avatarUrl: string;
 }
 
 export interface BoardEntry {
@@ -44,6 +51,7 @@ export interface BoardEntry {
   mine: boolean;
   topGame: TopGame | null;
   profileUrl: string | null;
+  faces: BoardFace[];
 }
 
 export interface Board {
@@ -130,6 +138,7 @@ export function buildBoard(
         mine: mine.has(id),
         topGame: row.topGame,
         profileUrl: row.profileUrl,
+        faces: row.faces,
       };
     })
     .filter((e) => e.mine || BOARD_METRICS.some((m) => e.rank[m] <= TOP))
@@ -227,7 +236,7 @@ export interface StoreArtItem {
   /** 0 is a game. Tools and software have other numbers. */
   type?: number;
   content_descriptorids?: number[];
-  assets?: { asset_url_format?: string; library_hero?: string };
+  assets?: { asset_url_format?: string; library_hero?: string; library_capsule?: string };
 }
 
 const ART_ROOT = "https://shared.fastly.steamstatic.com/store_item_assets/";

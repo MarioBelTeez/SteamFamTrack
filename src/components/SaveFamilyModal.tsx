@@ -4,6 +4,7 @@ import { useState } from "react";
 import { DiscordMark } from "@/components/DiscordMark";
 import { SteamSessionUser } from "@/components/MemberEditorModal";
 import { readAcquisitionSource } from "@/lib/attribution";
+import { FAMILIES_OPEN_DAY } from "@/lib/family-page";
 import {
   FamilyAnalysis,
   FamilyMemberInput,
@@ -123,7 +124,7 @@ export function SaveFamilyModal({
           {!steamUser ? (
             <div className="p-6 space-y-5">
               <div className="border-y border-r border-bt-red/35 border-l-4 border-l-bt-red bg-bt-red/10 px-4 py-3.5 text-xs text-bt-muted leading-relaxed">
-                Sign in with your Steam account to save this family privately.
+                Sign in with your Steam account to save this family.
                 Anyone in your 6 active slots or 6 waitlist slots will
                 automatically see it when they sign in with Steam.
               </div>
@@ -209,9 +210,12 @@ export function SaveFamilyModal({
               <div className="flex items-start gap-2.5 border border-bt-border border-l-2 border-l-bt-red bg-bt-elevated/80 px-3.5 py-3 text-xs text-bt-muted leading-relaxed">
                 <ShieldCheck className="h-4 w-4 text-bt-red shrink-0 mt-0.5" />
                 <span>
-                  Saved privately to your Steam account ({steamUser.personaName}
-                  ). Anyone in your 6 active slots or 6 waitlist slots
-                  automatically sees this family when they sign in with Steam.
+                  Saved to your Steam account ({steamUser.personaName}). Anyone
+                  in your 6 active slots or 6 waitlist slots automatically sees
+                  this family when they sign in with Steam. From{" "}
+                  {FAMILIES_OPEN_DAY} anyone can open it from the leaderboards
+                  and see its members and games. You can keep it private in
+                  Manage family.
                 </span>
               </div>
 

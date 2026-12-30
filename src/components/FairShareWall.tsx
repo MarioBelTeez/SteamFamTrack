@@ -43,11 +43,17 @@ export function MemberFace({
   );
 }
 
+type WallMember = Pick<
+  MemberContribution,
+  "memberId" | "name" | "avatarUrl" | "totalRawValue" | "sharePercent"
+>;
+
 interface FairShareWallProps {
-  members: MemberContribution[];
-  fairness: Map<string, FairnessMemberStatus>;
+  members: WallMember[];
+  fairness: ReadonlyMap<string, Pick<FairnessMemberStatus, "deltaFromAverageValue" | "isUpNext">>;
   average: number;
-  selectedId: string | null;
+  /** Leave it out when a click opens something instead of picking someone. */
+  selectedId?: string | null;
   onSelect: (memberId: string) => void;
   /** Money with no needless cents, for tight spots. */
   shortMoney: (value: number) => string;
@@ -124,7 +130,7 @@ function SlicePicture({
   framed,
   className,
 }: {
-  member: MemberContribution;
+  member: WallMember;
   cut: string;
   framed: boolean;
   className: string;
@@ -196,7 +202,7 @@ export function FairShareWall({
             key={member.memberId}
             type="button"
             onClick={() => onSelect(member.memberId)}
-            aria-pressed={picked}
+            aria-pressed={selectedId === undefined ? undefined : picked}
             className={`group flex min-w-[92px] cursor-pointer flex-col justify-start text-left [container-type:inline-size] ${focus}`}
             style={{ flex: `${Math.max(share, 0.1)} 1 0px` }}
           >
@@ -279,7 +285,7 @@ export function FairShareWall({
             key={member.memberId}
             type="button"
             onClick={() => onSelect(member.memberId)}
-            aria-pressed={picked}
+            aria-pressed={selectedId === undefined ? undefined : picked}
             className={`group relative block w-full cursor-pointer text-left ${
               index > 0 ? "-mt-2.5" : ""
             } ${focus}`}

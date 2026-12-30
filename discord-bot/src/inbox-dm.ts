@@ -10,7 +10,8 @@ export type InboxDmType =
   | "waitlist_added"
   | "replacement_notice"
   | "match_offer"
-  | "match_revealed";
+  | "match_revealed"
+  | "family_public";
 
 export interface PendingInboxDm {
   id: string;
@@ -53,6 +54,7 @@ const KNOWN_DM_TYPES: readonly InboxDmType[] = [
   "replacement_notice",
   "match_offer",
   "match_revealed",
+  "family_public",
 ];
 
 /** The DM type for a stored item type, or null when this bot has no message for it (so it is never sent the wrong one). */
@@ -62,6 +64,8 @@ export function parseInboxDmType(raw: unknown): InboxDmType | null {
 
 export function buildInboxDm(type: InboxDmType): string {
   switch (type) {
+    case "family_public":
+      return "Your Steam Family's page on SteamFT opens to everyone on 7 January, unless its owner keeps it private. Open the site to see it: https://steamft.com";
     case "waitlist_added":
       return "Someone added you to a Steam Family waitlist on SteamFT. Open the site to review it or remove yourself: https://steamft.com";
     case "replacement_notice":

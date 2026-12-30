@@ -1,7 +1,9 @@
 "use client";
 
+import Link from "next/link";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Bell, ExternalLink, Loader2 } from "lucide-react";
+import { FAMILIES_OPEN_DAY, familyPagePath } from "@/lib/family-page";
 import type { InboxItemView } from "@/lib/inbox";
 import { countryName } from "@/lib/lfg";
 
@@ -148,6 +150,31 @@ export function InboxBell({
     }
   };
 
+  const keepPrivate = async (item: Extract<InboxItemView, { type: "family_public" }>) => {
+    setBusy(`${item.id}:private`);
+    setError(null);
+    setNotice(null);
+    const failMsg = "Couldn't make it private. Try again.";
+    try {
+      const res = await fetch(`/api/families/${encodeURIComponent(item.family.slug)}/visibility`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ page: "private" }),
+      });
+      if (!res.ok) {
+        const data = await res.json().catch(() => null);
+        setError(data?.error ?? failMsg);
+        return;
+      }
+      setItems((prev) => prev.filter((i) => i.id !== item.id));
+      setNotice(`"${item.family.name}" stays private.`);
+    } catch {
+      setError(failMsg);
+    } finally {
+      setBusy(null);
+    }
+  };
+
   const respondToMatch = async (
     itemId: string,
     matchId: string,
@@ -262,6 +289,47 @@ export function InboxBell({
                       {busy === item.id && <Loader2 className="h-3.5 w-3.5 animate-spin" />}
                       Dismiss
                     </button>
+                  </>
+                )}
+
+                {item.type === "family_public" && (
+                  <>
+                    <p className="text-base">
+                      {item.family.isOpen ? "Anyone" : `From ${FAMILIES_OPEN_DAY} anyone`} can open &quot;
+                      {item.family.name}&quot; from the leaderboards and see its members and games.{" "}
+                      {item.family.isOwner
+                        ? "You can keep it private."
+                        : "The owner can keep it private, and you can hide yourself on the leaderboards."}
+                    </p>
+                    <div className="flex flex-wrap gap-2">
+                      <Link
+                        href={familyPagePath(item.family.slug)}
+                        className={btn}
+                        onClick={() => setOpen(false)}
+                      >
+                        See the page
+                      </Link>
+                      {item.family.isOwner && (
+                        <button
+                          type="button"
+                          className={btn}
+                          disabled={busy !== null}
+                          onClick={() => void keepPrivate(item)}
+                        >
+                          {busy === `${item.id}:private` && <Loader2 className="h-3.5 w-3.5 animate-spin" />}
+                          Keep it private
+                        </button>
+                      )}
+                      <button
+                        type="button"
+                        className={btn}
+                        disabled={busy !== null}
+                        onClick={() => void dismiss(item.id)}
+                      >
+                        {busy === item.id && <Loader2 className="h-3.5 w-3.5 animate-spin" />}
+                        Dismiss
+                      </button>
+                    </div>
                   </>
                 )}
 

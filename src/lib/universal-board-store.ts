@@ -1,6 +1,7 @@
 import { analyzeFamily } from "./analyzer";
 import type { SteamFamDb } from "./family-access";
 import type { BoardLoader } from "./board-libraries";
+import { familyPagePath, isFamilyPublic, type FamilyPageChoice } from "./family-page";
 import { parseSteamIdentifier, resolveSteamId64 } from "./steam";
 import type { FamilyMemberInput, MemberLibrary } from "./types";
 import {
@@ -8,6 +9,7 @@ import {
   copiedFamilies,
   mostPlayed,
   showableGames,
+  type BoardFace,
   type BoardKind,
   type BoardRow,
   type LeaderboardsPayload,
@@ -44,22 +46,28 @@ const round1 = (n: number) => Math.round(n * 10) / 10;
 /** How far down someone's most played list to look for a game that may be shown. */
 const TOP_TRIES = 8;
 
+/** What Steam's store says about up to 100 games. Throws when it doesn't answer. */
+export async function fetchStoreArt(appids: number[]): Promise<StoreArtItem[]> {
+  const input = {
+    ids: appids.map((appid) => ({ appid })),
+    context: { language: "english", country_code: "US", steam_realm: 1 },
+    data_request: { include_basic_info: true, include_assets: true },
+  };
+  const res = await fetch(
+    `https://api.steampowered.com/IStoreBrowseService/GetItems/v1/?input_json=${encodeURIComponent(JSON.stringify(input))}`,
+    { signal: AbortSignal.timeout(10_000) }
+  );
+  if (!res.ok) throw new Error(`Steam answered ${res.status}`);
+  const json = (await res.json()) as { response?: { store_items?: StoreArtItem[] } };
+  if (!Array.isArray(json.response?.store_items)) throw new Error("Steam sent no games");
+  return json.response.store_items;
+}
+
 /** Name and picture of these games. Empty when Steam's store doesn't answer: the next run asks again. */
 async function fetchShowable(appids: number[]): Promise<ReturnType<typeof showableGames>> {
   if (appids.length === 0) return new Map();
   try {
-    const input = {
-      ids: appids.map((appid) => ({ appid })),
-      context: { language: "english", country_code: "US", steam_realm: 1 },
-      data_request: { include_basic_info: true, include_assets: true },
-    };
-    const res = await fetch(
-      `https://api.steampowered.com/IStoreBrowseService/GetItems/v1/?input_json=${encodeURIComponent(JSON.stringify(input))}`,
-      { signal: AbortSignal.timeout(10_000) }
-    );
-    if (!res.ok) throw new Error(`Steam answered ${res.status}`);
-    const json = (await res.json()) as { response?: { store_items?: StoreArtItem[] } };
-    return showableGames(json.response?.store_items ?? []);
+    return showableGames(await fetchStoreArt(appids));
   } catch (err) {
     console.error("Leaderboard game pictures failed:", err);
     return new Map();
@@ -170,7 +178,7 @@ export async function forgetOldCounts(db: SteamFamDb): Promise<void> {
 const customLinks = new Map<string, string>();
 
 /** Older families saved some members by link only, without the Steam ID next to it. */
-async function steamIdOf(member: { steam_id64: string | null; steam_input: string | null }) {
+export async function steamIdOf(member: { steam_id64: string | null; steam_input: string | null }) {
   if (member.steam_id64) return member.steam_id64;
   const input = member.steam_input?.trim();
   if (!input) return null;
@@ -228,8 +236,15 @@ export async function readBoards(
         .order("subject_id")
         .range(from, to)
     ),
-    allRows<{ id: string; name: string; owner_steam_id64: string | null }>((from, to) =>
-      db.from("families").select("id, name, owner_steam_id64").order("id").range(from, to)
+    allRows<{
+      id: string;
+      slug: string;
+      name: string;
+      owner_steam_id64: string | null;
+      page?: FamilyPageChoice;
+    }>((from, to) =>
+      // Everything, so the boards still load before migration 022 is applied.
+      db.from("families").select("*").order("id").range(from, to)
     ),
     allRows<{ family_id: string; steam_id64: string | null; steam_input: string | null }>((from, to) =>
       db
@@ -248,7 +263,36 @@ export async function readBoards(
   const hidden = { player: new Set<string>(), family: new Set<string>() };
   for (const h of hiddenRows) hidden[h.kind].add(h.subject_id);
   const owned = viewer ? families.filter((f) => f.owner_steam_id64 === viewer) : [];
-  const names = new Map(families.map((f) => [f.id, f.name]));
+  const familyById = new Map(families.map((f) => [f.id, f]));
+  const myFamilies = new Set([
+    ...owned.map((f) => f.id),
+    ...(viewer ? members.filter((m) => m.steamId === viewer).map((m) => m.familyId) : []),
+  ]);
+  /** Strangers get no hint of who is in a family until its page is open to them. */
+  const mayOpen = new Set(
+    families
+      .filter(
+        (f) =>
+          myFamilies.has(f.id) ||
+          isFamilyPublic({
+            owned: Boolean(f.owner_steam_id64),
+            choice: f.page ?? null,
+            hidden: hidden.family.has(f.id),
+          })
+      )
+      .map((f) => f.id)
+  );
+  // Newest count first, so the first picture found is the latest.
+  const faceOf = new Map<string, BoardFace>();
+  for (const e of entries) {
+    if (e.kind === "player" && !hidden.player.has(e.subject_id) && !faceOf.has(e.subject_id)) {
+      faceOf.set(e.subject_id, { name: e.name, avatarUrl: e.avatar_url });
+    }
+  }
+  const facesOf = (familyId: string) =>
+    [...new Set(members.filter((m) => m.familyId === familyId).map((m) => m.steamId))].flatMap(
+      (id) => (id && faceOf.get(id)) || []
+    );
   const copies = copiedFamilies(
     families.map((f) => ({ id: f.id, owned: Boolean(f.owner_steam_id64) })),
     members
@@ -261,7 +305,7 @@ export async function readBoards(
         subjectId: e.subject_id,
         week: e.week,
         // A family that was renamed shows its new name at once.
-        name: (kind === "family" && names.get(e.subject_id)) || e.name,
+        name: (kind === "family" && familyById.get(e.subject_id)?.name) || e.name,
         avatarUrl: e.avatar_url,
         games: Number(e.games),
         value: Number(e.value),
@@ -270,7 +314,13 @@ export async function readBoards(
           e.top_name && e.top_image
             ? { name: e.top_name, image: e.top_image, hours: Number(e.top_hours) }
             : null,
-        profileUrl: kind === "player" ? `https://steamcommunity.com/profiles/${e.subject_id}` : null,
+        profileUrl:
+          kind === "player"
+            ? `https://steamcommunity.com/profiles/${e.subject_id}`
+            : mayOpen.has(e.subject_id)
+              ? familyPagePath(familyById.get(e.subject_id)?.slug ?? "")
+              : null,
+        faces: kind === "family" && mayOpen.has(e.subject_id) ? facesOf(e.subject_id) : [],
       }));
 
   return {
@@ -283,10 +333,7 @@ export async function readBoards(
     families: buildBoard(rowsOf("family"), {
       known: new Set(families.map((f) => f.id).filter((id) => !copies.has(id))),
       hidden: hidden.family,
-      mine: new Set([
-        ...owned.map((f) => f.id),
-        ...(viewer ? members.filter((m) => m.steamId === viewer).map((m) => m.familyId) : []),
-      ]),
+      mine: myFamilies,
     }),
     me: {
       signedIn: Boolean(viewer),

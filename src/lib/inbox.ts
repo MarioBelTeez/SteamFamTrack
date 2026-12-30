@@ -9,7 +9,8 @@ export type InboxItemType =
   | "waitlist_added"
   | "replacement_notice"
   | "match_offer"
-  | "match_revealed";
+  | "match_revealed"
+  | "family_public";
 export type InboxState = "new" | "seen" | "done";
 
 export interface MatchGainSummary {
@@ -24,6 +25,13 @@ export type InboxItemView =
       state: InboxState;
       createdAt: string;
       family: { id: string; name: string };
+    }
+  | {
+      id: string;
+      type: "family_public";
+      state: InboxState;
+      createdAt: string;
+      family: { id: string; name: string; slug: string; isOwner: boolean; isOpen: boolean };
     }
   | {
       id: string;
@@ -105,6 +113,8 @@ export function filterRelevantItems<T extends { familyId: string }>(
 /** Generic on purpose: no family name, owner or library data in a DM. */
 export function inboxDmText(type: InboxItemType): string {
   switch (type) {
+    case "family_public":
+      return "Your Steam Family's page on SteamFT opens to everyone on 7 January, unless its owner keeps it private. Open the site to see it: https://steamft.com";
     case "waitlist_added":
       return "Someone added you to a Steam Family waitlist on SteamFT. Open the site to review it or remove yourself: https://steamft.com";
     case "replacement_notice":

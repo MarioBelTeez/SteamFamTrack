@@ -1,3 +1,4 @@
+import Link from "next/link";
 import type { ReactNode } from "react";
 import { MemberFace } from "@/components/FairShareWall";
 import {
@@ -19,7 +20,7 @@ const topGameText = (e: BoardEntry) =>
     ? `${Math.round(e.topGame.hours).toLocaleString("en-US")} hours in ${e.topGame.name}`
     : "";
 
-/** Opens the player's Steam profile. A family has no public page, so it is not a link. */
+/** Opens the player's Steam profile, or the family's page. A closed family is not a link. */
 function ProfileLink({
   entry,
   className,
@@ -29,6 +30,14 @@ function ProfileLink({
   className: string;
   children: ReactNode;
 }) {
+  if (entry.profileUrl?.startsWith("/")) {
+    return (
+      <Link href={entry.profileUrl} prefetch={false} className={`group ${className} ${FOCUS}`}>
+        {children}
+        <span className="sr-only">Open the family&apos;s page</span>
+      </Link>
+    );
+  }
   return entry.profileUrl ? (
     <a
       href={entry.profileUrl}
@@ -42,6 +51,18 @@ function ProfileLink({
   ) : (
     <div className={className}>{children}</div>
   );
+}
+
+/** Everyone in a family, side by side. */
+function Faces({ entry, className, size }: { entry: BoardEntry; className?: string; size: string }) {
+  return entry.faces.length > 0 ? (
+    <span className={`flex gap-1 ${className ?? ""}`}>
+      <span className="sr-only">With {entry.faces.map((f) => f.name).join(", ")}</span>
+      {entry.faces.map((f, i) => (
+        <MemberFace key={i} name={f.name} avatarUrl={f.avatarUrl} className={size} />
+      ))}
+    </span>
+  ) : null;
 }
 
 function GameArt({ entry, eager, className }: { entry: BoardEntry; eager?: boolean; className: string }) {
@@ -92,6 +113,11 @@ function Fighter({
           {game && (
             <span className="block font-condensed text-lg font-bold leading-tight lg:text-xl">{game}</span>
           )}
+          <Faces
+            entry={entry}
+            size="h-9 w-9 lg:h-14 lg:w-14"
+            className={`mb-2 mt-2 lg:mb-0 lg:mt-3 ${champion ? "" : "justify-end"}`}
+          />
         </span>
       </span>
       <span
@@ -205,12 +231,18 @@ export function Strip({
                   {note && ` (${note})`}
                 </span>
                 {game && (
-                  <span className="block truncate font-condensed text-base font-bold leading-tight lg:text-lg">
+                  <span
+                    className={`block truncate font-condensed text-base font-bold leading-tight lg:text-lg ${
+                      entry.faces.length > 0 ? "max-lg:hidden" : ""
+                    }`}
+                  >
                     <span className="lg:hidden">{entry.topGame?.name}</span>
                     <span className="max-lg:hidden">{game}</span>
                   </span>
                 )}
+                <Faces entry={entry} size="h-7 w-7" className="mt-1 lg:hidden" />
               </span>
+              <Faces entry={entry} size="h-12 w-12" className="shrink-0 max-lg:hidden" />
               <span className="shrink-0 font-display text-3xl leading-none tabular-nums lg:text-5xl">
                 {boardNumber(entry[metric], metric)}
               </span>

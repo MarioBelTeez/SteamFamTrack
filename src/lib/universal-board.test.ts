@@ -16,6 +16,7 @@ const row = (subjectId: string, week: string, value: number, games = value, hour
   hours,
   topGame: null,
   profileUrl: null,
+  faces: [],
 });
 const all = (...ids: string[]) => new Set(ids);
 const none = new Set<string>();
