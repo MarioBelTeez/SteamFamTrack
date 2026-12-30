@@ -265,6 +265,8 @@ export function FamilyDashboard({
   const [isDiscordActivity, setIsDiscordActivity] = useState(false);
   // Two-door start screen: null until the visitor picks "track"; meLoaded guards against a flash for returning users.
   const [startChoice, setStartChoice] = useState<"track" | null>(null);
+  /** Profile links pasted on the start screen, handed to the setup page. */
+  const [startLinks, setStartLinks] = useState("");
   const [meLoaded, setMeLoaded] = useState(false);
   const [discordActivityLoading, setDiscordActivityLoading] = useState(false);
   const isPhone = useIsPhone();
@@ -568,8 +570,15 @@ export function FamilyDashboard({
   );
 
   useEffect(() => {
-    if (new URLSearchParams(window.location.search).get("start") === "track") {
-      queueMicrotask(() => setStartChoice("track"));
+    const startParams = new URLSearchParams(window.location.search);
+    if (startParams.get("start") === "track") {
+      // Only there when the start screen's form was sent before the page's script had loaded.
+      const links = startParams.get("profile");
+      if (links !== null) window.history.replaceState(null, "", "/?start=track");
+      queueMicrotask(() => {
+        if (links !== null) setStartLinks(links);
+        setStartChoice("track");
+      });
     }
   }, []);
 
@@ -753,9 +762,11 @@ export function FamilyDashboard({
     }
   };
 
-  const handleStartTrack = () => {
+  const handleStartTrack = (links: string) => {
+    setStartLinks(links);
     setStartChoice("track");
     window.history.replaceState(null, "", "/?start=track");
+    window.scrollTo({ top: 0 });
   };
 
   const hasSavedFamilies = Boolean(myActiveFamily) || waitlistedFamilies.length > 0;
@@ -1586,6 +1597,7 @@ export function FamilyDashboard({
           </>
         ) : !hasActiveRoster && startChoice === "track" && !hasSavedFamilies ? (
           <FamilySetup
+            initialLinks={startLinks}
             region={region}
             onRegionChange={(nextRegion) => {
               setRegion(nextRegion);

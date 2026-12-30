@@ -22,6 +22,8 @@ interface Friend {
 }
 
 interface FamilySetupProps {
+  /** Links pasted on the home page, added right away. */
+  initialLinks?: string;
   region: SteamRegion;
   onRegionChange: (region: SteamRegion) => void;
   hasApiKey: boolean;
@@ -173,6 +175,7 @@ function Seat({
 
 /** The first-time page: one box for links, friends to tap, and one button to the board. */
 export function FamilySetup({
+  initialLinks = "",
   region,
   onRegionChange,
   hasApiKey,
@@ -316,6 +319,17 @@ export function FamilySetup({
       add([{ input: signedInId, steamId64: signedInId, name: signedInName, avatarUrl: signedInAvatar }]);
     });
   }, [signedInId, signedInName, signedInAvatar, hasApiKey, add]);
+
+  const startedRef = useRef(false);
+  useEffect(() => {
+    if (!hasApiKey) return;
+    queueMicrotask(() => {
+      const links = parseProfiles(initialLinks);
+      if (startedRef.current || links.length === 0) return;
+      startedRef.current = true;
+      add(links.map((input) => ({ input })));
+    });
+  }, [initialLinks, hasApiKey, add]);
 
   const submit = (e: FormEvent) => {
     e.preventDefault();

@@ -1,492 +1,284 @@
 "use client";
 
 import Link from "next/link";
-import { useEffect, useState, type ReactNode } from "react";
-import { ArrowRight, Sparkles } from "lucide-react";
+import { useEffect, useState, type FormEvent } from "react";
+import { GamePiles } from "@/components/home/GamePiles";
+import { WheelTeaser } from "@/components/home/WheelTeaser";
 import { SteamFamilyFaq } from "@/components/SteamFamilyFaq";
-import { SAMPLE_FAMILY, barTone, type BarTone } from "@/lib/sample-family";
+import { Strip } from "@/components/universal/TitleFight";
 import { DISCORD_BOT_INSTALL_URL } from "@/lib/community-links";
 import { homeStatItems, type HomeStats, type LfgTeaser } from "@/lib/home-stats";
 import { countryName } from "@/lib/lfg";
+import { SAMPLE_FAMILY } from "@/lib/sample-family";
+import type { LeaderboardsPayload } from "@/lib/universal-board";
 
-// Every bar gets room for its avatar (a share of the column width) plus the
-// count line, then grows by its game count on top of that, so avatars never
-// spill out of short bars on wide screens.
-const BAR_EXTRA_MAX_PX = 140;
-const BAR_BASE_REM = 2.75;
+const FOCUS =
+  "focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-bt-red";
+const LINK = `inline-flex min-h-11 items-center font-condensed text-2xl font-bold text-white underline decoration-bt-red decoration-[3px] underline-offset-[6px] hover:text-bt-red ${FOCUS}`;
+const TITLE =
+  "origin-left -rotate-2 text-balance font-display text-[clamp(3.25rem,7vw,8.5rem)] leading-[0.88] text-white";
+/** Edge to edge, also on screens wider than the page. */
+const BLEED = "mx-[calc(50%_-_50vw)] w-screen";
 
-const TONES: Record<
-  BarTone,
-  { bar: string; ink: string; name: string; avatar: number }
-> = {
-  mvp: { bar: "#E8B923", ink: "#1A1204", name: "#F5C518", avatar: 78 },
-  mid: {
-    bar: "rgb(var(--bt-accent-rgb))",
-    ink: "#FFFFFF",
-    name: "#A9C1DC",
-    avatar: 78,
-  },
-  slack: { bar: "#E0283F", ink: "#FFFFFF", name: "#FF5A6E", avatar: 70 },
-};
-
-function SlackerChart() {
-  const max = SAMPLE_FAMILY[0].games;
-  const count = SAMPLE_FAMILY.length;
-  const totalGames = SAMPLE_FAMILY.reduce((sum, { games }) => sum + games, 0);
-  const mvpShare = Math.round((SAMPLE_FAMILY[0].games / totalGames) * 100);
-  const slackerShare = Math.round((SAMPLE_FAMILY[count - 1].games / totalGames) * 100);
-  return (
-    <div
-      className="relative max-w-xl lg:max-w-2xl w-full mx-auto lg:mx-0 lg:justify-self-end mt-6 lg:my-0"
-      aria-hidden="true"
-    >
-      <div className="p5-frame bg-bt-border rotate-1">
-      <div className="bg-bt-surface px-4 sm:px-6 pt-5 pb-4">
-        <div className="font-condensed text-base sm:text-lg font-bold uppercase tracking-[0.15em] text-white text-center">
-          Games added to the family
-        </div>
-        <div className="mx-auto mt-2 h-1 w-full bg-[#25486E]" />
-        <div className="mt-8 grid grid-cols-6 items-end gap-1.5 sm:gap-2.5">
-          {SAMPLE_FAMILY.map(({ name, games, avatar }, i) => {
-            const tone = barTone(i, count);
-            const style = TONES[tone];
-            const label =
-              tone === "mvp" ? "MVP" : i === count - 1 ? "bro..." : null;
-            const extra = Math.round((games / max) * BAR_EXTRA_MAX_PX);
-            const height = `calc(${style.avatar}cqw + ${BAR_BASE_REM}rem + ${extra}px)`;
-            return (
-              <div
-                key={name}
-                className="flex flex-col items-center min-w-0 [container-type:inline-size]"
-              >
-                {label ? (
-                  <span
-                    className="sft-pop mb-1 font-condensed text-base sm:text-xl font-bold whitespace-nowrap"
-                    style={{
-                      color: style.name,
-                      animationDelay: tone === "mvp" ? "700ms" : "1100ms",
-                    }}
-                  >
-                    {label}
-                  </span>
-                ) : null}
-                <div
-                  className="sft-bar-grow flex w-full flex-col items-center justify-between gap-1 pt-1 pb-2 font-condensed text-sm sm:text-lg font-bold"
-                  style={{
-                    height,
-                    color: style.ink,
-                    background: style.bar,
-                    animationDelay: `${i * 90}ms`,
-                  }}
-                >
-                  <span>{games}</span>
-                  <div className="relative" style={{ width: `${style.avatar}%` }}>
-                    {/* eslint-disable-next-line @next/next/no-img-element */}
-                    <img
-                      src={avatar}
-                      alt=""
-                      width={184}
-                      height={184}
-                      loading="lazy"
-                      className="block aspect-square w-full h-auto border-2 border-[#0B1320] object-cover"
-                    />
-                    {i === count - 1 ? <TargetLock /> : null}
-                  </div>
-                </div>
-                <div
-                  className={`mt-1.5 max-w-full truncate font-condensed text-xs sm:text-sm ${
-                    tone === "mid" ? "" : "font-bold"
-                  }`}
-                  style={{ color: style.name }}
-                >
-                  {name}
-                </div>
-              </div>
-            );
-          })}
-        </div>
-        <p className="mt-3 text-center text-[11px] text-bt-dim">
-          Sample: the Abou Ali family. Paste yours, no sign-in needed.
-        </p>
-      </div>
-      </div>
-      <Sticker
-        className="-left-2 -top-5 sm:-left-4 -rotate-[7deg]"
-        tone="bg-[#E8B923] text-[#1A1204]"
-        delay={1300}
-      >
-        <span className="text-lg sm:text-xl">MVP carries {mvpShare}%</span>
-      </Sticker>
-      <Sticker
-        className="-right-2 -top-5 sm:-right-4 rotate-[7deg]"
-        tone="bg-[#E0283F] text-[#FFFFFF]"
-        delay={1500}
-      >
-        <span className="text-lg sm:text-xl">Slacker carries {slackerShare}%</span>
-      </Sticker>
-    </div>
-  );
-}
-
-// Same target-lock crosshair as the dashboard's "Up next to buy" avatar,
-// in white so it reads on the red slacker bar.
-function TargetLock() {
-  const corner = "pointer-events-none absolute h-2 w-2 sm:h-2.5 sm:w-2.5 border-white";
-  return (
-    <>
-      <span className={`${corner} -top-1 -left-1 border-t-2 border-l-2`} />
-      <span className={`${corner} -top-1 -right-1 border-t-2 border-r-2`} />
-      <span className={`${corner} -bottom-1 -left-1 border-b-2 border-l-2`} />
-      <span className={`${corner} -bottom-1 -right-1 border-b-2 border-r-2`} />
-      <svg
-        viewBox="0 0 112 112"
-        className="sft-pop-lock pointer-events-none absolute inset-0 h-full w-full text-white drop-shadow-[0_0_3px_rgba(11,19,32,0.9)]"
-        fill="none"
-      >
-        <circle cx="56" cy="56" r="38" stroke="currentColor" strokeWidth="3" strokeDasharray="10 7" opacity="0.95" />
-        <circle cx="56" cy="56" r="12" stroke="currentColor" strokeWidth="3" />
-        <line x1="56" y1="4" x2="56" y2="26" stroke="currentColor" strokeWidth="3.5" />
-        <line x1="56" y1="86" x2="56" y2="108" stroke="currentColor" strokeWidth="3.5" />
-        <line x1="4" y1="56" x2="26" y2="56" stroke="currentColor" strokeWidth="3.5" />
-        <line x1="86" y1="56" x2="108" y2="56" stroke="currentColor" strokeWidth="3.5" />
-      </svg>
-    </>
-  );
-}
-
-function Sticker({
-  className,
-  tone,
-  delay,
-  children,
-}: {
-  className: string;
-  tone: string;
-  delay: number;
-  children: ReactNode;
-}) {
-  return (
-    <div className={`pointer-events-none absolute z-10 ${className}`}>
-      <div
-        className={`sft-stamp px-3 pt-1.5 pb-1 font-display uppercase leading-none tracking-wide shadow-[5px_5px_0_#0B1320] ${tone}`}
-        style={{ animationDelay: `${delay}ms` }}
-      >
-        {children}
-      </div>
-    </div>
-  );
-}
-
-// The shareable features first: they are what people screenshot and send.
-const FEATURES: { title: string; detail: string; href?: string; cta?: string }[] = [
-  {
-    title: "Spin for who buys next",
-    detail:
-      "Put sale games in a cart and spin the wheel. Fair mode gives better odds to whoever has added the least.",
-  },
-  {
-    title: "Spin it live in Discord",
-    detail:
-      "Open SteamFT as a Discord Activity in a voice call and the whole family watches the same wheel land.",
-  },
-  {
-    title: "Family Wrapped 2026",
-    detail:
-      "Your family's year on one shareable card: who carried, what you played together, money saved on duplicates.",
-    href: "/wrapped",
-    cta: "Make yours, no login",
-  },
-  {
-    title: "See who's carrying",
-    detail:
-      "Every member's share of the family library, valued at real store prices.",
-  },
-  {
-    title: "Find who owns what",
-    detail: "One searchable list of every game your family can share.",
-  },
-  {
-    title: "Know when seats free up",
-    detail: "Steam locks a seat for a year. See exactly when each one opens.",
-  },
-];
-
-function useHomeStats(): HomeStats | null {
-  const [stats, setStats] = useState<HomeStats | null>(null);
+function useJson<T>(url: string): T | null {
+  const [data, setData] = useState<T | null>(null);
   useEffect(() => {
     let alive = true;
-    fetch("/api/stats/home")
-      .then((res) => (res.ok ? (res.json() as Promise<HomeStats>) : null))
-      .then((data) => {
-        if (alive && data) setStats(data);
+    fetch(url)
+      .then((res) => (res.ok ? (res.json() as Promise<T>) : null))
+      .then((body) => {
+        if (alive && body) setData(body);
       })
       .catch(() => {});
     return () => {
       alive = false;
     };
-  }, []);
-  return stats;
+  }, [url]);
+  return data;
 }
 
-const formatCount = (n: number) => n.toLocaleString("en-US");
-
-function StatsStrip({ stats }: { stats: HomeStats | null }) {
-  const items = homeStatItems(stats, countryName);
+function Hero({ signedIn, onTrack }: { signedIn: boolean; onTrack: (links: string) => void }) {
+  const submit = (e: FormEvent<HTMLFormElement>) => {
+    e.preventDefault();
+    onTrack(String(new FormData(e.currentTarget).get("profile") ?? ""));
+  };
   return (
-    <div className="min-h-[5.5rem] mt-2 mb-4 flex flex-wrap items-center justify-center gap-x-12 gap-y-4">
-      {items.map(({ value, label }, i) => (
-        <div
-          key={label}
-          className={`flex flex-col items-center ${i % 2 ? "rotate-2" : "-rotate-2"}`}
+    <section
+      className={`sft-piles relative isolate -mt-6 overflow-hidden bg-[var(--bt-red)] text-[var(--bt-on-accent)] lg:-mt-8 ${BLEED}`}
+    >
+      <span className="absolute inset-0 -z-10 bg-[#08060a] [clip-path:polygon(0_90%,100%_80%,100%_100%,0_100%)]" />
+      <div className="relative z-10 px-4 pt-7 sm:px-6 md:absolute md:right-0 md:top-0 md:pt-[5svh] lg:px-8">
+        <h1 className="origin-top-right -rotate-3 font-display text-[clamp(3.9rem,19.5vw,7rem)] leading-[0.86] md:text-right md:text-[min(8.4vw,16svh)]">
+          <span className="block">Who&apos;s carrying</span>{" "}
+          <span className="block">your Steam family?</span>
+        </h1>
+        {/* A plain form, so it also works before the page's script has loaded. */}
+        <form
+          action="/"
+          onSubmit={submit}
+          className="mt-6 flex h-16 -rotate-1 shadow-[7px_7px_0_#08060a] md:ml-auto md:mt-[3.5svh] md:w-[min(42vw,46rem)]"
         >
-          <span
-            className="font-display text-5xl sm:text-6xl leading-none text-white"
-            style={{ textShadow: "4px 4px 0 rgb(var(--bt-accent-rgb))" }}
+          <input type="hidden" name="start" value="track" />
+          <input
+            type="text"
+            name="profile"
+            aria-label="Your Steam profile link"
+            placeholder="Your Steam link"
+            autoComplete="off"
+            autoCapitalize="none"
+            spellCheck={false}
+            className="min-w-0 flex-1 bg-[#f6f2f3] px-4 text-base text-[#08060a] placeholder:text-[#5a4d52] focus:outline-4 focus:-outline-offset-4 focus:outline-[#08060a] md:px-5 md:text-lg"
+          />
+          <button
+            type="submit"
+            className="shrink-0 cursor-pointer bg-[#08060a] px-4 font-condensed text-xl font-bold text-[#f6f2f3] transition-colors hover:bg-[#2a2024] focus-visible:outline-4 focus-visible:-outline-offset-8 focus-visible:outline-[#f6f2f3] md:px-7 md:text-2xl"
           >
-            {formatCount(value)}
-          </span>
-          <span className="mt-1 font-condensed text-xs sm:text-sm font-bold uppercase tracking-[0.18em] text-bt-muted">
-            {label}
-          </span>
-        </div>
-      ))}
-    </div>
+            Show my family
+          </button>
+        </form>
+        <p className="mt-4 text-base font-semibold md:ml-auto md:max-w-[42vw] md:text-right xl:text-lg">
+          Free, nothing to install.
+          {!signedIn && (
+            <>
+              {" "}
+              Or sign in with{" "}
+              <a href="/api/auth/steam?returnTo=%2F" className="underline underline-offset-4">
+                Steam
+              </a>{" "}
+              or{" "}
+              <a href="/api/auth/discord?returnTo=%2F" className="underline underline-offset-4">
+                Discord
+              </a>
+              .
+            </>
+          )}
+        </p>
+      </div>
+      <div className="px-4 pb-5 max-md:mt-6 sm:px-6 md:absolute md:inset-x-0 md:bottom-0 lg:px-8">
+        <GamePiles />
+      </div>
+    </section>
+  );
+}
+
+const SHELF: { appid: number; name: string; owners: number[] }[] = [
+  { appid: 1086940, name: "Baldur's Gate 3", owners: [0, 3] },
+  { appid: 1145360, name: "Hades", owners: [1] },
+  { appid: 292030, name: "The Witcher 3", owners: [0, 2, 4] },
+  { appid: 413150, name: "Stardew Valley", owners: [3, 5] },
+  { appid: 268910, name: "Cuphead", owners: [2] },
+  { appid: 367520, name: "Hollow Knight", owners: [1, 4] },
+  { appid: 782330, name: "DOOM Eternal", owners: [0] },
+  { appid: 105600, name: "Terraria", owners: [0, 1, 5] },
+];
+
+function Shelf() {
+  return (
+    <section className="pt-20 lg:pt-28">
+      <h2 className={TITLE}>Six libraries, one shelf</h2>
+      <p className="mt-6 max-w-[52ch] text-lg text-bt-muted">
+        Search every game your family can share and see who owns it. We also show when each locked
+        seat opens again, since Steam holds one for a year.
+      </p>
+      <ul
+        className={`mt-9 flex gap-3 overflow-x-auto px-4 pb-3 sm:px-6 lg:px-8 ${BLEED}`}
+        tabIndex={0}
+        aria-label="Example games and who owns them"
+      >
+        {SHELF.map(({ appid, name, owners }) => (
+          <li key={appid} className="w-[clamp(8.5rem,14vw,19rem)] shrink-0">
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            <img
+              src={`https://shared.fastly.steamstatic.com/store_item_assets/steam/apps/${appid}/library_600x900.jpg`}
+              alt={name}
+              width={300}
+              height={450}
+              loading="lazy"
+              className="aspect-[2/3] w-full object-cover"
+            />
+            <span className="mt-2 flex gap-1">
+              <span className="sr-only">Owned by</span>
+              {owners.map((o) => (
+                // eslint-disable-next-line @next/next/no-img-element
+                <img
+                  key={o}
+                  src={SAMPLE_FAMILY[o].avatar}
+                  alt={SAMPLE_FAMILY[o].name}
+                  width={36}
+                  height={36}
+                  loading="lazy"
+                  className="h-9 w-9 object-cover"
+                />
+              ))}
+            </span>
+          </li>
+        ))}
+      </ul>
+    </section>
+  );
+}
+
+/** The real top three families, once there are enough of them to compare. */
+function Rivals() {
+  const boards = useJson<LeaderboardsPayload>("/api/leaderboards");
+  const top = boards?.ready ? boards.families.entries.slice(0, 3) : [];
+  return (
+    <section className="pt-20 lg:pt-28">
+      <h2 className={TITLE}>Then beat the other families</h2>
+      {top.length === 3 && (
+        <ol className="mt-9 space-y-2.5">
+          {top.map((entry) => (
+            <Strip
+              key={entry.key}
+              entry={entry}
+              metric="value"
+              width={top[0].value > 0 ? Math.max(40, (entry.value / top[0].value) * 100) : 100}
+              mineLabel="yours"
+            />
+          ))}
+        </ol>
+      )}
+      <div className="mt-6 flex flex-wrap gap-x-10 gap-y-2">
+        <Link href="/leaderboards" className={LINK}>
+          See the leaderboards
+        </Link>
+        <Link href="/wrapped" className={LINK}>
+          Make your family&apos;s 2026 Wrapped
+        </Link>
+      </div>
+    </section>
   );
 }
 
 const SEEKING_LABEL: Record<string, string> = {
-  join_family: "Wants to join a family",
-  start_family: "Wants to start a family",
-  either: "Join or start a family",
+  join_family: "wants to join a family",
+  start_family: "wants to start a family",
+  either: "wants to join or start",
 };
 
 function teaserText(t: LfgTeaser): string {
   if (t.kind === "family") {
     const seats = t.openSeats ?? 0;
-    return `Family with ${seats} open seat${seats === 1 ? "" : "s"}`;
+    return `family with ${seats} open seat${seats === 1 ? "" : "s"}`;
   }
-  return SEEKING_LABEL[t.seeking ?? ""] ?? "Looking for a family";
+  return SEEKING_LABEL[t.seeking ?? ""] ?? "looking for a family";
 }
 
-function LfgTeasers({ teasers }: { teasers: LfgTeaser[] }) {
-  if (teasers.length === 0) return null;
+function FindFamily() {
+  const stats = useJson<HomeStats>("/api/stats/home");
+  const numbers = homeStatItems(stats, countryName)
+    .map(({ value, label }) => `${value.toLocaleString("en-US")} ${label}`)
+    .join(", ");
   return (
-    <div className="max-w-md space-y-2">
-      <div className="font-condensed text-xs font-bold uppercase tracking-[0.18em] text-bt-muted">
-        Looking for a family right now
-      </div>
-      {teasers.map((t, i) => (
-        <Link
-          key={i}
-          href="/lfg"
-          className="flex items-center gap-3 border border-bt-border bg-bt-surface/85 px-3 py-2 transition-colors hover:border-bt-red focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-bt-red"
-        >
-          <span className="bg-bt-red px-1.5 py-0.5 font-mono text-[11px] font-bold text-white">
-            {t.country}
-          </span>
-          <span className="flex-1 font-condensed text-sm font-bold uppercase tracking-wide text-white">
-            {teaserText(t)}
-          </span>
-          {t.gamesOwned > 0 ? (
-            <span className="font-mono text-[11px] text-bt-muted">
-              {formatCount(t.gamesOwned)} games
-            </span>
-          ) : null}
-        </Link>
-      ))}
-    </div>
-  );
-}
-
-const BOT_COMMANDS = [
-  { cmd: "Activity", what: "Spin the buyer wheel live in a voice call" },
-  { cmd: "/family board", what: "Your family's contribution leaderboard" },
-  { cmd: "/family waitlist", what: "When each seat unlocks" },
-  { cmd: "/check game", what: "Sale price, sharing support and who owns it" },
-];
-
-function DiscordBotCard() {
-  return (
-    <div className="mt-6 grid grid-cols-1 md:grid-cols-[minmax(0,1fr)_minmax(0,1.1fr)] gap-6 items-center border border-bt-border bg-bt-surface/85 p-6">
-      <div className="space-y-4">
-        <h2
-          className="inline-block -rotate-[1.5deg] font-display text-3xl sm:text-4xl uppercase leading-none tracking-wide text-white"
-          style={{ textShadow: "3px 3px 0 #5865F2" }}
-        >
-          Bring it into Discord
-        </h2>
-        <p className="max-w-md text-sm text-bt-muted leading-relaxed">
-          Spin the wheel together in a voice call, check the leaderboard, seat
-          unlock dates and whether a game can be shared without leaving your
-          server.
-        </p>
-        <a
-          href={DISCORD_BOT_INSTALL_URL}
-          target="_blank"
-          rel="noopener noreferrer"
-          className="p5-btn group inline-flex items-center gap-3 bg-[#5865F2] px-5 py-3 font-display text-xl tracking-wider uppercase text-white hover:bg-[#4752C4] transition-colors"
-          data-keep-white="true"
-        >
-          Add to Discord
-          <ArrowRight className="h-5 w-5 transition-transform group-hover:translate-x-1" />
-        </a>
-      </div>
-      <div className="rotate-1 border border-[#3F4147] bg-[#313338] p-4 space-y-2" aria-hidden="true">
-        {BOT_COMMANDS.map(({ cmd, what }) => (
-          <div key={cmd} className="flex flex-wrap items-baseline gap-x-3 gap-y-0.5 bg-[#2B2D31] px-3 py-2">
-            <span className="font-mono text-sm font-bold text-[#C9CDFB]">{cmd}</span>
-            <span className="text-xs text-[#B5BAC1]">{what}</span>
-          </div>
+    <section className="min-w-0">
+      <h2 className={TITLE}>No family yet?</h2>
+      <p className="mt-6 max-w-[48ch] text-lg text-bt-muted">
+        Find people from your country with an open seat, or fill yours.
+        {numbers && ` Right now: ${numbers}.`}
+      </p>
+      <ul className="mt-5">
+        {(stats?.lfgTeasers ?? []).map((t, i) => (
+          <li key={i} className="border-b-[3px] border-bt-border">
+            <Link
+              href="/lfg"
+              className={`flex min-h-16 items-center justify-between gap-4 font-condensed text-xl font-bold leading-tight text-white hover:text-bt-red lg:text-2xl ${FOCUS}`}
+            >
+              <span>
+                {countryName(t.country)}, {teaserText(t)}
+              </span>
+              {t.gamesOwned > 0 && (
+                <span className="shrink-0 text-bt-muted">
+                  {t.gamesOwned.toLocaleString("en-US")} games
+                </span>
+              )}
+            </Link>
+          </li>
         ))}
-      </div>
-    </div>
+      </ul>
+      <Link href="/lfg" className={`mt-5 ${LINK}`}>
+        Find a family
+      </Link>
+    </section>
   );
 }
-
-// A plain link so it works before hydration too: a full load of /?start=track
-// opens the same guided setup. No sign-in needed: profiles can be pasted, and
-// signing in (to pick friends or save) is offered inside the setup.
-const TRACK_HREF = "/?start=track";
 
 export function StartScreen({
   signedIn,
   onTrack,
 }: {
   signedIn: boolean;
-  onTrack: () => void;
+  /** Opens the setup page with whatever was pasted, which may be nothing. */
+  onTrack: (links: string) => void;
 }) {
-  const stats = useHomeStats();
   return (
-    <section className="w-full">
-      <div className="relative isolate">
-        <div
-          className="pointer-events-none absolute -inset-x-6 -inset-y-4 -z-10"
-          style={{
-            background:
-              "radial-gradient(ellipse 55% 60% at 78% 62%, rgb(var(--bt-accent-rgb) / 0.16), transparent 70%)",
-          }}
-        />
-        <div className="grid grid-cols-1 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.1fr)] gap-10 lg:gap-12 items-center min-w-0 pt-4 pb-8 lg:py-12">
-          <div className="space-y-6">
-            <p className="font-sans text-sm sm:text-base font-semibold text-bt-red">
-              Free Steam Family tracker
-            </p>
-            <h1
-              className="font-display uppercase leading-[0.88] tracking-wide text-white -rotate-3 origin-bottom-left"
-              style={{ textShadow: "5px 5px 0 rgb(var(--bt-accent-rgb))" }}
-            >
-              <span className="block text-5xl sm:text-6xl lg:text-7xl">Who&apos;s carrying your</span>
-              <span className="block text-7xl sm:text-8xl lg:text-9xl">Steam Family?</span>
-            </h1>
-
-            <div className="inline-block -rotate-2 bg-bt-red px-4 py-1.5 font-condensed text-lg sm:text-2xl font-bold uppercase tracking-wide text-white">
-              And who&apos;s slacking.
-            </div>
-
-            <p className="max-w-md text-base sm:text-lg leading-relaxed text-bt-muted">
-              Paste your family&apos;s Steam profiles. See who added which games,
-              what you can all play, when locked seats free up, and spin a wheel
-              for who buys next.
-            </p>
-
-            <div className="flex max-w-md flex-col items-start gap-5 pt-2">
-              {/* The cut is on the inner span, because a cut element clips its own shadow. */}
-              <a
-                href={TRACK_HREF}
-                onClick={(e) => {
-                  e.preventDefault();
-                  onTrack();
-                }}
-                className="group block w-full origin-left -rotate-3 drop-shadow-[7px_7px_0_rgb(var(--bt-accent-rgb)/0.45)] transition-[translate,rotate] duration-200 hover:-translate-y-1 hover:-rotate-2 focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-bt-red"
-              >
-                <span className="block bg-bt-red px-7 py-4 font-display text-3xl leading-tight text-bt-on-accent transition-colors [clip-path:polygon(14px_0,100%_0,calc(100%_-_14px)_100%,0_100%)] group-hover:bg-bt-red-hover sm:text-4xl">
-                  Track my family
-                </span>
-              </a>
-              <Link
-                href="/lfg"
-                className="group ml-5 block origin-left -rotate-1 drop-shadow-[5px_5px_0_rgb(var(--bt-accent-rgb)/0.6)] transition-[translate,rotate] duration-200 hover:-translate-y-1 hover:-rotate-2 focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-bt-red"
-              >
-                <span className="block bg-bt-elevated px-7 py-3 font-display text-2xl leading-tight text-white [clip-path:polygon(12px_0,100%_0,calc(100%_-_12px)_100%,0_100%)]">
-                  No family yet? Find one
-                </span>
-              </Link>
-            </div>
-
-            <div className="space-y-2">
-              {signedIn ? (
-                <p className="text-sm text-bt-muted">
-                  Free and open source. Nothing to install.
-                </p>
-              ) : (
-                <p className="text-sm text-bt-muted">
-                  Free and open source. No sign-up to try; sign in with{" "}
-                  <a
-                    href="/api/auth/steam?returnTo=%2F"
-                    className="text-white underline-offset-2 hover:underline"
-                  >
-                    Steam
-                  </a>{" "}
-                  or{" "}
-                  <a
-                    href="/api/auth/discord?returnTo=%2F"
-                    className="text-white underline-offset-2 hover:underline"
-                  >
-                    Discord
-                  </a>{" "}
-                  only to save your family.
-                </p>
-              )}
-              <Link
-                href="/wrapped"
-                className="group inline-flex items-center gap-1.5 max-lg:min-h-11 text-sm font-semibold text-white underline-offset-2 hover:underline"
-              >
-                <Sparkles className="h-4 w-4 text-amber-400" />
-                Or make your family&apos;s 2026 Wrapped
-                <ArrowRight className="h-4 w-4 text-amber-400 transition-transform group-hover:translate-x-0.5" />
-              </Link>
-            </div>
-
-            <LfgTeasers teasers={stats?.lfgTeasers ?? []} />
-          </div>
-
-          <SlackerChart />
-        </div>
+    <div className="w-full font-sans text-base">
+      <Hero signedIn={signedIn} onTrack={onTrack} />
+      <div className={BLEED}>
+        <WheelTeaser />
       </div>
-
-      <StatsStrip stats={stats} />
-
-      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
-        {FEATURES.map(({ title, detail, href, cta }) => (
-          <div
-            key={title}
-            className="relative overflow-hidden border border-bt-border bg-bt-surface/85 p-5 space-y-2"
+      <Shelf />
+      <Rivals />
+      <div className="grid items-start gap-x-20 gap-y-16 pt-20 lg:grid-cols-[1.15fr_1fr] lg:pt-28">
+        <FindFamily />
+        <section className="bg-bt-elevated px-6 pb-10 pt-12 [clip-path:polygon(0_0,100%_22px,100%_100%,0_100%)] lg:px-10 lg:pb-12 lg:pt-16">
+          <h2 className="origin-left -rotate-2 text-balance font-display text-[clamp(2.75rem,5vw,6rem)] leading-[0.88] text-white">
+            Spin it in your Discord call
+          </h2>
+          <p className="mt-6 max-w-[42ch] text-lg text-bt-muted">
+            Open SteamFT in a voice channel and everyone watches the same wheel land. The bot also
+            answers who is ahead, when seats open and who owns a game.
+          </p>
+          <a
+            href={DISCORD_BOT_INSTALL_URL}
+            target="_blank"
+            rel="noopener noreferrer"
+            className="mt-7 inline-flex min-h-14 items-center bg-bt-ink px-9 font-condensed text-2xl font-bold text-bt-bg transition-colors [clip-path:polygon(12px_0,100%_0,calc(100%_-_12px)_100%,0_100%)] hover:bg-[var(--bt-red)] hover:text-[var(--bt-on-accent)] focus-visible:outline-4 focus-visible:-outline-offset-8 focus-visible:outline-bt-red"
           >
-            <h2
-              className="relative inline-block -rotate-[1.5deg] font-display text-2xl sm:text-3xl uppercase tracking-wide text-white"
-              style={{ textShadow: "3px 3px 0 var(--bt-red)" }}
-            >
-              {title}
-            </h2>
-            <p className="relative text-sm text-bt-muted leading-relaxed">
-              {detail}
-            </p>
-            {href && cta ? (
-              <Link
-                href={href}
-                className="relative inline-flex items-center gap-1.5 max-lg:min-h-11 text-sm font-semibold text-white underline-offset-2 hover:underline"
-              >
-                {cta}
-                <ArrowRight className="h-4 w-4 text-bt-red" />
-              </Link>
-            ) : null}
-          </div>
-        ))}
+            Add to Discord
+          </a>
+        </section>
       </div>
-
-      <DiscordBotCard />
-
       <SteamFamilyFaq />
-    </section>
+    </div>
   );
 }

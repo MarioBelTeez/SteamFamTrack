@@ -366,48 +366,6 @@ body {
   );
 }
 
-/* Start screen chart: bars grow up, then the slacker gets called out */
-@keyframes sft-bar-grow {
-  from { transform: scaleY(0); }
-  to { transform: scaleY(1); }
-}
-
-@keyframes sft-pop {
-  0% { opacity: 0; transform: rotate(-9deg) scale(0.4); }
-  70% { opacity: 1; transform: rotate(-9deg) scale(1.15); }
-  100% { opacity: 1; transform: rotate(-9deg) scale(1); }
-}
-
-.sft-bar-grow {
-  transform-origin: bottom;
-  animation: sft-bar-grow 700ms cubic-bezier(0.2, 0.9, 0.3, 1.2) both;
-}
-
-.sft-pop {
-  animation: sft-pop 450ms ease-out both;
-}
-
-/* Start screen sticker stamps in */
-@keyframes sft-stamp {
-  0% { opacity: 0; transform: scale(1.8); }
-  60% { opacity: 1; transform: scale(0.92); }
-  100% { opacity: 1; transform: scale(1); }
-}
-
-.sft-stamp {
-  animation: sft-stamp 380ms ease-out both;
-}
-
-/* Crosshair locks onto the slacker's avatar after the bars land */
-@keyframes sft-lock {
-  0% { opacity: 0; transform: scale(1.8) rotate(-45deg); }
-  100% { opacity: 1; transform: scale(1) rotate(0deg); }
-}
-
-.sft-pop-lock {
-  animation: sft-lock 500ms cubic-bezier(0.2, 0.9, 0.3, 1.2) 1100ms both;
-}
-
 /* Budget cap rejection: balance shakes and flashes crimson */
 @keyframes sft-shake-red {
   0%, 100% {
@@ -481,6 +439,38 @@ body {
 
 .sft-drawer::backdrop {
   background: rgb(0 0 0 / 0.7);
+}
+
+/* The home page's piles of game cases. A pile is as tall as its games, so the tallest (68) sets the
+   thickness of one case from the room there is. */
+.sft-piles {
+  --case: clamp(4px, calc(46svh / 68), 6px);
+}
+
+.sft-case {
+  display: block;
+  height: calc(var(--case) - 1px);
+  margin-bottom: 1px;
+  background: #1a1418 url("/sample-family/cases.webp") 0 0 / 100% 4800%;
+  box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.3), inset 0 -2px 0 rgb(0 0 0 / 0.4), 2px 2px 0 rgb(0 0 0 / 0.4);
+}
+
+@media (min-width: 768px) {
+  .sft-piles {
+    --hero: clamp(38rem, calc(100svh - 72px), 84rem);
+    --case: calc((var(--hero) - 7.5rem) / 68);
+    height: var(--hero);
+  }
+}
+
+@keyframes sft-pile-up {
+  from {
+    transform: translateY(105%);
+  }
+}
+
+.sft-pile-up {
+  animation: sft-pile-up 300ms cubic-bezier(0.2, 0.9, 0.3, 1) backwards;
 }
 
 @keyframes sft-seat-in {
