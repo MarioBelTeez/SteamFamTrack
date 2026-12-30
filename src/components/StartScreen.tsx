@@ -148,7 +148,7 @@ function Shelf() {
                   width={36}
                   height={36}
                   loading="lazy"
-                  className="h-9 w-9 object-cover"
+                  className="aspect-square h-auto w-9 min-w-0 object-cover"
                 />
               ))}
             </span>
