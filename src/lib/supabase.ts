@@ -1,5 +1,6 @@
 import { createClient, SupabaseClient } from "@supabase/supabase-js";
 import crypto from "crypto";
+import { slugBase } from "./family-slug";
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 let cachedClient: SupabaseClient<any, "steamfam"> | null = null;
@@ -50,13 +51,7 @@ export function verifyEditKey(plainKey: string, storedHash: string): boolean {
 }
 
 export function generateSlug(name: string): string {
-  const base = name
-    .toLowerCase()
-    .replace(/[^a-z0-9]+/g, "-")
-    .replace(/^-+|-+$/g, "")
-    .slice(0, 32);
-  const suffix = crypto.randomBytes(2).toString("hex");
-  return `${base || "family"}-${suffix}`;
+  return `${slugBase(name)}-${crypto.randomBytes(2).toString("hex")}`;
 }
 
 export function generateEditPasscode(): string {

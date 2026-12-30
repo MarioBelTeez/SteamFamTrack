@@ -4,7 +4,7 @@ import Link from "next/link";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { FairShareWall } from "@/components/FairShareWall";
 import { ShelfItem } from "@/components/games/GameShelves";
-import { FAMILIES_OPEN_DAY, type FamilyPagePayload } from "@/lib/family-page";
+import { FAMILIES_OPEN_DAY, familyPagePath, type FamilyPagePayload } from "@/lib/family-page";
 
 const FOCUS =
   "focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-bt-red";
@@ -97,7 +97,10 @@ export function FamilyShowcase({ slug }: { slug: string }) {
       try {
         const res = await fetch(`/api/leaderboards/families/${encodeURIComponent(slug)}`, { signal });
         const body = res.ok ? ((await res.json()) as FamilyPagePayload) : null;
-        if (!signal?.aborted) setPage(body ?? (res.status === 404 ? "private" : "failed"));
+        if (signal?.aborted) return;
+        // A link from before a rename: show today's.
+        if (body && body.slug !== slug) window.history.replaceState(null, "", familyPagePath(body.slug));
+        setPage(body ?? (res.status === 404 ? "private" : "failed"));
       } catch {
         if (!signal?.aborted) setPage("failed");
       }

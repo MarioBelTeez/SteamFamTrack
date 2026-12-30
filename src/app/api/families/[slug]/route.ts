@@ -10,6 +10,7 @@ import {
   getConfirmedSteamIds,
   removeConfirmations,
 } from "@/lib/family-confirmation-store";
+import { currentSlug, renamedSlug } from "@/lib/family-slug";
 import { newWaitlistSteamIds } from "@/lib/inbox";
 import { createWaitlistAddedItems } from "@/lib/inbox-store";
 import { latestAllowedJoinDate, validateFilledJoinDates } from "@/lib/join-dates";
@@ -109,8 +110,8 @@ export async function PUT(req: NextRequest, context: RouteContext) {
 
   const { data: family, error: famErr } = await db
     .from("families")
-    .select("id, owner_steam_id64")
-    .eq("slug", slug)
+    .select("id, slug, owner_steam_id64")
+    .eq("slug", (await currentSlug(db, slug).catch(() => null)) ?? slug)
     .maybeSingle();
 
   if (famErr || !family) {
@@ -161,10 +162,15 @@ export async function PUT(req: NextRequest, context: RouteContext) {
     const patch: Record<string, unknown> = {
       updated_at: new Date().toISOString(),
     };
-    if (body.name && body.name.trim()) patch.name = body.name.trim().slice(0, 60);
+    if (body.name && body.name.trim()) {
+      patch.name = body.name.trim().slice(0, 60);
+      // The link follows the name. Older links keep working, see currentSlug.
+      patch.slug = renamedSlug(family.slug, String(patch.name));
+    }
     if (body.region && body.region in STEAM_REGIONS) patch.region = body.region;
 
-    await db.from("families").update(patch).eq("id", family.id);
+    const { error: patchErr } = await db.from("families").update(patch).eq("id", family.id);
+    if (patchErr) throw new Error(patchErr.message);
 
     if (body.members) {
       const activeMembers = body.members.slice(0, 6);
@@ -299,7 +305,7 @@ export async function PUT(req: NextRequest, context: RouteContext) {
       }
     }
 
-    return NextResponse.json({ ok: true });
+    return NextResponse.json({ ok: true, slug: patch.slug ?? family.slug });
   } catch (err) {
     const message =
       err instanceof Error ? err.message : "Failed to update family";

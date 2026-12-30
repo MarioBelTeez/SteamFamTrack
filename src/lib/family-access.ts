@@ -1,5 +1,6 @@
 import { cookies } from "next/headers";
 import type { NextRequest } from "next/server";
+import { currentSlug } from "./family-slug";
 import { parseSteamIdentifier, resolveSteamId64 } from "./steam";
 import {
   STEAM_SESSION_COOKIE,
@@ -80,7 +81,10 @@ export async function loadFamilyRecord(
   if (filter.id) {
     query = query.eq("id", filter.id);
   } else if (filter.slug) {
-    query = query.eq("slug", filter.slug);
+    // A link from before a rename still finds the family.
+    const slug = await currentSlug(db, filter.slug).catch(() => null);
+    if (!slug) return null;
+    query = query.eq("slug", slug);
   }
 
   const { data: family, error: famErr } = await query.maybeSingle();

@@ -29,6 +29,11 @@ export function familyPageState(rules: FamilyPageRules, now = new Date()): "open
   return !rules.owned || rules.hidden || rules.choice === "private" ? "private" : "soon";
 }
 
+/** The name setup fills in. Several families keep it, so visitors see whose family it is instead. */
+export function shownFamilyName(name: string, ownerName?: string): string {
+  return ownerName && /^my (steam )?family$/i.test(name.trim()) ? `${ownerName}'s family` : name;
+}
+
 export const familyPagePath = (slug: string) => `/leaderboards/families/${encodeURIComponent(slug)}`;
 
 const ART_ROOT = "https://shared.fastly.steamstatic.com/store_item_assets/";
@@ -72,6 +77,8 @@ export interface FamilyPageGame {
 /** What /api/leaderboards/families/[slug] answers. */
 export interface FamilyPagePayload {
   name: string;
+  /** The family's link today, which changes when it is renamed. */
+  slug: string;
   state: "open" | "soon" | "private";
   /** The visitor is in this family. */
   mine: boolean;

@@ -63,6 +63,8 @@ export interface Board {
 export interface LeaderboardsPayload {
   /** False until the first weekly count is in. */
   ready: boolean;
+  /** Some families are still in their week of notice before visitors can open them. */
+  moreOpenSoon: boolean;
   players: Board;
   families: Board;
   me: {

@@ -6,10 +6,12 @@ import {
   familyPageState,
   isFamilyPublic,
   listableCovers,
+  shownFamilyName,
   type FamilyPageChoice,
   type FamilyPagePayload,
   type FamilyPageRules,
 } from "./family-page";
+import { currentSlug } from "./family-slug";
 import { fetchMemberLibrariesLive } from "./steam";
 import { fetchStoreArt, steamIdOf } from "./universal-board-store";
 
@@ -44,10 +46,12 @@ interface FamilyRow {
 
 /** Everything about a family's page except the libraries. Null when there is no such family. */
 export async function loadFamilyPageAccess(db: SteamFamDb, slug: string, viewer: string | null) {
+  const today = await currentSlug(db, slug);
+  if (!today) return null;
   const { data, error } = await db
     .from("families")
     .select("id, slug, name, owner_steam_id64, page")
-    .eq("slug", slug)
+    .eq("slug", today)
     .maybeSingle();
   if (error) throw new Error(error.message);
   if (!data) return null;
@@ -148,13 +152,17 @@ export async function readFamilyPage(
   const hidden = new Set((data ?? []).map((r) => r.subject_id as string));
   const shown = access.steamIds.filter((id) => !hidden.has(id)).sort();
 
+  const content =
+    shown.length > 0
+      ? await loadShown(shown.join(","))
+      : { average: 0, worth: 0, gameCount: 0, members: [], games: [] };
+  const owner = content.members.find((m) => m.profileUrl.endsWith(`/${access.family.owner_steam_id64}`));
   return {
-    name: access.family.name,
+    name: shownFamilyName(access.family.name, owner?.name),
+    slug: access.family.slug,
     state: familyPageState(access.rules),
     mine: access.isMember,
-    ...(shown.length > 0
-      ? await loadShown(shown.join(","))
-      : { average: 0, worth: 0, gameCount: 0, members: [], games: [] }),
+    ...content,
   };
 }
 

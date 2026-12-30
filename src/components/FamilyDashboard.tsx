@@ -1267,14 +1267,14 @@ export function FamilyDashboard({
 
       {activeSavedFamily && steamUser && (
         <FamilySettings
-          key={activeSavedFamily.slug}
+          key={activeSavedFamily.id}
           slug={activeSavedFamily.slug}
           name={activeSavedFamily.name}
           isOwner={isOwner}
-          onRenamed={(name) => {
+          onRenamed={(name, newSlug) => {
             const { slug } = activeSavedFamily;
-            setActiveSavedFamily((prev) => (prev?.slug === slug ? { ...prev, name } : prev));
-            setMyActiveFamily((prev) => (prev?.slug === slug ? { ...prev, name } : prev));
+            setActiveSavedFamily((prev) => (prev?.slug === slug ? { ...prev, name, slug: newSlug } : prev));
+            setMyActiveFamily((prev) => (prev?.slug === slug ? { ...prev, name, slug: newSlug } : prev));
           }}
         />
       )}

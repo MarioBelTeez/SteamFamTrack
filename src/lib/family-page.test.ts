@@ -1,7 +1,7 @@
 import { describe, it } from "node:test";
 import assert from "node:assert/strict";
 
-const { FAMILIES_OPEN_AT, familyPagePath, familyPageState, isFamilyPublic, listableCovers } = (await import(
+const { FAMILIES_OPEN_AT, familyPagePath, familyPageState, isFamilyPublic, listableCovers, shownFamilyName } = (await import(
   `./family-page${".ts"}`
 )) as typeof import("./family-page");
 
@@ -24,6 +24,12 @@ describe("isFamilyPublic", () => {
     assert.equal(isFamilyPublic({ ...plain, hidden: true, choice: "open" }, after), false);
     assert.equal(isFamilyPublic({ ...plain, owned: false, choice: "open" }, after), false);
   });
+});
+
+it("shows whose family it is when nobody named it", () => {
+  assert.equal(shownFamilyName("My Steam Family", "Alex"), "Alex's family");
+  assert.equal(shownFamilyName("My Steam Family"), "My Steam Family");
+  assert.equal(shownFamilyName("Teez Familia", "Alex"), "Teez Familia");
 });
 
 describe("familyPageState", () => {

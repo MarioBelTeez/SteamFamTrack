@@ -1,6 +1,6 @@
 import { Suspense } from "react";
 import Link from "next/link";
-import { notFound } from "next/navigation";
+import { notFound, redirect } from "next/navigation";
 import { ArrowLeft, Loader2, Lock, LogIn } from "lucide-react";
 import { FamilyDashboard } from "@/components/FamilyDashboard";
 import {
@@ -95,6 +95,9 @@ async function SavedFamilyContent({ params }: PageProps) {
       </div>
     );
   }
+
+  // A link from before a rename. Only people in the family are told the new one.
+  if (family.slug !== slug) redirect(pathForTab(tab, family.slug));
 
   const hasApiKey = Boolean(process.env.STEAM_API_KEY);
   const hasDatabase = hasSupabaseConfig();

@@ -1,5 +1,6 @@
 import type { NextRequest } from "next/server";
 import { getSteamUserFromRequest } from "@/lib/family-access";
+import { currentSlug } from "@/lib/family-slug";
 import { splitByConfirmation } from "@/lib/family-confirmation";
 import {
   getConfirmedSteamIds,
@@ -35,7 +36,7 @@ async function handle(req: NextRequest, context: RouteContext, rotate: boolean) 
   const { data: family, error } = await db
     .from("families")
     .select("id, owner_steam_id64")
-    .eq("slug", slug)
+    .eq("slug", (await currentSlug(db, slug).catch(() => null)) ?? slug)
     .maybeSingle();
   if (error || !family) {
     return lfgError(404, "not_found", "Family group not found.");

@@ -1,7 +1,13 @@
 import { analyzeFamily } from "./analyzer";
 import type { SteamFamDb } from "./family-access";
 import type { BoardLoader } from "./board-libraries";
-import { familyPagePath, isFamilyPublic, type FamilyPageChoice } from "./family-page";
+import {
+  familyPagePath,
+  familyPageState,
+  isFamilyPublic,
+  shownFamilyName,
+  type FamilyPageChoice,
+} from "./family-page";
 import { parseSteamIdentifier, resolveSteamId64 } from "./steam";
 import type { FamilyMemberInput, MemberLibrary } from "./types";
 import {
@@ -298,6 +304,13 @@ export async function readBoards(
     members
   );
 
+  const familyName = (id: string) => {
+    const family = familyById.get(id);
+    if (!family) return "";
+    const owner = mayOpen.has(id) ? faceOf.get(family.owner_steam_id64 ?? "") : undefined;
+    return shownFamilyName(family.name, owner?.name);
+  };
+
   const rowsOf = (kind: BoardKind): BoardRow[] =>
     entries
       .filter((e) => e.kind === kind)
@@ -305,7 +318,7 @@ export async function readBoards(
         subjectId: e.subject_id,
         week: e.week,
         // A family that was renamed shows its new name at once.
-        name: (kind === "family" && familyById.get(e.subject_id)?.name) || e.name,
+        name: (kind === "family" && familyName(e.subject_id)) || e.name,
         avatarUrl: e.avatar_url,
         games: Number(e.games),
         value: Number(e.value),
@@ -325,6 +338,15 @@ export async function readBoards(
 
   return {
     ready: entries.length > 0,
+    moreOpenSoon: families.some(
+      (f) =>
+        !mayOpen.has(f.id) &&
+        familyPageState({
+          owned: Boolean(f.owner_steam_id64),
+          choice: f.page ?? null,
+          hidden: hidden.family.has(f.id),
+        }) === "soon"
+    ),
     players: buildBoard(rowsOf("player"), {
       known: new Set(members.flatMap((m) => m.steamId ?? [])),
       hidden: hidden.player,

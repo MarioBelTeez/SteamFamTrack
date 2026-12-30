@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { getSteamUserFromRequest } from "@/lib/family-access";
+import { currentSlug } from "@/lib/family-slug";
 import { checkRateLimit, getClientIp } from "@/lib/rate-limit";
 import { getMonthKey, isValidSnapshotPeriod } from "@/lib/snapshot-periods";
 import { getSteamFamDb } from "@/lib/supabase";
@@ -46,7 +47,7 @@ export async function POST(req: NextRequest, context: RouteContext) {
   const { data: family } = await db
     .from("families")
     .select("id, owner_steam_id64")
-    .eq("slug", slug)
+    .eq("slug", (await currentSlug(db, slug).catch(() => null)) ?? slug)
     .maybeSingle();
 
   if (!family) {

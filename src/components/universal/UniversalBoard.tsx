@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useCallback, useEffect, useState } from "react";
 import { Strip, TitleFight } from "@/components/universal/TitleFight";
+import { FAMILIES_OPEN_DAY } from "@/lib/family-page";
 import {
   ordinal,
   sortBoard,
@@ -234,6 +235,12 @@ export function UniversalBoard({ kind }: { kind: BoardKind }) {
         )}
         {sorted.length > 0 && (
           <>
+            {kind === "family" && loaded?.moreOpenSoon && (
+              <p className="mb-5 font-sans text-lg text-white">
+                You can&apos;t open every family yet. More open on {FAMILIES_OPEN_DAY}, with their members
+                and games.
+              </p>
+            )}
             {rest.length > 0 && (
               <ol className="space-y-2.5" start={3}>
                 {(showAll ? rest : rest.slice(0, FIRST_ROWS)).map((entry) => (

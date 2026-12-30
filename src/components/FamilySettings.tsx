@@ -33,7 +33,7 @@ export function FamilySettings({
   slug: string;
   name: string;
   isOwner: boolean;
-  onRenamed: (name: string) => void;
+  onRenamed: (name: string, slug: string) => void;
 }) {
   const [draft, setDraft] = useState(name);
   const [visibility, setVisibility] = useState<Visibility | null>(null);
@@ -74,8 +74,9 @@ export function FamilySettings({
   const rename = async (e: FormEvent) => {
     e.preventDefault();
     if (!next || next === name) return;
-    if (await send("", "PUT", { name: next })) {
-      onRenamed(next);
+    const saved = await send("", "PUT", { name: next });
+    if (saved) {
+      onRenamed(next, String(saved.slug ?? slug));
       setMessage("Name saved.");
     }
   };
