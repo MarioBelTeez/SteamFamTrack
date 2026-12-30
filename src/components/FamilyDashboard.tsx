@@ -1,7 +1,7 @@
 "use client";
 
 import { confirmAction } from "@/components/ConfirmDialog";
-import { type MouseEvent, useCallback, useEffect, useRef, useState } from "react";
+import { Fragment, type MouseEvent, useCallback, useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import type { DiscordSDK } from "@discord/embedded-app-sdk";
@@ -958,8 +958,7 @@ export function FamilyDashboard({
     !isDiscordActivity && hasDatabase && discordOAuthConfigured;
 
   const activeGroup = groupOfTab(activeTab);
-  // The leaderboards of everyone are one step from the family ranking.
-  const hasSubNav = activeGroup.tabs.length > 1 || activeGroup.id === "ranking";
+  const hasSubNav = activeGroup.tabs.length > 1;
   const activeRegion = STEAM_REGIONS[region];
   const myStats = soloStats(
     analysis,
@@ -1319,6 +1318,15 @@ export function FamilyDashboard({
     </>
   );
 
+  const leaderboardsLink = (
+    <Link
+      href="/leaderboards"
+      className={`relative inline-flex h-11 rotate-[-3deg] items-center whitespace-nowrap px-3.5 font-condensed text-[21px] font-bold leading-none transition-[color,rotate] duration-200 [text-shadow:2px_2px_0_rgb(var(--bt-accent-rgb)_/_0.4)] hover:rotate-0 hover:text-white focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-bt-red xl:px-5 ${showDashboard ? "text-bt-muted" : "text-white"}`}
+    >
+      Leaderboards
+    </Link>
+  );
+
   return (
     <div
       className={`min-h-screen flex flex-col relative bg-bt-bg text-white overflow-x-clip ${
@@ -1352,37 +1360,40 @@ export function FamilyDashboard({
             </BrandHeading>
           </Link>
 
+          {!showDashboard && <nav aria-label="Site">{leaderboardsLink}</nav>}
           {showDashboard && (
             <nav aria-label="Dashboard sections" className="flex shrink-0 items-center gap-1">
               {NAV_GROUPS.map((group) => {
                 const isActive = activeGroup.id === group.id;
                 return (
-                  <a
-                    key={group.id}
-                    href={pathForTab(group.tabs[0], addressSlug)}
-                    onClick={(e) => onTabLinkClick(e, isActive ? activeTab : group.tabs[0])}
-                    aria-current={groupCurrent(group)}
-                    className={`group relative inline-flex h-11 items-center whitespace-nowrap px-5 font-condensed text-[21px] font-bold leading-none transition-[color,rotate] duration-200 hover:rotate-0 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-bt-red xl:px-6 ${
-                      GROUP_TILTS[group.id]
-                    } ${isActive ? "text-bt-on-accent" : "text-bt-muted hover:text-white"}`}
-                  >
-                    {/* The slant is on its own layer so it does not clip the focus outline */}
-                    {isActive && (
-                      <span
-                        aria-hidden="true"
-                        className="absolute inset-x-0 inset-y-0.5 drop-shadow-[5px_5px_0_rgb(var(--bt-accent-rgb)_/_0.4)]"
-                      >
-                        <span className="absolute inset-0 bg-bt-red [clip-path:polygon(12px_0,100%_0,calc(100%_-_12px)_100%,0_100%)]" />
-                      </span>
-                    )}
-                    <span
-                      className={`relative ${
-                        isActive ? "" : "[text-shadow:2px_2px_0_rgb(var(--bt-accent-rgb)_/_0.4)]"
-                      }`}
+                  <Fragment key={group.id}>
+                    {group.id === "more" && leaderboardsLink}
+                    <a
+                      href={pathForTab(group.tabs[0], addressSlug)}
+                      onClick={(e) => onTabLinkClick(e, isActive ? activeTab : group.tabs[0])}
+                      aria-current={groupCurrent(group)}
+                      className={`group relative inline-flex h-11 items-center whitespace-nowrap px-3.5 font-condensed text-[21px] font-bold leading-none transition-[color,rotate] duration-200 hover:rotate-0 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-bt-red xl:px-5 ${
+                        GROUP_TILTS[group.id]
+                      } ${isActive ? "text-bt-on-accent" : "text-bt-muted hover:text-white"}`}
                     >
-                      {group.label}
-                    </span>
-                  </a>
+                      {/* The slant is on its own layer so it does not clip the focus outline */}
+                      {isActive && (
+                        <span
+                          aria-hidden="true"
+                          className="absolute inset-x-0 inset-y-0.5 drop-shadow-[5px_5px_0_rgb(var(--bt-accent-rgb)_/_0.4)]"
+                        >
+                          <span className="absolute inset-0 bg-bt-red [clip-path:polygon(12px_0,100%_0,calc(100%_-_12px)_100%,0_100%)]" />
+                        </span>
+                      )}
+                      <span
+                        className={`relative ${
+                          isActive ? "" : "[text-shadow:2px_2px_0_rgb(var(--bt-accent-rgb)_/_0.4)]"
+                        }`}
+                      >
+                        {group.label}
+                      </span>
+                    </a>
+                  </Fragment>
                 );
               })}
             </nav>
@@ -1480,15 +1491,23 @@ export function FamilyDashboard({
             <InboxBell phone onChanged={() => window.location.reload()} />
           )}
 
+          <Link
+            href="/leaderboards"
+            aria-label="Leaderboards"
+            className="inline-flex h-11 w-11 shrink-0 items-center justify-center text-white focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-bt-red"
+          >
+            <Trophy className="h-6 w-6" />
+          </Link>
+
           {!steamUser && hasApiKey && (
             <a
               href={`/api/auth/steam?returnTo=${encodeURIComponent(pathForTab(activeTab, addressSlug))}`}
               onClick={(e) => {
                 void handleDiscordSteamSignIn(e);
               }}
-              className="inline-flex h-11 shrink-0 items-center gap-1.5 border border-bt-border bg-bt-surface px-3 font-condensed text-sm font-bold uppercase tracking-wider text-white focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-bt-red"
+              className="inline-flex h-11 shrink-0 items-center gap-1.5 border border-bt-border bg-bt-surface px-2.5 font-condensed text-base font-bold text-white focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-bt-red"
             >
-              <LogIn className="h-4 w-4 text-bt-red shrink-0" />
+              <LogIn className="h-4 w-4 text-bt-red shrink-0 max-[419px]:hidden" />
               Sign in
             </a>
           )}
@@ -1698,14 +1717,6 @@ export function FamilyDashboard({
                     </a>
                   );
                 })}
-                {(activeGroup.id === "more" || activeGroup.id === "ranking") && (
-                  <Link
-                    href="/leaderboards"
-                    className="inline-flex min-h-11 items-center gap-1.5 border-b-[3px] border-transparent px-3 font-condensed text-base font-bold text-bt-muted transition-colors hover:text-white focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-bt-red"
-                  >
-                    Leaderboards
-                  </Link>
-                )}
                 {activeGroup.id === "more" && (
                   <Link
                     href="/lfg"
