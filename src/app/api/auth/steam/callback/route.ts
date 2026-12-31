@@ -24,7 +24,7 @@ export async function GET(req: NextRequest) {
   const url = new URL(req.url);
   const returnTo = sanitizeReturnTo(url.searchParams.get("returnTo"));
 
-  const steamId64 = await verifySteamOpenIdCallback(url.searchParams);
+  const steamId64 = await verifySteamOpenIdCallback(url.searchParams, origin);
   if (!steamId64) {
     const sep = returnTo.includes("?") ? "&" : "?";
     return NextResponse.redirect(

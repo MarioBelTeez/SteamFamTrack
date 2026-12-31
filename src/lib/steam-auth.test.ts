@@ -159,57 +159,103 @@ describe("buildSteamOpenIdUrl", () => {
 });
 
 describe("verifySteamOpenIdCallback", () => {
-  it("POSTs check_authentication and returns SteamID64 when Steam responds is_valid:true", async () => {
+  const ORIGIN = "https://steamft.com";
+  const MINE = "https://steamcommunity.com/openid/id/76561198012345678";
+  const SOMEONE_ELSE = "https://steamcommunity.com/openid/id/76561198000000001";
+
+  /** The shape of a real answer from Steam. */
+  const answer = (changes: Record<string, string> = {}) =>
+    new URLSearchParams({
+      "openid.ns": "http://specs.openid.net/auth/2.0",
+      "openid.mode": "id_res",
+      "openid.op_endpoint": "https://steamcommunity.com/openid/login",
+      "openid.claimed_id": MINE,
+      "openid.identity": MINE,
+      "openid.return_to": `${ORIGIN}/api/auth/steam/callback`,
+      "openid.response_nonce": "2027-01-01T00:00:00Zabc",
+      "openid.assoc_handle": "1234567890",
+      "openid.signed":
+        "signed,op_endpoint,claimed_id,identity,return_to,response_nonce,assoc_handle",
+      "openid.sig": "abc123",
+      ...changes,
+    });
+
+  /** Runs the check with a Steam that always gives the same verdict. */
+  async function check(params: URLSearchParams, valid = true, origin = ORIGIN) {
     const originalFetch = globalThis.fetch;
-    let capturedBody = "";
-
+    const sent: URLSearchParams[] = [];
     globalThis.fetch = (async (_input: RequestInfo | URL, init?: RequestInit) => {
-      capturedBody = String(init?.body ?? "");
-      return new Response(
-        "ns:http://specs.openid.net/auth/2.0\nis_valid:true\n",
-        { status: 200 }
-      );
-    }) as typeof fetch;
-
-    try {
-      const params = new URLSearchParams({
-        "openid.ns": "http://specs.openid.net/auth/2.0",
-        "openid.mode": "id_res",
-        "openid.claimed_id":
-          "https://steamcommunity.com/openid/id/76561198012345678",
-        "openid.sig": "abc123",
+      sent.push(new URLSearchParams(String(init?.body ?? "")));
+      return new Response(`ns:http://specs.openid.net/auth/2.0\nis_valid:${valid}\n`, {
+        status: 200,
       });
-
-      const steamId = await verifySteamOpenIdCallback(params);
-      assert.equal(steamId, "76561198012345678");
-
-      const sent = new URLSearchParams(capturedBody);
-      assert.equal(sent.get("openid.mode"), "check_authentication");
-      assert.equal(sent.get("openid.sig"), "abc123");
+    }) as typeof fetch;
+    try {
+      return { steamId: await verifySteamOpenIdCallback(params, origin), sent };
     } finally {
       globalThis.fetch = originalFetch;
     }
+  }
+
+  it("asks Steam and returns the SteamID64 when Steam says it is valid", async () => {
+    const { steamId, sent } = await check(answer());
+    assert.equal(steamId, "76561198012345678");
+    assert.equal(sent[0].get("openid.mode"), "check_authentication");
+    assert.equal(sent[0].get("openid.claimed_id"), MINE);
+    assert.equal(sent[0].get("openid.sig"), "abc123");
   });
 
-  it("returns null when Steam responds is_valid:false", async () => {
-    const originalFetch = globalThis.fetch;
+  it("returns null when Steam says it is not valid", async () => {
+    assert.equal((await check(answer(), false)).steamId, null);
+  });
 
-    globalThis.fetch = (async () =>
-      new Response("ns:http://specs.openid.net/auth/2.0\nis_valid:false\n", {
-        status: 200,
-      })) as typeof fetch;
+  it("keeps working with a page to return to and a Discord link", async () => {
+    const params = answer({
+      "openid.return_to": `${ORIGIN}/api/auth/steam/callback?discord_link=a.b&returnTo=%2Fbuy`,
+    });
+    params.set("returnTo", "/buy");
+    params.set("discord_link", "a.b");
+    assert.equal((await check(params)).steamId, "76561198012345678");
+  });
 
-    try {
-      const params = new URLSearchParams({
-        "openid.ns": "http://specs.openid.net/auth/2.0",
-        "openid.mode": "id_res",
-        "openid.claimed_id":
-          "https://steamcommunity.com/openid/id/76561198012345678",
-      });
+  it("refuses a second account next to the real one, in either order", async () => {
+    const after = answer();
+    after.append("openid.claimed_id", SOMEONE_ELSE);
+    const before = new URLSearchParams([["openid.claimed_id", SOMEONE_ELSE], ...answer()]);
+    for (const params of [after, before]) {
+      const { steamId, sent } = await check(params);
+      assert.equal(steamId, null);
+      assert.equal(sent.length, 0);
+    }
+  });
 
-      assert.equal(await verifySteamOpenIdCallback(params), null);
-    } finally {
-      globalThis.fetch = originalFetch;
+  it("refuses an answer Steam made for another site or another page", async () => {
+    for (const returnTo of [
+      "https://other.example/api/auth/steam/callback",
+      "https://steamft.com.other.example/api/auth/steam/callback",
+      "https://steamft.com@other.example/api/auth/steam/callback",
+      "http://steamft.com/api/auth/steam/callback",
+      `${ORIGIN}/somewhere`,
+      "nonsense",
+    ]) {
+      assert.equal((await check(answer({ "openid.return_to": returnTo }))).steamId, null, returnTo);
+    }
+  });
+
+  it("refuses an answer with fields missing, changed or not signed", async () => {
+    for (const field of ["openid.sig", "openid.return_to", "openid.identity"]) {
+      const params = answer();
+      params.delete(field);
+      assert.equal((await check(params)).steamId, null, field);
+    }
+    const wrong: Array<Record<string, string>> = [
+      { "openid.identity": SOMEONE_ELSE },
+      { "openid.mode": "cancel" },
+      { "openid.op_endpoint": "https://other.example/openid/login" },
+      { "openid.signed": "signed,op_endpoint,return_to" },
+    ];
+    for (const changes of wrong) {
+      assert.equal((await check(answer(changes))).steamId, null, JSON.stringify(changes));
     }
   });
 });
