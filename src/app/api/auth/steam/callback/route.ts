@@ -48,7 +48,7 @@ export async function GET(req: NextRequest) {
   const discordLinkToken = url.searchParams.get("discord_link");
   if (discordLinkToken) {
     const discord = verifyDiscordLinkToken(discordLinkToken);
-    if (!discord) return expiredLinkPage();
+    if (!discord) return signIn(expiredLinkPage());
 
     // Anyone can send their own /link address to someone else, so ask whose Discord this is.
     // Not needed in the browser that signed in with Discord a moment ago.
@@ -68,7 +68,7 @@ export async function GET(req: NextRequest) {
     }
 
     const db = getSteamFamDb();
-    if (!db) return connectFailedPage();
+    if (!db) return signIn(connectFailedPage());
     const { error } = await upsertDiscordSteamLink(db, {
       discordUserId: discord.discordUserId,
       discordUsername: discord.discordUsername,
@@ -77,7 +77,7 @@ export async function GET(req: NextRequest) {
     });
     if (error) {
       console.error("Connecting Discord failed:", error);
-      return connectFailedPage();
+      return signIn(connectFailedPage());
     }
     const sep = returnTo.includes("?") ? "&" : "?";
     const back = signIn(NextResponse.redirect(`${origin}${returnTo}${sep}discordLinked=1`, 302));

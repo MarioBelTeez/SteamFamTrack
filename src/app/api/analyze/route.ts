@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { analyzeFamily } from "@/lib/analyzer";
+import { isFromBot } from "@/lib/bot-request";
 import { checkRateLimit, getClientIp } from "@/lib/rate-limit";
 import { fetchMemberLibrariesLive } from "@/lib/steam";
 import { hasSupabaseConfig } from "@/lib/supabase";
@@ -25,11 +26,14 @@ interface AnalyzeRequestBody {
   includeExcluded?: boolean;
   members?: FamilyMemberInput[];
   waitlist?: FamilyMemberInput[];
+  /** Sent by our Discord bot. */
+  familyId?: string;
 }
 
 export async function POST(req: NextRequest) {
   try {
-    const body = (await req.json()) as AnalyzeRequestBody;
+    const text = await req.text();
+    const body = JSON.parse(text) as AnalyzeRequestBody;
     const region: SteamRegion =
       body.region && body.region in STEAM_REGIONS ? body.region : "ma";
     const includeExcluded = Boolean(body.includeExcluded);
@@ -72,8 +76,12 @@ export async function POST(req: NextRequest) {
       )
       .slice(0, 10);
 
-    const ip = getClientIp(req.headers);
-    const rl = checkRateLimit(`live-analyze:${ip}`, 20, 10 * 60 * 1000);
+    // Everyone who uses the bot shares its address, so there each family has its own limit.
+    const who =
+      typeof body.familyId === "string" && isFromBot(req.headers, text)
+        ? `family:${body.familyId}`
+        : getClientIp(req.headers);
+    const rl = checkRateLimit(`live-analyze:${who}`, 20, 10 * 60 * 1000);
     if (!rl.allowed) {
       return NextResponse.json(
         {

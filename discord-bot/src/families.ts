@@ -1,5 +1,6 @@
-import { getApiBaseUrl, getSupabaseClient, siteUrl } from "./config";
+import { getSupabaseClient, siteUrl } from "./config";
 import { connectText, lookupLink } from "./links";
+import { postSigned } from "./site";
 import {
   computeSlotCooldown,
   round2,
@@ -120,17 +121,17 @@ export async function resolveFamilyOf(
 
 /** Reads everyone's games from Steam. */
 export async function runAnalyze(family: SavedFamilyData): Promise<AnalyzeResponse> {
-  const res = await fetch(`${getApiBaseUrl()}/api/analyze`, {
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({
+  const res = await postSigned(
+    "/api/analyze",
+    {
       mode: "live",
       region: family.region,
       members: family.members,
       waitlist: family.waitlist,
-    }),
-    signal: AbortSignal.timeout(ANALYZE_TIMEOUT_MS),
-  });
+      familyId: family.id,
+    },
+    ANALYZE_TIMEOUT_MS
+  );
   const body = (await res.json().catch(() => ({}))) as AnalyzeResponse & { error?: string };
   if (!res.ok || !body.analysis) throw new Error(body.error || `Reading Steam failed (${res.status})`);
   return body;

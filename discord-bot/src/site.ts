@@ -103,12 +103,13 @@ export interface Receipt {
 export const signBody = (secret: string, time: string, body: string): string =>
   crypto.createHmac("sha256", secret).update(`bot.${time}.${body}`).digest("base64url");
 
-async function ask(path: string, content: unknown): Promise<Response> {
+/** Sends something to the site with a signature that says it comes from this bot. */
+export function postSigned(path: string, content: unknown, timeoutMs = TIMEOUT_MS): Promise<Response> {
   const secret = sharedSecret();
   if (!secret) throw new Error("The secret shared with the site is missing.");
   const body = JSON.stringify(content);
   const time = String(Date.now());
-  const res = await fetch(`${getApiBaseUrl()}/api/bot/${path}`, {
+  return fetch(`${getApiBaseUrl()}${path}`, {
     method: "POST",
     headers: {
       "Content-Type": "application/json",
@@ -116,8 +117,12 @@ async function ask(path: string, content: unknown): Promise<Response> {
       "X-Bot-Signature": signBody(secret, time, body),
     },
     body,
-    signal: AbortSignal.timeout(TIMEOUT_MS),
+    signal: AbortSignal.timeout(timeoutMs),
   });
+}
+
+async function ask(path: string, content: unknown): Promise<Response> {
+  const res = await postSigned(`/api/bot/${path}`, content);
   if (!res.ok) throw new Error(`The site answered ${res.status} for ${path}`);
   return res;
 }
@@ -136,8 +141,14 @@ export async function drawCard(card: BotCard): Promise<Buffer | null> {
 export const fetchBoards = async (steamId64: string | null): Promise<Boards> =>
   (await (await ask("leaderboards", { steamId64 })).json()) as Boards;
 
-export const fetchReceipt = async (
+/** Null when they may not see it: the receipts are for members, not for the waiting list. */
+export async function fetchReceipt(
   familyId: string,
   steamId64: string,
   mine = false
-): Promise<Receipt> => (await (await ask("purchases", { familyId, steamId64, mine })).json()) as Receipt;
+): Promise<Receipt | null> {
+  const res = await postSigned("/api/bot/purchases", { familyId, steamId64, mine });
+  if (res.status === 403) return null;
+  if (!res.ok) throw new Error(`The site answered ${res.status} for purchases`);
+  return (await res.json()) as Receipt;
+}

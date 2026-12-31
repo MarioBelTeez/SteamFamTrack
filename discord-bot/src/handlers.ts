@@ -244,6 +244,7 @@ async function handleCheck(interaction: ChatInputCommandInteraction): Promise<vo
     interaction.options.getString("family")
   );
   const family = typeof found === "string" ? null : found;
+  const connect = typeof found === "string" && problemReply(found).components.length > 0;
 
   const [res, steam] = await Promise.all([
     fetch(`${getApiBaseUrl()}/api/steam/check`, {
@@ -268,7 +269,7 @@ async function handleCheck(interaction: ChatInputCommandInteraction): Promise<vo
       .map((l) => ({ name: l.member.name, avatarUrl: l.avatarUrl })) ?? null;
   const reply = await message(gameCard(game as CheckedGame, owners), [
     new ButtonBuilder().setLabel("Open on Steam").setStyle(ButtonStyle.Link).setURL(game.storeUrl ?? "https://store.steampowered.com"),
-    ...(family ? [] : [press(CONNECT_BUTTON_ID, "Connect Steam to see who has it")]),
+    ...(connect ? [press(CONNECT_BUTTON_ID, "Connect Steam to see who has it")] : []),
   ]);
   await interaction.editReply(reply);
 }
@@ -276,6 +277,9 @@ async function handleCheck(interaction: ChatInputCommandInteraction): Promise<vo
 // ---------------------------------------------------------------------------
 // What is left to buy
 // ---------------------------------------------------------------------------
+
+const MEMBERS_ONLY = (family: string) =>
+  `You are on the waiting list of ${family}. Only its members can see what is left to buy.`;
 
 const owesButtons = (familyId: string) => [
   press(`sft:bought:${familyId}`, "I bought mine", ButtonStyle.Danger),
@@ -292,7 +296,12 @@ async function handleOwes(interaction: ChatInputCommandInteraction): Promise<voi
     await interaction.editReply(problemReply(String(family)));
     return;
   }
-  const drawn = owesCard(family, await fetchReceipt(family.id, link.steamId64));
+  const receipt = await fetchReceipt(family.id, link.steamId64);
+  if (!receipt) {
+    await interaction.editReply({ content: MEMBERS_ONLY(family.name), allowedMentions: { parse: [] } });
+    return;
+  }
+  const drawn = owesCard(family, receipt);
   await interaction.editReply(
     drawn
       ? await message(drawn, owesButtons(family.id))
@@ -318,6 +327,10 @@ async function handleBought(interaction: ButtonInteraction, familyId: string): P
     return;
   }
   const receipt = await fetchReceipt(familyId, link.steamId64, true);
+  if (!receipt) {
+    await tell(interaction, MEMBERS_ONLY(family.name));
+    return;
+  }
   if (receipt.ticked.length > 0) {
     const drawn = owesCard(family, receipt);
     await interaction.editReply(

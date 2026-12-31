@@ -36,7 +36,14 @@ export interface SteamSessionUser {
   profileUrl: string;
 }
 
+/**
+ * Raised when older sessions must stop working. 2: before it, a Discord account could get a session
+ * for a Steam account that nobody had signed in to.
+ */
+const SESSION_VERSION = 2;
+
 interface SignedSessionPayload extends SteamSessionUser {
+  v: number;
   exp: number;
 }
 
@@ -62,6 +69,7 @@ export function signSteamSession(
   secret?: string
 ): string {
   const payload: SignedSessionPayload = {
+    v: SESSION_VERSION,
     steamId64: user.steamId64,
     personaName: user.personaName,
     avatarUrl: user.avatarUrl,
@@ -103,6 +111,7 @@ export function verifySteamSession(
     const parsed = JSON.parse(raw) as Partial<SignedSessionPayload>;
 
     if (
+      parsed.v !== SESSION_VERSION ||
       typeof parsed.exp !== "number" ||
       !Number.isFinite(parsed.exp) ||
       parsed.exp <= Date.now()

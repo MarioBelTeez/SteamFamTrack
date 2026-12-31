@@ -1,6 +1,7 @@
 import type { Client } from "discord.js";
 import { getSupabaseClient, siteUrl } from "./config";
 import type { DmResult } from "./lfg-welcome";
+import { readLinkRow } from "./links";
 
 // Sends the short "you have a new item" DM for inbox items. The website inbox is the
 // record; this is only a pointer, so the text never names the family or the owner.
@@ -176,13 +177,14 @@ export function startInboxDmPoller(client: Client, intervalMs = 30_000): void {
     async resolveRecipient(steamId64) {
       const { data, error } = await db
         .from("discord_links")
-        .select("discord_user_id, belteez_member")
+        .select("*")
         .eq("steam_id64", steamId64)
         .order("updated_at", { ascending: false })
         .limit(1)
         .maybeSingle();
       if (error) throw new Error(`Inbox DM recipient lookup failed: ${error.message}`);
-      if (!data?.discord_user_id || data.belteez_member !== true) return null;
+      // Only someone who confirmed that this Steam account is theirs.
+      if (!readLinkRow(data).steamId64 || data?.belteez_member !== true) return null;
       return { discordUserId: String(data.discord_user_id) };
     },
     async claim(id) {

@@ -48,6 +48,7 @@ describe("steam session signing & verification", () => {
       JSON.stringify({
         ...SAMPLE_USER,
         steamId64: "76561198099999999",
+        v: 2,
         exp: Date.now() + 60_000,
       }),
       "utf8"
@@ -75,6 +76,7 @@ describe("steam session signing & verification", () => {
     const expiredPayload = Buffer.from(
       JSON.stringify({
         ...SAMPLE_USER,
+        v: 2,
         exp: Date.now() - 1000,
       }),
       "utf8"
@@ -155,6 +157,22 @@ describe("buildSteamOpenIdUrl", () => {
       parsed.searchParams.get("openid.claimed_id"),
       "http://specs.openid.net/auth/2.0/identifier_select"
     );
+  });
+});
+
+describe("sessions from before links were confirmed", () => {
+  const signed = (extra: Record<string, unknown>) => {
+    const payload = Buffer.from(
+      JSON.stringify({ ...SAMPLE_USER, exp: Date.now() + 60_000, ...extra })
+    ).toString("base64url");
+    const sig = crypto.createHmac("sha256", "s").update(payload).digest("base64url");
+    return `${payload}.${sig}`;
+  };
+
+  it("no longer count, so everyone signs in with Steam once more", () => {
+    assert.equal(verifySteamSession(signed({}), "s"), null);
+    assert.equal(verifySteamSession(signed({ v: 1 }), "s"), null);
+    assert.equal(verifySteamSession(signed({ v: 2 }), "s")?.steamId64, SAMPLE_USER.steamId64);
   });
 });
 

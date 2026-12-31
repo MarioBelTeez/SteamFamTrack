@@ -68,11 +68,13 @@ export async function upsertDiscordSteamLink(
   const username = params.discordUsername?.trim().slice(0, 64);
 
   // Enforce 1:1 pairing: detach any older Discord account pointing to this SteamID64
-  await db
+  // (it has to go first: a Steam account can only be in the table once).
+  const { error: detachError } = await db
     .from("discord_links")
     .delete()
     .eq("steam_id64", params.steamId64)
     .neq("discord_user_id", params.discordUserId);
+  if (detachError) return { error: detachError.message };
 
   const { error } = await db.from("discord_links").upsert(
     {
