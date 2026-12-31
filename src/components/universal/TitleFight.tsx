@@ -20,8 +20,11 @@ const topGameText = (e: BoardEntry) =>
     ? `${Math.round(e.topGame.hours).toLocaleString("en-US")} hours in ${e.topGame.name}`
     : "";
 
-/** Opens the player's Steam profile, or the family's page. A closed family is not a link. */
-function ProfileLink({
+/**
+ * A picture that opens the player's Steam profile, or the family's page. A closed family opens
+ * nothing. The link lies over the content, so the family's name can be a link of its own.
+ */
+function Panel({
   entry,
   className,
   children,
@@ -30,27 +33,46 @@ function ProfileLink({
   className: string;
   children: ReactNode;
 }) {
-  if (entry.profileUrl?.startsWith("/")) {
-    return (
-      <Link href={entry.profileUrl} prefetch={false} className={`group ${className} ${FOCUS}`}>
-        {children}
-        <span className="sr-only">Open the family&apos;s page</span>
-      </Link>
-    );
-  }
-  return entry.profileUrl ? (
-    <a
-      href={entry.profileUrl}
-      target="_blank"
-      rel="noopener noreferrer"
-      className={`group ${className} ${FOCUS}`}
-    >
+  const over = `absolute inset-0 z-10 ${FOCUS}`;
+  return (
+    <div className={`group ${className}`}>
       {children}
-      <span className="sr-only">Open Steam profile</span>
-    </a>
-  ) : (
-    <div className={className}>{children}</div>
+      {entry.profileUrl?.startsWith("/") ? (
+        <Link
+          href={entry.profileUrl}
+          prefetch={false}
+          aria-label={`Open the page of ${entry.name}`}
+          className={over}
+        />
+      ) : (
+        entry.profileUrl && (
+          <a
+            href={entry.profileUrl}
+            target="_blank"
+            rel="noopener noreferrer"
+            aria-label={`Open the Steam profile of ${entry.name}`}
+            className={over}
+          />
+        )
+      )}
+    </div>
   );
+}
+
+/** The family a player is in. Opens its page. */
+function FamilyLink({ entry, className }: { entry: BoardEntry; className: string }) {
+  return entry.family ? (
+    <Link
+      href={entry.family.url}
+      prefetch={false}
+      className={`relative z-20 truncate font-condensed font-bold underline decoration-2 underline-offset-4 hover:decoration-[#fff] focus-visible:outline-2 focus-visible:outline-[#fff] ${
+        entry.mine ? "decoration-[#fff]" : "decoration-[var(--bt-red)]"
+      } ${className}`}
+    >
+      <span className="sr-only">Family: </span>
+      {entry.family.name}
+    </Link>
+  ) : null;
 }
 
 /** Everyone in a family, side by side. */
@@ -110,6 +132,7 @@ function Fighter({
             {entry.name}
             {entry.mine && ` (${mineLabel})`}
           </span>
+          <FamilyLink entry={entry} className="block max-w-full text-lg leading-snug lg:text-xl" />
           {game && (
             <span className="block font-condensed text-lg font-bold leading-tight lg:text-xl">{game}</span>
           )}
@@ -148,7 +171,7 @@ export function TitleFight({
   return (
     <section className="-mx-4 sm:-mx-6 lg:-mx-8">
       <div className="relative h-[36rem] overflow-hidden bg-[var(--bt-red)] lg:h-[clamp(34rem,44vw,46rem)]">
-        <ProfileLink
+        <Panel
           entry={first}
           className={`absolute inset-0 block bg-[#1a1418] ${
             second
@@ -163,9 +186,9 @@ export function TitleFight({
           />
           <span className="absolute inset-0 bg-[linear-gradient(0deg,#08060af2_38%,#08060a00_78%)] lg:bg-[linear-gradient(0deg,#08060ae6,#08060a00_62%)]" />
           <Fighter entry={first} metric={metric} champion mineLabel={mineLabel} />
-        </ProfileLink>
+        </Panel>
         {second && (
-          <ProfileLink
+          <Panel
             entry={second}
             className="absolute inset-0 block bg-[#1a1418] [clip-path:polygon(0_63.5%,100%_55.5%,100%_100%,0_100%)] lg:[clip-path:polygon(67%_0,100%_0,100%_100%,55%_100%)]"
           >
@@ -176,7 +199,7 @@ export function TitleFight({
             />
             <span className="absolute inset-0 bg-[linear-gradient(0deg,#08060ae6,#08060a33_44%)] lg:bg-[linear-gradient(0deg,#08060ae6,#08060a40_62%)]" />
             <Fighter entry={second} metric={metric} champion={false} mineLabel={mineLabel} />
-          </ProfileLink>
+          </Panel>
         )}
       </div>
       <div className="bg-bt-red px-4 pb-10 pt-6 text-bt-on-accent [clip-path:polygon(0_0,100%_0,100%_calc(100%_-_20px),0_100%)] sm:px-6 lg:px-8">
@@ -209,7 +232,7 @@ export function Strip({
       </span>
       <div className="min-w-0 flex-1">
         <div style={{ width: `${width}%` }} className="min-w-[min(100%,34rem)] transition-[width] duration-300 motion-reduce:transition-none">
-          <ProfileLink
+          <Panel
             entry={entry}
             className={`relative block h-20 overflow-hidden [clip-path:polygon(0_0,100%_0,calc(100%_-_22px)_100%,0_100%)] lg:h-[5.5rem] ${
               entry.mine ? "bg-[var(--bt-red)]" : "bg-[#1a1418]"
@@ -226,9 +249,15 @@ export function Strip({
                 <MemberFace name={entry.name} avatarUrl={entry.avatarUrl} className="h-12 w-12" />
               )}
               <span className="min-w-0 flex-1">
-                <span className="block truncate font-condensed text-xl font-bold leading-tight underline-offset-4 group-hover:underline lg:text-2xl">
-                  {entry.name}
-                  {note && ` (${note})`}
+                <span className="flex flex-col lg:flex-row lg:items-baseline lg:gap-4">
+                  <span className="min-w-0 truncate font-condensed text-xl font-bold leading-tight underline-offset-4 group-hover:underline lg:text-2xl">
+                    {entry.name}
+                    {note && ` (${note})`}
+                  </span>
+                  <FamilyLink
+                    entry={entry}
+                    className="min-w-0 max-w-full self-start text-base leading-snug lg:self-auto lg:text-lg"
+                  />
                 </span>
                 {game && (
                   <span
@@ -247,7 +276,7 @@ export function Strip({
                 {boardNumber(entry[metric], metric)}
               </span>
             </span>
-          </ProfileLink>
+          </Panel>
         </div>
       </div>
     </li>

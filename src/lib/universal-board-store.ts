@@ -16,6 +16,7 @@ import {
   mostPlayed,
   showableGames,
   type BoardFace,
+  type BoardFamily,
   type BoardKind,
   type BoardRow,
   type LeaderboardsPayload,
@@ -311,6 +312,16 @@ export async function readBoards(
     return shownFamilyName(family.name, owner?.name);
   };
 
+  // Only families this visitor may open, so a closed one never gives away who is in it.
+  const familyOf = new Map<string, BoardFamily>();
+  for (const { familyId, steamId } of members) {
+    const slug = familyById.get(familyId)?.slug;
+    if (!steamId || !slug || !mayOpen.has(familyId) || copies.has(familyId)) continue;
+    if (!familyOf.has(steamId)) {
+      familyOf.set(steamId, { name: familyName(familyId), url: familyPagePath(slug) });
+    }
+  }
+
   const rowsOf = (kind: BoardKind): BoardRow[] =>
     entries
       .filter((e) => e.kind === kind)
@@ -334,6 +345,7 @@ export async function readBoards(
               ? familyPagePath(familyById.get(e.subject_id)?.slug ?? "")
               : null,
         faces: kind === "family" && mayOpen.has(e.subject_id) ? facesOf(e.subject_id) : [],
+        family: (kind === "player" && familyOf.get(e.subject_id)) || null,
       }));
 
   return {

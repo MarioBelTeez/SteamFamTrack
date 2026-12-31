@@ -235,10 +235,11 @@ export function UniversalBoard({ kind }: { kind: BoardKind }) {
         )}
         {sorted.length > 0 && (
           <>
-            {kind === "family" && loaded?.moreOpenSoon && (
+            {loaded?.moreOpenSoon && (
               <p className="mb-5 font-sans text-lg text-white">
-                You can&apos;t open every family yet. More open on {FAMILIES_OPEN_DAY}, with their members
-                and games.
+                {kind === "family"
+                  ? `You can't open every family yet. More open on ${FAMILIES_OPEN_DAY}, with their members and games.`
+                  : `More players show their family from ${FAMILIES_OPEN_DAY}.`}
               </p>
             )}
             {rest.length > 0 && (

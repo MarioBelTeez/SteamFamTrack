@@ -30,6 +30,13 @@ export interface BoardRow {
   profileUrl: string | null;
   /** The people in a family this visitor may open. Empty for players and closed families. */
   faces: BoardFace[];
+  /** The family of a player, when this visitor may open it. */
+  family: BoardFamily | null;
+}
+
+export interface BoardFamily {
+  name: string;
+  url: string;
 }
 
 export interface BoardFace {
@@ -52,6 +59,7 @@ export interface BoardEntry {
   topGame: TopGame | null;
   profileUrl: string | null;
   faces: BoardFace[];
+  family: BoardFamily | null;
 }
 
 export interface Board {
@@ -141,6 +149,7 @@ export function buildBoard(
         topGame: row.topGame,
         profileUrl: row.profileUrl,
         faces: row.faces,
+        family: row.family,
       };
     })
     .filter((e) => e.mine || BOARD_METRICS.some((m) => e.rank[m] <= TOP))
