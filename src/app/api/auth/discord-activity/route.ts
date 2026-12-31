@@ -158,7 +158,7 @@ export async function POST(req: NextRequest) {
 
   const { data: linkRow, error: linkErr } = await db
     .from("discord_links")
-    .select("steam_id64")
+    .select("*")
     .eq("discord_user_id", discordUser.id)
     .maybeSingle();
 

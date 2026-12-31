@@ -1,5 +1,5 @@
 import type { Client } from "discord.js";
-import { getSupabaseClient } from "./config";
+import { getSupabaseClient, siteUrl } from "./config";
 
 export type DmResult = "ok" | "blocked" | "error";
 
@@ -35,13 +35,13 @@ const DISCORD_CANNOT_DM = 50007;
 export function buildWelcomeDm(kind: "solo" | "family"): string {
   const next =
     kind === "family"
-      ? "Your family's open seats are listed. When a player in your country is a good fit, I'll DM you a match card here."
-      : "When a player or family in your country is a good fit, I'll DM you a match card here.";
+      ? "Your family's free seats are now listed. When a player in your country is a good match, I will send you a message here."
+      : "When a player or family in your country is a good match, I will send you a message here.";
   return [
-    "You're in the SteamFT LFG pool.",
+    "You are now on the SteamFT list for finding a Steam Family.",
     next,
-    "Nothing about you is shared until both sides accept.",
-    "Pause or leave any time: https://steamft.com/lfg",
+    "Nothing about you is shared until both sides say yes.",
+    `You can pause or leave at any time: ${siteUrl("/lfg")}`,
   ].join("\n");
 }
 

@@ -121,7 +121,7 @@ describe("buildWelcomeDm", () => {
   it("opens with the pool confirmation and has no em-dashes", () => {
     for (const kind of ["solo", "family"] as const) {
       const text = buildWelcomeDm(kind);
-      assert.ok(text.startsWith("You're in the SteamFT LFG pool."));
+      assert.ok(text.startsWith("You are now on the SteamFT list for finding a Steam Family."));
       assert.ok(!text.includes("—"));
       assert.ok(text.includes("https://steamft.com/lfg"));
     }

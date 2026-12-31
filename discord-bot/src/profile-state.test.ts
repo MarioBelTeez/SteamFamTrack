@@ -100,14 +100,14 @@ describe("buildProfileDiff", () => {
     const diff = buildProfileDiff(mine, theirs, "$");
     const byLabel = Object.fromEntries(diff.rows.map((r) => [r.label, r]));
     assert.equal(byLabel["Steam level"].winner, "theirs");
-    assert.equal(byLabel["Steam level"].delta, "▼ -8");
-    assert.equal(byLabel["Catalog value"].winner, "mine");
-    assert.equal(byLabel["Catalog value"].delta, "▲ +$1,000.00");
-    assert.equal(byLabel["Total playtime"].winner, "tie");
-    assert.equal(byLabel["Total playtime"].delta, "±0");
+    assert.equal(byLabel["Steam level"].delta, "-8");
+    assert.equal(byLabel["All games, full price"].winner, "mine");
+    assert.equal(byLabel["All games, full price"].delta, "+$1,000.00");
+    assert.equal(byLabel["Time played"].winner, "tie");
+    assert.equal(byLabel["Time played"].delta, "same");
     assert.equal(diff.myWins, 3);
     assert.equal(diff.theirWins, 2);
-    assert.match(diff.verdict, /You out-flex Totsukio 3–2/);
+    assert.match(diff.verdict, /You have the higher number 3 times, Totsukio 2 times/);
   });
 
   it("omits Steam level when either side hides it", () => {
@@ -119,6 +119,6 @@ describe("buildProfileDiff", () => {
   it("reports a tie verdict", () => {
     const diff = buildProfileDiff(mine, mine, "$");
     assert.equal(diff.myWins, 0);
-    assert.match(diff.verdict, /Dead even/);
+    assert.match(diff.verdict, /It is a tie/);
   });
 });

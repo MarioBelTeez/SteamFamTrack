@@ -1,5 +1,5 @@
 import type { Client } from "discord.js";
-import { getSupabaseClient } from "./config";
+import { getSupabaseClient, siteUrl } from "./config";
 import type { DmResult } from "./lfg-welcome";
 
 // Sends the short "you have a new item" DM for inbox items. The website inbox is the
@@ -63,17 +63,18 @@ export function parseInboxDmType(raw: unknown): InboxDmType | null {
 }
 
 export function buildInboxDm(type: InboxDmType): string {
+  const site = siteUrl("");
   switch (type) {
     case "family_public":
-      return "Your Steam Family's page on SteamFT opens to everyone on 7 January, unless its owner keeps it private. Open the site to see it: https://steamft.com";
+      return `On 7 January, everyone can see your Steam Family's page on SteamFT. The owner can keep it private. See the page here: ${site}`;
     case "waitlist_added":
-      return "Someone added you to a Steam Family waitlist on SteamFT. Open the site to review it or remove yourself: https://steamft.com";
+      return `Someone added you to the waiting list of a Steam Family on SteamFT. You can check it or remove yourself here: ${site}`;
     case "replacement_notice":
-      return "You have a new notice about your Steam Family on SteamFT. Open the site to read it: https://steamft.com";
+      return `You have a new message about your Steam Family on SteamFT. Read it here: ${site}`;
     case "match_offer":
-      return "You have a new LFG match on SteamFT. Open the site to see it and answer: https://steamft.com";
+      return `We found a new match for you on SteamFT. See it and answer here: ${site}`;
     case "match_revealed":
-      return "Both of you said yes on SteamFT. Open the site to see how to reach each other: https://steamft.com";
+      return `You both said yes on SteamFT. See how to contact each other here: ${site}`;
   }
 }
 

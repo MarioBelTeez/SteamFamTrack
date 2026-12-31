@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { getSteamUserFromRequest } from "@/lib/family-access";
-import { upsertDiscordSteamLink } from "@/lib/discord-links";
+import { DISCORD_LINK_COOKIE } from "@/lib/discord-link-page";
+import { steamIdFromDiscordLinkRow, upsertDiscordSteamLink } from "@/lib/discord-links";
 import { checkGuildMembership } from "@/lib/discord-guild";
 import { BELTEEZ_GUILD_ID } from "@/lib/lfg";
 import { setBelteezMembership } from "@/lib/lfg-store";
@@ -229,7 +230,7 @@ export async function GET(req: NextRequest) {
   // Case B: Signed out on the website -> look up linked Steam account by Discord ID
   const { data: linkRow, error: linkErr } = await db
     .from("discord_links")
-    .select("steam_id64, steam_input")
+    .select("*")
     .eq("discord_user_id", discordUser.id)
     .maybeSingle();
 
@@ -242,8 +243,8 @@ export async function GET(req: NextRequest) {
     return res;
   }
 
-  const linkedSteamId64 =
-    typeof linkRow?.steam_id64 === "string" ? linkRow.steam_id64.trim() : "";
+  // Null for a link that was never confirmed through Steam: they sign in with Steam once more below.
+  const linkedSteamId64 = steamIdFromDiscordLinkRow(linkRow);
 
   if (linkedSteamId64) {
     await saveMembership(db, discordUser.id, belteezMember);
@@ -273,7 +274,6 @@ export async function GET(req: NextRequest) {
   const linkToken = signDiscordLinkToken(discordUser.id, { discordUsername });
   const steamVerifyParams = new URLSearchParams({
     discord_link: linkToken,
-    source: "web",
     returnTo,
   });
   const res = NextResponse.redirect(
@@ -281,5 +281,12 @@ export async function GET(req: NextRequest) {
     302
   );
   clearOAuthStateCookie(res, origin);
+  res.cookies.set(DISCORD_LINK_COOKIE, linkToken, {
+    httpOnly: true,
+    sameSite: "lax",
+    secure: origin.startsWith("https://"),
+    path: "/",
+    maxAge: 10 * 60,
+  });
   return res;
 }

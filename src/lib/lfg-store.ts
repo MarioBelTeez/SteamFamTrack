@@ -1,3 +1,4 @@
+import { readDiscordLinkOf } from "./discord-links.ts";
 import type { SteamFamDb } from "./family-access";
 import type { LfgSeeking, OpenSeat } from "./lfg";
 
@@ -322,15 +323,10 @@ export async function getDiscordLinkWithMembership(
   discordUsername: string | null;
   belteezMember: boolean | null;
 } | null> {
-  const { data, error } = await db
-    .from("discord_links")
-    .select("discord_user_id, discord_username, belteez_member, updated_at")
-    .eq("steam_id64", steamId64)
-    .order("updated_at", { ascending: false })
-    .limit(1)
-    .maybeSingle();
-  if (error) fail("load Discord link", error.message);
-  if (!data?.discord_user_id) return null;
+  const data = await readDiscordLinkOf(db, steamId64).catch((err: Error) =>
+    fail("load Discord link", err.message)
+  );
+  if (!data) return null;
   return {
     discordUserId: String(data.discord_user_id),
     discordUsername:

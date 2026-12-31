@@ -142,7 +142,7 @@ describe("parseInboxDmType", () => {
 
   it("has the family page notice, which names no family", () => {
     assert.equal(parseInboxDmType("family_public"), "family_public");
-    assert.match(buildInboxDm("family_public"), /keeps it private.*https:\/\/steamft\.com$/);
+    assert.match(buildInboxDm("family_public"), /keep it private.*https:\/\/steamft\.com$/);
   });
 
   it("accepts match_offer and match_revealed, and returns null for any other unknown type", () => {
@@ -160,7 +160,7 @@ describe("buildInboxDm for a replacement notice", () => {
     const text = buildInboxDm("replacement_notice");
     assert.equal(
       text,
-      "You have a new notice about your Steam Family on SteamFT. Open the site to read it: https://steamft.com"
+      "You have a new message about your Steam Family on SteamFT. Read it here: https://steamft.com"
     );
     assert.ok(!/replac/i.test(text));
     assert.ok(!text.includes(String.fromCharCode(0x2014)));
@@ -172,23 +172,23 @@ describe("buildInboxDm", () => {
     const text = buildInboxDm("waitlist_added");
     assert.equal(
       text,
-      "Someone added you to a Steam Family waitlist on SteamFT. Open the site to review it or remove yourself: https://steamft.com"
+      "Someone added you to the waiting list of a Steam Family on SteamFT. You can check it or remove yourself here: https://steamft.com"
     );
     assert.ok(!text.includes("—"));
   });
 
-  it("matches the site's generic match_offer and match_revealed strings", () => {
+  it("has plain match_offer and match_revealed messages", () => {
     const offer = buildInboxDm("match_offer");
     assert.equal(
       offer,
-      "You have a new LFG match on SteamFT. Open the site to see it and answer: https://steamft.com"
+      "We found a new match for you on SteamFT. See it and answer here: https://steamft.com"
     );
     assert.ok(!offer.includes("—"));
 
     const revealed = buildInboxDm("match_revealed");
     assert.equal(
       revealed,
-      "Both of you said yes on SteamFT. Open the site to see how to reach each other: https://steamft.com"
+      "You both said yes on SteamFT. See how to contact each other here: https://steamft.com"
     );
     assert.ok(!revealed.includes("—"));
   });

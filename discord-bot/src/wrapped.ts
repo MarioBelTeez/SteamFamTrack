@@ -7,13 +7,13 @@ import {
   ChatInputCommandInteraction,
   EmbedBuilder,
 } from "discord.js";
-import { EMBED_COLOR, formatMoney, getApiBaseUrl, getSupabaseClient } from "./config";
+import { EMBED_COLOR, formatMoney, getApiBaseUrl, getSupabaseClient, siteUrl } from "./config";
+import { connectText, lookupLink, problemReply, type DiscordLink } from "./links";
 import { isProfileRegion, type ProfileRegion } from "./profile-state";
 import type { SavedFamilyData } from "./types";
 
 const WRAPPED_TIMEOUT_MS = 22_000;
 const OG_TIMEOUT_MS = 20_000;
-const ACCENT_AMBER = 0xf59e0b;
 
 interface PlayerWrappedSummary {
   year: number;
@@ -29,7 +29,6 @@ interface PlayerWrappedSummary {
   gamesTouchedInYear: number;
   shareableRawValue: number;
   totalLifetimeHours: number;
-  archetype: { title: string; subtitle: string };
 }
 
 interface FamilyWrappedSummary {
@@ -51,8 +50,13 @@ interface FamilyWrappedSummary {
 }
 
 function publicWrappedUrl(): string {
-  const raw = process.env.STEAMFT_PUBLIC_URL?.trim() || "https://steamft.com";
-  return `${raw.replace(/\/+$/, "")}/wrapped?utm_source=discord&utm_medium=wrapped_card`;
+  return siteUrl("/wrapped?utm_source=discord&utm_medium=wrapped_card");
+}
+
+function failureText(status: number | undefined): string {
+  return status === 429
+    ? "Too many people asked at once. Wait a few minutes, then try again."
+    : "I could not make this Wrapped. Check that the Steam profile and game details are public, then try again in a few minutes.";
 }
 
 function signWrappedFamilyToken(slug: string): string | null {
@@ -80,36 +84,16 @@ function signWrappedFamilyToken(slug: string): string | null {
   return `${payloadB64}.${sigB64}`;
 }
 
-async function lookupLinkedSteam(discordUserId: string): Promise<{
-  steamId64: string | null;
-  steamInput: string | null;
-  preferredRegion: ProfileRegion | null;
-}> {
+async function lookupPreferredRegion(steamId64: string): Promise<ProfileRegion | null> {
   const db = getSupabaseClient();
-  if (!db) {
-    return { steamId64: null, steamInput: null, preferredRegion: null };
-  }
-  const { data } = await db
-    .from("discord_links")
-    .select("steam_id64, steam_input")
-    .eq("discord_user_id", discordUserId)
+  if (!db) return null;
+  const { data: pref } = await db
+    .from("steam_preferences")
+    .select("preferred_region")
+    .eq("steam_id64", steamId64)
     .maybeSingle();
-
-  const steamId64 = data?.steam_id64 ? String(data.steam_id64) : null;
-  const steamInput = data?.steam_input ? String(data.steam_input) : null;
-
-  let preferredRegion: ProfileRegion | null = null;
-  if (steamId64) {
-    const { data: pref } = await db
-      .from("steam_preferences")
-      .select("preferred_region")
-      .eq("steam_id64", steamId64)
-      .maybeSingle();
-    const raw = pref?.preferred_region ? String(pref.preferred_region) : "";
-    if (isProfileRegion(raw)) preferredRegion = raw;
-  }
-
-  return { steamId64, steamInput, preferredRegion };
+  const raw = pref?.preferred_region ? String(pref.preferred_region) : "";
+  return isProfileRegion(raw) ? raw : null;
 }
 
 export async function handleWrapped(
@@ -135,15 +119,15 @@ export async function handleWrapped(
     const familyOpt = interaction.options.getString("family");
     const famOrErr = await resolveFamily(interaction.user.id, familyOpt);
     if (typeof famOrErr === "string") {
-      await interaction.editReply({ content: famOrErr });
+      await interaction.editReply(problemReply(famOrErr));
       return;
     }
 
     const token = signWrappedFamilyToken(famOrErr.slug);
     if (!token) {
+      console.error("Family Wrapped has no signing secret (DISCORD_LINK_SECRET).");
       await interaction.editReply({
-        content:
-          "Wrapped signing secret is not configured on this bot (`DISCORD_LINK_SECRET` / `SUPABASE_SERVICE_ROLE_KEY`).",
+        content: "Family Wrapped does not work right now. Please try again later.",
       });
       return;
     }
@@ -162,48 +146,51 @@ export async function handleWrapped(
     const [jsonRes, imgRes] = await Promise.all([
       fetch(jsonUrl.toString(), {
         signal: AbortSignal.timeout(WRAPPED_TIMEOUT_MS),
+      }).catch((err) => {
+        console.error("Family Wrapped request failed:", err);
+        return null;
       }),
       fetch(imgUrl.toString(), {
         signal: AbortSignal.timeout(OG_TIMEOUT_MS),
       }).catch(() => null),
     ]);
 
-    const body = (await jsonRes.json().catch(() => ({}))) as {
+    const body = ((await jsonRes?.json().catch(() => null)) ?? {}) as {
       wrapped?: FamilyWrappedSummary;
       currencySymbol?: string;
       error?: string;
     };
 
-    if (!jsonRes.ok || !body.wrapped) {
-      await interaction.editReply({
-        content: body.error || `Could not build Family Wrapped (${jsonRes.status}).`,
-      });
+    if (!jsonRes?.ok || !body.wrapped) {
+      console.error("Family Wrapped failed:", jsonRes?.status, body.error);
+      await interaction.editReply({ content: failureText(jsonRes?.status) });
       return;
     }
 
     const w = body.wrapped;
     const sym = body.currencySymbol || "$";
     const touchedPart = w.hasLastPlayedData
-      ? `**${w.gamesTouchedInYear}** titles booted in ${w.year} · `
+      ? `**${w.gamesTouchedInYear}** games were played in ${w.year}.\n`
       : "";
     const mvpPart = w.mvpContributor
-      ? `\n🏆 **Squad MVP:** ${w.mvpContributor.name} (${w.mvpContributor.sharePercent}% share)`
+      ? `\n**${w.mvpContributor.name}** brings the most: ${w.mvpContributor.sharePercent}% of the value of all members' games.`
       : "";
 
     const embed = new EmbedBuilder()
-      .setColor(ACCENT_AMBER)
-      .setTitle(`✨ ${w.familyName} — ${w.year} Steam Family Wrapped`)
+      .setColor(EMBED_COLOR)
+      .setTitle(`${w.familyName}: Steam Family Wrapped ${w.year}`)
       .setDescription(
-        `${touchedPart}**${formatMoney(w.uniqueCatalogValue, sym)}** shared pool (${w.uniqueCatalogGames} games) · **${w.combinedLifetimeHours.toLocaleString()}h** squad lifetime${mvpPart}`
+        `${touchedPart}**${w.uniqueCatalogGames}** different games worth **${formatMoney(w.uniqueCatalogValue, sym)}** at full price.\n` +
+          `**${w.combinedLifetimeHours.toLocaleString("en-US")}** hours played by all members, all years.${mvpPart}`
       )
       .setFooter({
-        text: `steamft.com/wrapped · ${w.memberCount} active members · ${w.region.toUpperCase()}`,
+        text: `SteamFT. ${w.memberCount} members. Prices: ${w.region.toUpperCase()}`,
       })
       .setTimestamp();
 
     const row = new ActionRowBuilder<ButtonBuilder>().addComponents(
       new ButtonBuilder()
-        .setLabel("Get Your 2026 Wrapped")
+        .setLabel("See your 2026 Wrapped")
         .setStyle(ButtonStyle.Link)
         .setURL(publicWrappedUrl())
     );
@@ -229,20 +216,33 @@ export async function handleWrapped(
   // Player Wrapped mode
   const steamArg = interaction.options.getString("steam")?.trim() || null;
   const targetUser = interaction.options.getUser("user") ?? interaction.user;
-  const linked = await lookupLinkedSteam(targetUser.id);
+  let link: DiscordLink | null = null;
+  try {
+    link = await lookupLink(targetUser.id);
+  } catch (err) {
+    console.error("Failed to read the Steam connection:", err);
+  }
 
-  const query = steamArg || linked.steamId64 || linked.steamInput;
+  const query = steamArg || link?.steamId64;
   if (!query) {
-    const who =
+    if (!link) {
+      await interaction.editReply({
+        content: "I could not check the Steam connection right now. Try again in a few minutes.",
+      });
+      return;
+    }
+    await interaction.editReply(
       targetUser.id === interaction.user.id
-        ? "Link your Steam account first with `/link` or pass `steam:<profile URL or ID>`."
-        : `<@${targetUser.id}> hasn't linked a Steam account yet — pass \`steam:<profile URL or ID>\` instead.`;
-    await interaction.editReply({ content: who });
+        ? problemReply(connectText(link))
+        : { content: `<@${targetUser.id}> has not connected Steam yet. Use the \`steam\` option with their Steam profile link.` }
+    );
     return;
   }
 
   const region: ProfileRegion =
-    explicitRegion ?? linked.preferredRegion ?? "ma";
+    explicitRegion ??
+    (link?.steamId64 ? await lookupPreferredRegion(link.steamId64) : null) ??
+    "ma";
 
   const jsonUrl = new URL(`${getApiBaseUrl()}/api/wrapped/player`);
   jsonUrl.searchParams.set("query", query);
@@ -255,50 +255,54 @@ export async function handleWrapped(
   const [jsonRes, imgRes] = await Promise.all([
     fetch(jsonUrl.toString(), {
       signal: AbortSignal.timeout(WRAPPED_TIMEOUT_MS),
+    }).catch((err) => {
+      console.error("Player Wrapped request failed:", err);
+      return null;
     }),
     fetch(imgUrl.toString(), {
       signal: AbortSignal.timeout(OG_TIMEOUT_MS),
     }).catch(() => null),
   ]);
 
-  const body = (await jsonRes.json().catch(() => ({}))) as {
+  const body = ((await jsonRes?.json().catch(() => null)) ?? {}) as {
     wrapped?: PlayerWrappedSummary;
     currencySymbol?: string;
     error?: string;
   };
 
-  if (!jsonRes.ok || !body.wrapped) {
-    await interaction.editReply({
-      content: body.error || `Could not build Steam Wrapped (${jsonRes.status}).`,
-    });
+  if (!jsonRes?.ok || !body.wrapped) {
+    console.error("Player Wrapped failed:", jsonRes?.status, body.error);
+    await interaction.editReply({ content: failureText(jsonRes?.status) });
     return;
   }
 
   const w = body.wrapped;
   const sym = body.currencySymbol || "$";
   const touchedPart = w.hasLastPlayedData
-    ? `**${w.gamesTouchedInYear}** games booted in ${w.year} · `
+    ? `**${w.gamesTouchedInYear}** games played in ${w.year}.\n`
     : "";
 
   const embed = new EmbedBuilder()
     .setColor(EMBED_COLOR)
-    .setTitle(`✨ ${w.personaName} — ${w.year} Steam Wrapped`)
+    .setTitle(`${w.personaName}: Steam Wrapped ${w.year}`)
     .setURL(w.profileUrl)
     .setDescription(
-      `**${w.archetype.title}** — *${w.archetype.subtitle}*\n${touchedPart}**${formatMoney(w.shareableRawValue, sym)}** shareable pool (${w.shareableGames}/${w.totalGames} games) · **${w.totalLifetimeHours.toLocaleString()}h** lifetime`
+      `${touchedPart}**${w.totalGames}** games. **${w.shareableGames}** of them can be shared with a Steam Family.\n` +
+        `The games that can be shared are worth **${formatMoney(w.shareableRawValue, sym)}** at full price.\n` +
+        `**${w.totalLifetimeHours.toLocaleString("en-US")}** hours played, all years.`
     )
     .setFooter({
-      text: `steamft.com/wrapped · ${w.region.toUpperCase()}`,
+      text: `SteamFT. Prices: ${w.region.toUpperCase()}`,
     })
     .setTimestamp();
 
   const row = new ActionRowBuilder<ButtonBuilder>().addComponents(
     new ButtonBuilder()
-      .setLabel("Get Your 2026 Wrapped")
+      .setLabel("See your 2026 Wrapped")
       .setStyle(ButtonStyle.Link)
       .setURL(publicWrappedUrl()),
     new ButtonBuilder()
-      .setLabel("Steam Profile")
+      .setLabel("Steam profile")
       .setStyle(ButtonStyle.Link)
       .setURL(w.profileUrl)
   );

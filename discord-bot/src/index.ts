@@ -1,6 +1,6 @@
 import "dotenv/config";
 import { Client, Events, GatewayIntentBits, MessageFlags } from "discord.js";
-import { handleInteraction } from "./handlers";
+import { handleBotButton, handleInteraction, isBotButton, tell } from "./handlers";
 import { handleProfileComponent } from "./profile";
 import { isProfileCustomId } from "./profile-state";
 import { startInboxDmPoller } from "./inbox-dm";
@@ -18,12 +18,22 @@ const client = new Client({
 });
 
 client.once(Events.ClientReady, (readyClient) => {
-  console.log(`SteamFamTrack bot logged in as ${readyClient.user.tag}`);
+  console.log(`SteamFT bot logged in as ${readyClient.user.tag}`);
   startLfgWelcomePoller(readyClient);
   startInboxDmPoller(readyClient);
 });
 
 client.on(Events.InteractionCreate, async (interaction) => {
+  if (interaction.isButton() && isBotButton(interaction.customId)) {
+    try {
+      await handleBotButton(interaction);
+    } catch (err) {
+      console.error("A button failed:", err);
+      await tell(interaction, "That didn't work. Try again in a minute.").catch(() => undefined);
+    }
+    return;
+  }
+
   if (
     (interaction.isButton() || interaction.isStringSelectMenu()) &&
     isProfileCustomId(interaction.customId)
@@ -32,7 +42,7 @@ client.on(Events.InteractionCreate, async (interaction) => {
       await handleProfileComponent(interaction);
     } catch (err) {
       console.error("Unhandled /profile component error:", err);
-      const content = "Something went wrong updating that card. Try `/profile` again.";
+      const content = "That didn't work. Type /profile again.";
       const reply =
         interaction.deferred || interaction.replied
           ? interaction.followUp({ content, flags: MessageFlags.Ephemeral })
@@ -47,18 +57,12 @@ client.on(Events.InteractionCreate, async (interaction) => {
   try {
     await handleInteraction(interaction);
   } catch (err) {
-    console.error("Unhandled interaction error:", err);
-    const message =
-      err instanceof Error ? err.message : "An unexpected error occurred.";
-    if (interaction.deferred || interaction.replied) {
-      await interaction
-        .editReply({ content: `Error: ${message}` })
-        .catch(() => undefined);
-    } else {
-      await interaction
-        .reply({ content: `Error: ${message}`, ephemeral: true })
-        .catch(() => undefined);
-    }
+    console.error("A command failed:", err);
+    const content = "That didn't work. Steam or SteamFT may be busy. Try again in a minute.";
+    await (interaction.deferred || interaction.replied
+      ? interaction.editReply({ content, components: [] })
+      : interaction.reply({ content, flags: MessageFlags.Ephemeral })
+    ).catch(() => undefined);
   }
 });
 

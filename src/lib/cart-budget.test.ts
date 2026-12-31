@@ -584,9 +584,10 @@ describe("Discord Activity: a participant's add is charged to the participant", 
   // Stand-in for steamfam.discord_links: Discord user -> linked SteamID64.
   const LAUNCHER_DISCORD = "100000000000000001"; // Mario launched the Activity
   const PARTICIPANT_DISCORD = "100000000000000002"; // Adam joined it
-  const discordLinks: Record<string, { steam_id64: string }> = {
-    [LAUNCHER_DISCORD]: { steam_id64: MARIO },
-    [PARTICIPANT_DISCORD]: { steam_id64: ` ${ADAM} ` },
+  const verified_at = "2026-12-31T00:00:00Z";
+  const discordLinks: Record<string, { steam_id64: string; verified_at: string }> = {
+    [LAUNCHER_DISCORD]: { steam_id64: MARIO, verified_at },
+    [PARTICIPANT_DISCORD]: { steam_id64: ` ${ADAM} `, verified_at },
   };
   // The Activity auth route signs each participant's own session from their own link row;
   // the cart route then uses only that session as the requester.
@@ -598,8 +599,14 @@ describe("Discord Activity: a participant's add is charged to the participant", 
   it("resolves the participant's own SteamID64 from their Discord link", () => {
     assert.equal(steamIdFromDiscordLinkRow(discordLinks[PARTICIPANT_DISCORD]), ADAM);
     assert.equal(steamIdFromDiscordLinkRow(null), null);
-    assert.equal(steamIdFromDiscordLinkRow({ steam_id64: "" }), null);
-    assert.equal(steamIdFromDiscordLinkRow({ steam_id64: "not-a-sid" }), null);
+    assert.equal(steamIdFromDiscordLinkRow({ steam_id64: "", verified_at }), null);
+    assert.equal(steamIdFromDiscordLinkRow({ steam_id64: "not-a-sid", verified_at }), null);
+  });
+
+  it("ignores a link that was never confirmed through Steam", () => {
+    assert.equal(steamIdFromDiscordLinkRow({ steam_id64: ADAM, verified_at: null }), null);
+    // Before migration 025 the column isn't there at all.
+    assert.equal(steamIdFromDiscordLinkRow({ steam_id64: ADAM }), null);
   });
 
   it("charges Adam's cap when Adam adds from inside Mario's Activity", () => {

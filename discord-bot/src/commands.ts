@@ -19,7 +19,7 @@ export const commands = [
   new SlashCommandBuilder()
     .setName("link")
     .setDescription(
-      "Verify & link your Steam account via official Steam sign-in"
+      "Connect your Steam account"
     )
     .setIntegrationTypes(integrationTypes)
     .setContexts(contexts),
@@ -27,69 +27,69 @@ export const commands = [
   new SlashCommandBuilder()
     .setName("unlink")
     .setDescription(
-      "Unlink your Discord account from your SteamFT account (can re-link anytime)"
+      "Disconnect your Steam account"
     )
     .setIntegrationTypes(integrationTypes)
     .setContexts(contexts),
 
   new SlashCommandBuilder()
     .setName("family")
-    .setDescription("Inspect your Steam Family catalog, snapshots, swaps, and waitlist")
+    .setDescription("Your Steam family")
     .setIntegrationTypes(integrationTypes)
     .setContexts(contexts)
     .addSubcommand((sub) =>
       sub
         .setName("board")
-        .setDescription("Show the Steam Family contribution leaderboard")
+        .setDescription("Who carries the family and who buys next")
         .addStringOption((opt) =>
           opt
             .setName("family")
-            .setDescription("Optional family name (auto-detects your linked Steam Family if omitted)")
+            .setDescription("Only if you are in more than one family: which one")
             .setRequired(false)
         )
     )
     .addSubcommand((sub) =>
       sub
         .setName("monthly")
-        .setDescription("Show the latest monthly snapshot and delta vs previous month")
+        .setDescription("How the family did this month")
         .addStringOption((opt) =>
           opt
             .setName("family")
-            .setDescription("Optional family name (auto-detects your linked Steam Family if omitted)")
+            .setDescription("Only if you are in more than one family: which one")
             .setRequired(false)
         )
     )
     .addSubcommand((sub) =>
       sub
         .setName("simulate")
-        .setDescription("Simulate swapping an active member with a waitlisted member")
+        .setDescription("What changes if someone leaves and someone else joins")
         .addStringOption((opt) =>
           opt
             .setName("remove_name")
-            .setDescription("Name of the active member to remove")
+            .setDescription("Who would leave")
             .setRequired(true)
         )
         .addStringOption((opt) =>
           opt
             .setName("add_name")
-            .setDescription("Name of the waitlisted member to add")
+            .setDescription("Who would join, from your waiting list")
             .setRequired(true)
         )
         .addStringOption((opt) =>
           opt
             .setName("family")
-            .setDescription("Optional family name (auto-detects your linked Steam Family if omitted)")
+            .setDescription("Only if you are in more than one family: which one")
             .setRequired(false)
         )
     )
     .addSubcommand((sub) =>
       sub
         .setName("waitlist")
-        .setDescription("List waitlisted members and active members' 1-year slot unlock dates")
+        .setDescription("Who is waiting to join and when seats open")
         .addStringOption((opt) =>
           opt
             .setName("family")
-            .setDescription("Optional family name (auto-detects your linked Steam Family if omitted)")
+            .setDescription("Only if you are in more than one family: which one")
             .setRequired(false)
         )
     ),
@@ -97,118 +97,151 @@ export const commands = [
   new SlashCommandBuilder()
     .setName("check")
     .setDescription(
-      "Check a Steam game's discount, Family Sharing support, and who in your family owns it"
+      "What a game costs, if it can be shared and who in your family has it"
     )
     .setIntegrationTypes(integrationTypes)
     .setContexts(contexts)
     .addStringOption((opt) =>
       opt
         .setName("game")
-        .setDescription("Game name, AppID, or Steam Store URL")
+        .setDescription("The game's name or its address on the Steam store")
         .setRequired(true)
     )
     .addStringOption((opt) =>
       opt
         .setName("family")
-        .setDescription("Optional family name (auto-detects your linked Steam Family if omitted)")
+        .setDescription("Only if you are in more than one family: which one")
         .setRequired(false)
     ),
 
   new SlashCommandBuilder()
     .setName("kos")
     .setDescription(
-      "Kill On Sight — lock onto the lowest contributor in your Steam Family who is up next to buy"
+      "Kill on sight: whoever brings the least to the family"
     )
     .setIntegrationTypes(integrationTypes)
     .setContexts(contexts)
     .addStringOption((opt) =>
       opt
         .setName("family")
-        .setDescription("Optional family name (auto-detects your linked Steam Family if omitted)")
+        .setDescription("Only if you are in more than one family: which one")
         .setRequired(false)
+    ),
+
+  new SlashCommandBuilder()
+    .setName("owes")
+    .setDescription("Who still has to buy what after the last spins")
+    .setIntegrationTypes(integrationTypes)
+    .setContexts(contexts)
+    .addStringOption((opt) =>
+      opt.setName("family").setDescription("Only if you are in more than one family: which one").setRequired(false)
+    ),
+
+  new SlashCommandBuilder()
+    .setName("leaderboard")
+    .setDescription("The best players and families on SteamFT")
+    .setIntegrationTypes(integrationTypes)
+    .setContexts(contexts)
+    .addStringOption((opt) =>
+      opt
+        .setName("who")
+        .setDescription("Players or families")
+        .setRequired(false)
+        .addChoices({ name: "Players", value: "players" }, { name: "Families", value: "families" })
+    )
+    .addStringOption((opt) =>
+      opt
+        .setName("by")
+        .setDescription("What counts")
+        .setRequired(false)
+        .addChoices(
+          { name: "What the games are worth", value: "value" },
+          { name: "Number of games", value: "games" },
+          { name: "Hours played", value: "hours" }
+        )
     ),
 
   new SlashCommandBuilder()
     .setName("profile")
     .setDescription(
-      "Flex a Steam profile card with level, catalog value, playtime, and top games"
+      "Show off a Steam profile: level, hours, worth and top games"
     )
     .setIntegrationTypes(integrationTypes)
     .setContexts(contexts)
     .addUserOption((opt) =>
       opt
         .setName("user")
-        .setDescription("Discord user whose linked Steam profile you want to inspect")
+        .setDescription("Someone else on Discord")
         .setRequired(false)
     )
     .addStringOption((opt) =>
       opt
         .setName("steam")
-        .setDescription("Optional Steam profile URL, vanity name, or SteamID64")
+        .setDescription("Any Steam profile, by its address or name")
         .setRequired(false)
     )
     .addStringOption((opt) =>
       opt
         .setName("region")
-        .setDescription("Pricing region (defaults to your saved preference)")
+        .setDescription("Prices from which country")
         .setRequired(false)
         .addChoices(
-          { name: "MENA-USD (ma)", value: "ma" },
-          { name: "United States (us)", value: "us" },
-          { name: "Europe (eu)", value: "eu" },
-          { name: "United Kingdom (gb)", value: "gb" },
-          { name: "Brazil (br)", value: "br" },
-          { name: "Japan (jp)", value: "jp" }
+          { name: "Morocco and Middle East (US dollars)", value: "ma" },
+          { name: "United States", value: "us" },
+          { name: "Europe", value: "eu" },
+          { name: "United Kingdom", value: "gb" },
+          { name: "Brazil", value: "br" },
+          { name: "Japan", value: "jp" }
         )
     ),
 
   new SlashCommandBuilder()
     .setName("wrapped")
     .setDescription(
-      "Generate a 2026 Steam Family Wrapped card for your squad (or a solo quick card)"
+      "Your family's year on Steam, or just yours"
     )
     .setIntegrationTypes(integrationTypes)
     .setContexts(contexts)
     .addStringOption((opt) =>
       opt
         .setName("mode")
-        .setDescription("Family Wrapped (default) or Solo Quick Card")
+        .setDescription("The whole family or one player")
         .setRequired(false)
         .addChoices(
-          { name: "Family Wrapped (default)", value: "family" },
-          { name: "Solo Quick Card", value: "player" }
+          { name: "The family", value: "family" },
+          { name: "One player", value: "player" }
         )
     )
     .addUserOption((opt) =>
       opt
         .setName("user")
-        .setDescription("Discord user whose linked Steam account to wrap (Player mode)")
+        .setDescription("Someone else on Discord")
         .setRequired(false)
     )
     .addStringOption((opt) =>
       opt
         .setName("steam")
-        .setDescription("Steam profile URL, vanity ID, or SteamID64 (Player mode)")
+        .setDescription("Any Steam profile, by its address or name")
         .setRequired(false)
     )
     .addStringOption((opt) =>
       opt
         .setName("family")
-        .setDescription("Optional family name if you belong to multiple families (Family mode)")
+        .setDescription("Only if you are in more than one family: which one")
         .setRequired(false)
     )
     .addStringOption((opt) =>
       opt
         .setName("region")
-        .setDescription("Pricing region")
+        .setDescription("Prices from which country")
         .setRequired(false)
         .addChoices(
-          { name: "MENA-USD (ma)", value: "ma" },
-          { name: "United States (us)", value: "us" },
-          { name: "Europe (eu)", value: "eu" },
-          { name: "United Kingdom (gb)", value: "gb" },
-          { name: "Brazil (br)", value: "br" },
-          { name: "Japan (jp)", value: "jp" }
+          { name: "Morocco and Middle East (US dollars)", value: "ma" },
+          { name: "United States", value: "us" },
+          { name: "Europe", value: "eu" },
+          { name: "United Kingdom", value: "gb" },
+          { name: "Brazil", value: "br" },
+          { name: "Japan", value: "jp" }
         )
     ),
 ];

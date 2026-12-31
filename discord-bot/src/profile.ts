@@ -11,7 +11,8 @@ import {
   StringSelectMenuInteraction,
   type InteractionEditReplyOptions,
 } from "discord.js";
-import { EMBED_COLOR, formatMoney, getApiBaseUrl, getSupabaseClient } from "./config";
+import { EMBED_COLOR, formatMoney, getApiBaseUrl, getSupabaseClient, siteUrl } from "./config";
+import { connectText, lookupLink, problemReply, type DiscordLink } from "./links";
 import {
   CooldownTracker,
   PROFILE_COMPARE_COOLDOWN_MS,
@@ -30,22 +31,28 @@ import {
 const PROFILE_FETCH_TIMEOUT_MS = 20_000;
 const OG_FETCH_TIMEOUT_MS = 18_000;
 const CARD_FILE_NAME = "steam-profile.png";
-const ACCENT_BLUE = 0x38bdf8;
 
-const REGION_OPTIONS: Array<{ value: ProfileRegion; label: string; emoji: string }> = [
-  { value: "ma", label: "MENA-USD (MA)", emoji: "🇲🇦" },
-  { value: "us", label: "United States (US)", emoji: "🇺🇸" },
-  { value: "eu", label: "Europe (EU)", emoji: "🇪🇺" },
-  { value: "gb", label: "United Kingdom (GB)", emoji: "🇬🇧" },
-  { value: "br", label: "Brazil (BR)", emoji: "🇧🇷" },
-  { value: "jp", label: "Japan (JP)", emoji: "🇯🇵" },
+const REGION_OPTIONS: Array<{ value: ProfileRegion; label: string }> = [
+  { value: "ma", label: "Morocco and Middle East (US dollars)" },
+  { value: "us", label: "United States" },
+  { value: "eu", label: "Europe" },
+  { value: "gb", label: "United Kingdom" },
+  { value: "br", label: "Brazil" },
+  { value: "jp", label: "Japan" },
 ];
 
-const VIEW_BUTTONS: Array<{ view: ProfileView; label: string; emoji: string }> = [
-  { view: "overview", label: "Overview", emoji: "📊" },
-  { view: "value", label: "Most Valuable", emoji: "💎" },
-  { view: "played", label: "Most Played", emoji: "⏱️" },
+const VIEW_BUTTONS: Array<{ view: ProfileView; label: string }> = [
+  { view: "overview", label: "Overview" },
+  { view: "value", label: "Most expensive" },
+  { view: "played", label: "Most played" },
 ];
+
+const CHECK_FAILED = "I could not check your Steam connection right now. Try again in a few minutes.";
+const PROFILE_FAILED =
+  "I could not read this Steam profile. Check that the profile and game details are public on Steam, then try again.";
+
+const regionName = (region: ProfileRegion): string =>
+  REGION_OPTIONS.find((o) => o.value === region)?.label ?? region.toUpperCase();
 
 const editCooldown = new CooldownTracker(PROFILE_EDIT_COOLDOWN_MS);
 const compareCooldown = new CooldownTracker(PROFILE_COMPARE_COOLDOWN_MS);
@@ -84,13 +91,8 @@ interface SteamProfileApiResponse {
 
 type FetchedProfile = { profile: SteamProfile; symbol: string };
 
-function publicSiteUrl(): string {
-  const raw = process.env.STEAMFT_PUBLIC_URL?.trim() || "https://steamft.com";
-  return raw.replace(/\/+$/, "");
-}
-
 function siteLink(): string {
-  return `${publicSiteUrl()}/?utm_source=discord&utm_medium=profile_card`;
+  return siteUrl("/?utm_source=discord&utm_medium=profile_card");
 }
 
 async function fetchProfile(steamQuery: string, region: ProfileRegion): Promise<FetchedProfile> {
@@ -134,7 +136,6 @@ function buildComponents(state: ProfileCardState, profileUrl: string) {
       new ButtonBuilder()
         .setCustomId(encodeProfileCustomId("v", { ...state, view: b.view }))
         .setLabel(b.label)
-        .setEmoji(b.emoji)
         .setStyle(b.view === state.view ? ButtonStyle.Primary : ButtonStyle.Secondary)
         .setDisabled(b.view === state.view)
     )
@@ -143,12 +144,11 @@ function buildComponents(state: ProfileCardState, profileUrl: string) {
   const regionRow = new ActionRowBuilder<StringSelectMenuBuilder>().addComponents(
     new StringSelectMenuBuilder()
       .setCustomId(encodeProfileCustomId("r", state))
-      .setPlaceholder("Switch pricing region")
+      .setPlaceholder("Choose a country for prices")
       .addOptions(
         REGION_OPTIONS.map((o) => ({
           label: o.label,
           value: o.value,
-          emoji: o.emoji,
           default: o.value === state.region,
         }))
       )
@@ -157,32 +157,31 @@ function buildComponents(state: ProfileCardState, profileUrl: string) {
   const actionRow = new ActionRowBuilder<ButtonBuilder>().addComponents(
     new ButtonBuilder()
       .setCustomId(encodeProfileCustomId("c", state))
-      .setLabel("Compare with Me")
-      .setEmoji("⚔️")
+      .setLabel("Compare with me")
       .setStyle(ButtonStyle.Success),
     new ButtonBuilder()
       .setCustomId(encodeProfileCustomId("a", state))
-      .setLabel("Launch Activity")
-      .setEmoji("🎮")
+      .setLabel("Open SteamFT")
       .setStyle(ButtonStyle.Secondary),
-    new ButtonBuilder().setLabel("Steam Profile").setStyle(ButtonStyle.Link).setURL(profileUrl)
+    new ButtonBuilder().setLabel("Steam profile").setStyle(ButtonStyle.Link).setURL(profileUrl)
   );
 
   return [viewRow, regionRow, actionRow];
 }
 
 function buildEmbed(p: SteamProfile, sym: string, state: ProfileCardState): EmbedBuilder {
-  const levelLabel = p.steamLevel !== null ? ` · LVL ${p.steamLevel}` : "";
-  const viewLabel = VIEW_BUTTONS.find((b) => b.view === state.view)?.label ?? "Overview";
+  const levelLabel = p.steamLevel !== null ? ` (Steam level ${p.steamLevel})` : "";
   return new EmbedBuilder()
-    .setColor(state.view === "played" ? ACCENT_BLUE : EMBED_COLOR)
-    .setTitle(`🎮 ${p.personaName}${levelLabel}`)
+    .setColor(EMBED_COLOR)
+    .setTitle(`${p.personaName}${levelLabel}`)
     .setURL(p.profileUrl)
     .setDescription(
-      `**${formatMoney(p.totalRawValue, sym)}** raw catalog value · **${p.shareableGames}/${p.totalGames}** shareable games · **${p.totalPlaytimeHours.toLocaleString()}h** played`
+      `**${p.totalGames.toLocaleString("en-US")}** games worth **${formatMoney(p.totalRawValue, sym)}** at full price.\n` +
+        `**${p.shareableGames.toLocaleString("en-US")}** of them can be shared with a Steam Family.\n` +
+        `**${p.totalPlaytimeHours.toLocaleString("en-US")}** hours played.`
     )
     .setFooter({
-      text: `steamft.com · ${viewLabel} · ${state.region.toUpperCase()} · Avg ${formatMoney(p.avgGameValue, sym)}/game`,
+      text: `SteamFT. Prices: ${regionName(state.region)}. Average price of one game: ${formatMoney(p.avgGameValue, sym)}`,
     })
     .setTimestamp();
 }
@@ -191,20 +190,20 @@ function addFallbackFields(embed: EmbedBuilder, p: SteamProfile, sym: string, vi
   if (p.avatarUrl) embed.setThumbnail(p.avatarUrl);
   if (view !== "played" && p.topValueGames.length > 0) {
     embed.addFields({
-      name: "Top Valuable Games",
+      name: "Most expensive games",
       value: p.topValueGames
         .slice(0, 5)
-        .map((g, i) => `${i + 1}. **${g.name}** — ${formatMoney(g.rawPrice, sym)}`)
+        .map((g, i) => `${i + 1}. **${g.name}**: ${formatMoney(g.rawPrice, sym)}`)
         .join("\n"),
       inline: true,
     });
   }
   if (view !== "value" && p.topPlayedGames.length > 0) {
     embed.addFields({
-      name: "Most Played Games",
+      name: "Most played games",
       value: p.topPlayedGames
         .slice(0, 5)
-        .map((g, i) => `${i + 1}. **${g.name}** — ${g.playtimeHours}h`)
+        .map((g, i) => `${i + 1}. **${g.name}**: ${g.playtimeHours} hours`)
         .join("\n"),
       inline: true,
     });
@@ -235,19 +234,14 @@ async function buildProfileMessage(
   return { embeds: [embed], files: [], attachments: [], components };
 }
 
-async function lookupLinkedSteam(discordUserId: string) {
-  const db = getSupabaseClient();
-  if (!db) return { db: null, steamId64: null, steamInput: null } as const;
-  const { data } = await db
-    .from("discord_links")
-    .select("steam_id64, steam_input")
-    .eq("discord_user_id", discordUserId)
-    .maybeSingle();
-  return {
-    db,
-    steamId64: data?.steam_id64 ? String(data.steam_id64) : null,
-    steamInput: data?.steam_input ? String(data.steam_input) : null,
-  } as const;
+/** null when the check itself failed. */
+async function checkLink(discordUserId: string): Promise<DiscordLink | null> {
+  try {
+    return await lookupLink(discordUserId);
+  } catch (err) {
+    console.error("Failed to read the Steam connection:", err);
+    return null;
+  }
 }
 
 async function lookupPreferredRegion(steamId64: string): Promise<ProfileRegion | null> {
@@ -275,23 +269,21 @@ export async function handleProfile(interaction: ChatInputCommandInteraction): P
   let steamQuery = explicitSteam;
 
   if (!steamQuery) {
-    const link = await lookupLinkedSteam(targetUser?.id ?? interaction.user.id);
-    if (!link.db) {
-      await interaction.editReply(
-        "Supabase is not configured on this bot. Pass a `steam` profile URL/SteamID64 directly."
-      );
+    const link = await checkLink(targetUser?.id ?? interaction.user.id);
+    if (!link) {
+      await interaction.editReply(CHECK_FAILED);
       return;
     }
-    steamQuery = link.steamId64 || link.steamInput;
+    steamQuery = link.steamId64;
     if (!steamQuery) {
       await interaction.editReply(
         targetUser && targetUser.id !== interaction.user.id
-          ? `**${targetUser.username}** hasn't linked their Steam account yet. They can run \`/link\` or you can pass the \`steam\` option directly.`
-          : "Link your Steam account first with `/link`, or pass a Steam URL / vanity name in the `steam` option."
+          ? `**${targetUser.username}** has not connected Steam yet. Use the \`steam\` option with their Steam profile link.`
+          : problemReply(connectText(link))
       );
       return;
     }
-    if (!region && link.steamId64) region = await lookupPreferredRegion(link.steamId64);
+    if (!region) region = await lookupPreferredRegion(steamQuery);
   }
 
   const effectiveRegion: ProfileRegion = region ?? "ma";
@@ -300,8 +292,8 @@ export async function handleProfile(interaction: ChatInputCommandInteraction): P
   try {
     fetched = await fetchProfile(steamQuery, effectiveRegion);
   } catch (err) {
-    const msg = err instanceof Error ? err.message : "Network error";
-    await interaction.editReply(`Failed to load Steam profile: ${msg}`);
+    console.error("Failed to load a Steam profile:", err);
+    await interaction.editReply(PROFILE_FAILED);
     return;
   }
 
@@ -332,7 +324,7 @@ async function replyEphemeral(interaction: ProfileComponentInteraction, content:
 export async function handleProfileComponent(interaction: ProfileComponentInteraction): Promise<void> {
   const decoded = decodeProfileCustomId(interaction.customId);
   if (!decoded) {
-    await replyEphemeral(interaction, "This card control is invalid. Run `/profile` again.");
+    await replyEphemeral(interaction, "This button does not work any more. Type `/profile` to get a new card.");
     return;
   }
 
@@ -344,7 +336,7 @@ export async function handleProfileComponent(interaction: ProfileComponentIntera
   if (isCardExpired(interaction.message.createdTimestamp)) {
     // Strip the stale controls so nobody else trips over them, then explain.
     await interaction.update({ components: [] }).catch(() => undefined);
-    await replyEphemeral(interaction, "⌛ This card's controls expired. Run `/profile` for a fresh one.");
+    await replyEphemeral(interaction, "These buttons are too old. Type `/profile` to get a new card.");
     return;
   }
 
@@ -357,7 +349,7 @@ export async function handleProfileComponent(interaction: ProfileComponentIntera
   if (!canEditCard(interaction.user.id, decoded.ownerId)) {
     await replyEphemeral(
       interaction,
-      `🔒 Only <@${decoded.ownerId}> can flip this card. Run \`/profile\` for your own, or tap **Compare with Me**.`
+      `Only <@${decoded.ownerId}> can change this card. Type \`/profile\` to get your own, or press **Compare with me**.`
     );
     return;
   }
@@ -368,7 +360,7 @@ export async function handleProfileComponent(interaction: ProfileComponentIntera
   if (decoded.action === "r") {
     const picked = interaction.isStringSelectMenu() ? interaction.values[0] : null;
     if (!isProfileRegion(picked)) {
-      await replyEphemeral(interaction, "Unknown region.");
+      await replyEphemeral(interaction, "I do not know this country. Choose one from the list.");
       return;
     }
     nextRegion = picked;
@@ -380,12 +372,12 @@ export async function handleProfileComponent(interaction: ProfileComponentIntera
 async function rerenderCard(interaction: ProfileComponentInteraction, next: ProfileCardState) {
   const messageId = interaction.message.id;
   if (renderingMessages.has(messageId)) {
-    await replyEphemeral(interaction, "⏳ Still rendering the last change — give it a second.");
+    await replyEphemeral(interaction, "Your last change is still loading. Wait a moment.");
     return;
   }
   const cd = editCooldown.hit(interaction.user.id);
   if (!cd.ok) {
-    await replyEphemeral(interaction, `⏳ Slow down — try again in ${Math.ceil(cd.retryInMs / 1000)}s.`);
+    await replyEphemeral(interaction, `Please wait ${Math.ceil(cd.retryInMs / 1000)} seconds, then try again.`);
     return;
   }
 
@@ -399,8 +391,9 @@ async function rerenderCard(interaction: ProfileComponentInteraction, next: Prof
     await interaction.editReply(await buildProfileMessage(fetched, next, image));
   } catch (err) {
     console.error("Failed to re-render /profile card:", err);
-    const msg = err instanceof Error ? err.message : "Unknown error";
-    await replyEphemeral(interaction, `Couldn't update the card: ${msg}`).catch(() => undefined);
+    await replyEphemeral(interaction, "I could not update the card. Try again in a minute.").catch(
+      () => undefined
+    );
   } finally {
     renderingMessages.delete(messageId);
   }
@@ -409,20 +402,24 @@ async function rerenderCard(interaction: ProfileComponentInteraction, next: Prof
 async function handleCompare(interaction: ProfileComponentInteraction, state: ProfileCardState) {
   const cd = compareCooldown.hit(interaction.user.id);
   if (!cd.ok) {
-    await replyEphemeral(interaction, `⏳ Compare is on cooldown — try again in ${Math.ceil(cd.retryInMs / 1000)}s.`);
+    await replyEphemeral(interaction, `Please wait ${Math.ceil(cd.retryInMs / 1000)} seconds before you compare again.`);
     return;
   }
 
   await interaction.deferReply({ flags: MessageFlags.Ephemeral });
 
-  const link = await lookupLinkedSteam(interaction.user.id);
-  const mySteam = link.steamId64 || link.steamInput;
-  if (!mySteam) {
-    await interaction.editReply("Link your Steam account with `/link` first, then tap **Compare with Me** again.");
+  const link = await checkLink(interaction.user.id);
+  if (!link) {
+    await interaction.editReply(CHECK_FAILED);
     return;
   }
-  if (link.steamId64 === state.steamId64) {
-    await interaction.editReply("That's your own card — share it and let someone else hit **Compare with Me**. 😎");
+  const mySteam = link.steamId64;
+  if (!mySteam) {
+    await interaction.editReply(problemReply(connectText(link)));
+    return;
+  }
+  if (mySteam === state.steamId64) {
+    await interaction.editReply("This is your own card. Ask a friend to press **Compare with me**.");
     return;
   }
 
@@ -434,39 +431,42 @@ async function handleCompare(interaction: ProfileComponentInteraction, state: Pr
       fetchProfile(state.steamId64, state.region),
     ]);
   } catch (err) {
-    const msg = err instanceof Error ? err.message : "Network error";
-    await interaction.editReply(`Couldn't load both profiles: ${msg}`);
+    console.error("Failed to load both Steam profiles:", err);
+    await interaction.editReply(
+      "I could not read both Steam profiles. Check that both are public on Steam, then try again."
+    );
     return;
   }
 
   const diff = buildProfileDiff(mine.profile, theirs.profile, theirs.symbol);
-  const mark = (w: string, side: "mine" | "theirs") => (w === side ? " 🏆" : "");
+  const mark = (value: string, w: string, side: "mine" | "theirs") =>
+    w === side ? `**${value}**` : value;
   const embed = new EmbedBuilder()
     .setColor(EMBED_COLOR)
-    .setTitle(`⚔️ ${mine.profile.personaName} vs ${theirs.profile.personaName}`)
-    .setDescription(`**${diff.verdict}** · ${state.region.toUpperCase()} pricing`)
+    .setTitle(`${mine.profile.personaName} and ${theirs.profile.personaName}`)
+    .setDescription(`**${diff.verdict}**\nThe higher number is in bold. Prices: ${regionName(state.region)}.`)
     .addFields(
-      { name: "Stat", value: diff.rows.map((r) => r.label).join("\n"), inline: true },
+      { name: "What", value: diff.rows.map((r) => r.label).join("\n"), inline: true },
       {
         name: `You (${mine.profile.personaName})`.slice(0, 256),
-        value: diff.rows.map((r) => `${r.mine}${mark(r.winner, "mine")}`).join("\n"),
+        value: diff.rows.map((r) => mark(r.mine, r.winner, "mine")).join("\n"),
         inline: true,
       },
       {
         name: theirs.profile.personaName.slice(0, 256),
-        value: diff.rows.map((r) => `${r.theirs}${mark(r.winner, "theirs")}`).join("\n"),
+        value: diff.rows.map((r) => mark(r.theirs, r.winner, "theirs")).join("\n"),
         inline: true,
       },
-      { name: "Δ (you − them)", value: diff.rows.map((r) => `\`${r.label}\` ${r.delta}`).join("\n") }
+      { name: "Your number minus theirs", value: diff.rows.map((r) => `${r.label}: ${r.delta}`).join("\n") }
     )
-    .setFooter({ text: "steamft.com · Compare with Me" })
+    .setFooter({ text: "SteamFT" })
     .setTimestamp();
 
   await interaction.editReply({
     embeds: [embed],
     components: [
       new ActionRowBuilder<ButtonBuilder>().addComponents(
-        new ButtonBuilder().setLabel("Track your Steam Family on steamft.com").setStyle(ButtonStyle.Link).setURL(siteLink())
+        new ButtonBuilder().setLabel("See your Steam Family on SteamFT").setStyle(ButtonStyle.Link).setURL(siteLink())
       ),
     ],
   });
@@ -480,7 +480,7 @@ async function handleLaunchActivity(interaction: ProfileComponentInteraction) {
     console.warn("launchActivity failed, falling back to link:", err instanceof Error ? err.message : err);
     await replyEphemeral(
       interaction,
-      `Couldn't launch the SteamFT Activity here. Open it on the web instead: ${siteLink()}`
+      `I could not open SteamFT inside Discord here. Open it in your browser: ${siteLink()}`
     ).catch(() => undefined);
   }
 }

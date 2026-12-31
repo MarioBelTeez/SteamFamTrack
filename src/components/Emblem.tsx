@@ -87,16 +87,22 @@ function edges(frame: EmblemParts["frame"], color: string): Array<[string, numbe
  * A family's emblem. `small` is for next to a line of text: only the picture and its edge, as the
  * rest would be a blur. Decoration, since the family's name is always beside it.
  */
-export function Emblem({
+export function Emblem(props: { emblem: EmblemParts; small?: boolean; className?: string }) {
+  return <EmblemDrawing id={useId()} {...props} />;
+}
+
+/** The drawing on its own, without hooks, so the Discord cards can turn it into a picture. */
+export function EmblemDrawing({
+  id,
   emblem,
   small = false,
   className,
 }: {
+  id: string;
   emblem: EmblemParts;
   small?: boolean;
   className?: string;
 }) {
-  const id = useId();
   const { frame, color, style, tag } = emblem;
   const d = SHAPES[emblem.shape];
   const [r, g, b] = [1, 3, 5].map((i) => parseInt(color.slice(i, i + 2), 16) / 255);

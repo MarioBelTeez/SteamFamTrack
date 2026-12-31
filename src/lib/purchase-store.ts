@@ -121,14 +121,20 @@ export async function savePurchasesFromSpin(
   if (error) fail("save purchases", error.message);
 }
 
-/** Looks in the buyers' Steam libraries and ticks off what they bought since. */
+/**
+ * Looks in the buyers' Steam libraries and ticks off what they bought since. `askNow` is someone who
+ * says they just bought theirs: they are looked up again even if that was a moment ago.
+ */
 export async function checkPurchases(
   db: SteamFamDb,
   familyId: string,
   purchases: readonly Purchase[],
-  apiKey: string
+  apiKey: string,
+  askNow?: string
 ): Promise<boolean> {
-  const due = purchases.filter((p) => needsCheck(p, Date.now()));
+  const due = purchases.filter((p) =>
+    needsCheck(askNow && p.buyerSteamId64 === askNow ? { ...p, checkedAt: null } : p, Date.now())
+  );
   if (due.length === 0) return false;
   const libraries = await readLibraries(
     [...new Set(due.map((p) => p.buyerSteamId64 as string))],

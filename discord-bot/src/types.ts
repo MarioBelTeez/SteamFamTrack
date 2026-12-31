@@ -106,6 +106,8 @@ export interface SavedFamilyData {
   slug: string;
   name: string;
   region: SteamRegion;
+  /** The family's emblem as the site saved it. Only passed on to the picture maker. */
+  emblem?: unknown;
   members: FamilyMemberInput[];
   waitlist: FamilyMemberInput[];
   snapshots: MonthlySnapshotRecord[];

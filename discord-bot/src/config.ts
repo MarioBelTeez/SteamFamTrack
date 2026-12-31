@@ -1,6 +1,6 @@
 import { createClient } from "@supabase/supabase-js";
 
-export const EMBED_COLOR = 0xe8002d; // BelTeez Crimson
+export const EMBED_COLOR = 0xe50000;
 
 export function getApiBaseUrl(): string {
   const raw =
@@ -8,6 +8,12 @@ export function getApiBaseUrl(): string {
     process.env.STEAFAM_API_URL?.trim() ||
     "http://localhost:3000";
   return raw.replace(/\/+$/, "");
+}
+
+/** Where links for people go. The API address can be a local one. */
+export function siteUrl(path = "/"): string {
+  const raw = process.env.STEAMFT_PUBLIC_URL?.trim() || "https://steamft.com";
+  return `${raw.replace(/\/+$/, "")}${path}`;
 }
 
 export function getSupabaseClient() {
@@ -37,4 +43,9 @@ export function formatSignedMoney(delta: number, symbol: string): string {
     maximumFractionDigits: 2,
   });
   return delta >= 0 ? `+${symbol}${abs}` : `-${symbol}${abs}`;
+}
+
+/** Money without cents, for pictures. */
+export function wholeMoney(amount: number, symbol: string): string {
+  return `${symbol}${Math.round(amount).toLocaleString("en-US")}`;
 }

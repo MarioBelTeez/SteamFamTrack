@@ -12,6 +12,7 @@ const nextConfig: NextConfig = {
   outputFileTracingIncludes: {
     "/opengraph-image": ["./assets/fonts/**/*", "./src/app/apple-icon.png", "./public/sample-family/**/*"],
     "/api/og/profile": ["./assets/fonts/**/*"],
+    "/api/bot/card": ["./assets/fonts/**/*"],
     "/api/og/wrapped": ["./assets/fonts/**/*"],
     "/api/og/wrapped/family": ["./assets/fonts/**/*"],
   },

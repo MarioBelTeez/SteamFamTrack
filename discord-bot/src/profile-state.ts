@@ -154,12 +154,12 @@ function fmtInt(n: number): string {
 }
 
 function fmtHours(n: number): string {
-  return `${Math.round(n).toLocaleString("en-US")}h`;
+  return `${Math.round(n).toLocaleString("en-US")} hours`;
 }
 
 function signed(delta: number, fmt: (n: number) => string): string {
-  if (delta === 0) return "±0";
-  return delta > 0 ? `▲ +${fmt(delta)}` : `▼ -${fmt(Math.abs(delta))}`;
+  if (delta === 0) return "same";
+  return delta > 0 ? `+${fmt(delta)}` : `-${fmt(Math.abs(delta))}`;
 }
 
 function winnerOf(mine: number, theirs: number): DiffWinner {
@@ -175,11 +175,11 @@ export function buildProfileDiff(
 ): ProfileDiff {
   const money = (n: number) => fmtMoney(n, currencySymbol);
   const specs: Array<{ label: string; a: number; b: number; fmt: (n: number) => string }> = [
-    { label: "Catalog value", a: mine.totalRawValue, b: theirs.totalRawValue, fmt: money },
-    { label: "Games owned", a: mine.totalGames, b: theirs.totalGames, fmt: fmtInt },
-    { label: "Shareable games", a: mine.shareableGames, b: theirs.shareableGames, fmt: fmtInt },
-    { label: "Total playtime", a: mine.totalPlaytimeHours, b: theirs.totalPlaytimeHours, fmt: fmtHours },
-    { label: "Avg / game", a: mine.avgGameValue, b: theirs.avgGameValue, fmt: money },
+    { label: "All games, full price", a: mine.totalRawValue, b: theirs.totalRawValue, fmt: money },
+    { label: "Games", a: mine.totalGames, b: theirs.totalGames, fmt: fmtInt },
+    { label: "Games that can be shared", a: mine.shareableGames, b: theirs.shareableGames, fmt: fmtInt },
+    { label: "Time played", a: mine.totalPlaytimeHours, b: theirs.totalPlaytimeHours, fmt: fmtHours },
+    { label: "Average price of a game", a: mine.avgGameValue, b: theirs.avgGameValue, fmt: money },
   ];
 
   const rows: ProfileDiffRow[] = [];
@@ -204,10 +204,10 @@ export function buildProfileDiff(
   const theirWins = rows.filter((r) => r.winner === "theirs").length;
   const verdict =
     myWins === theirWins
-      ? `Dead even — ${myWins}–${theirWins}.`
+      ? `It is a tie: ${myWins} each.`
       : myWins > theirWins
-        ? `You out-flex ${theirs.personaName} ${myWins}–${theirWins}.`
-        : `${theirs.personaName} out-flexes you ${theirWins}–${myWins}.`;
+        ? `You have the higher number ${myWins} times, ${theirs.personaName} ${theirWins} times.`
+        : `${theirs.personaName} has the higher number ${theirWins} times, you ${myWins} times.`;
 
   return { rows, myWins, theirWins, verdict };
 }
