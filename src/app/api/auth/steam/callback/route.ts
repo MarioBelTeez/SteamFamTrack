@@ -53,7 +53,7 @@ export async function GET(req: NextRequest) {
   const returnTo = sanitizeReturnTo(url.searchParams.get("returnTo"));
   const isWebSource = url.searchParams.get("source") === "web";
 
-  const steamId64 = await verifySteamOpenIdCallback(url.searchParams);
+  const steamId64 = await verifySteamOpenIdCallback(url.searchParams, origin);
   if (!steamId64) {
     const sep = returnTo.includes("?") ? "&" : "?";
     return NextResponse.redirect(

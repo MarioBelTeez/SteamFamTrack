@@ -10,6 +10,20 @@ export const DISCORD_OAUTH_STATE_TTL_SECONDS = 10 * 60; // 10 minutes
 
 const STEAM_OPENID_ENDPOINT = "https://steamcommunity.com/openid/login";
 const OPENID_NS = "http://specs.openid.net/auth/2.0";
+/** What Steam answers with. Nothing else is passed on, so Steam checks exactly what we read. */
+const OPENID_ANSWER_FIELDS = [
+  "openid.ns",
+  "openid.mode",
+  "openid.op_endpoint",
+  "openid.claimed_id",
+  "openid.identity",
+  "openid.return_to",
+  "openid.response_nonce",
+  "openid.assoc_handle",
+  "openid.signed",
+  "openid.sig",
+];
+const STEAM_CALLBACK_PATH = "/api/auth/steam/callback";
 const OPENID_IDENTIFIER_SELECT =
   "http://specs.openid.net/auth/2.0/identifier_select";
 const CLAIMED_ID_REGEX =
@@ -344,7 +358,7 @@ export function buildDiscordAuthorizeUrl(opts: {
 
 export function buildSteamOpenIdUrl(
   origin: string,
-  returnToPath = "/api/auth/steam/callback"
+  returnToPath = STEAM_CALLBACK_PATH
 ): string {
   const normalizedOrigin = origin.replace(/\/+$/, "");
   const normalizedPath = returnToPath.startsWith("/")
@@ -370,20 +384,46 @@ export function extractSteamIdFromClaimedId(
   return match ? match[1] : null;
 }
 
-export async function verifySteamOpenIdCallback(
-  searchParams: URLSearchParams
-): Promise<string | null> {
-  const steamId64 = extractSteamIdFromClaimedId(
-    searchParams.get("openid.claimed_id")
-  );
-  if (!steamId64) return null;
-
-  const verificationParams = new URLSearchParams();
-  for (const [key, value] of searchParams.entries()) {
-    if (key.startsWith("openid.")) {
-      verificationParams.set(key, value);
-    }
+/** Whether Steam made this answer for our own sign-in page and not for another site. */
+function isOurCallback(returnTo: string, origin: string): boolean {
+  try {
+    const url = new URL(returnTo);
+    return url.origin === new URL(origin).origin && url.pathname === STEAM_CALLBACK_PATH;
+  } catch {
+    return false;
   }
+}
+
+/**
+ * The Steam account that signed in, or null. `origin` is our own address: an answer Steam gave
+ * another site must not work here.
+ */
+export async function verifySteamOpenIdCallback(
+  searchParams: URLSearchParams,
+  origin: string
+): Promise<string | null> {
+  const verificationParams = new URLSearchParams();
+  for (const field of OPENID_ANSWER_FIELDS) {
+    // Every field exactly once. With two of them, Steam could check one while we read the other.
+    const values = searchParams.getAll(field);
+    if (values.length !== 1) return null;
+    verificationParams.set(field, values[0]);
+  }
+
+  const read = (name: string) => verificationParams.get(`openid.${name}`) ?? "";
+  const signed = read("signed").split(",");
+  const steamId64 = extractSteamIdFromClaimedId(read("claimed_id"));
+  if (
+    !steamId64 ||
+    read("mode") !== "id_res" ||
+    read("op_endpoint") !== STEAM_OPENID_ENDPOINT ||
+    read("identity") !== read("claimed_id") ||
+    !["claimed_id", "identity", "return_to", "response_nonce"].every((f) => signed.includes(f)) ||
+    !isOurCallback(read("return_to"), origin)
+  ) {
+    return null;
+  }
+
   verificationParams.set("openid.mode", "check_authentication");
 
   try {
