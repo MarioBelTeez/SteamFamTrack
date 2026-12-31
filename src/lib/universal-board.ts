@@ -1,6 +1,8 @@
 // The public leaderboards of every player and every family on SteamFT. Pure ranking rules; the
 // database side is in universal-board-store.ts.
 
+import type { Emblem } from "./emblem";
+
 export type BoardKind = "player" | "family";
 export type BoardMetric = "value" | "games" | "hours";
 
@@ -32,11 +34,14 @@ export interface BoardRow {
   faces: BoardFace[];
   /** The family of a player, when this visitor may open it. */
   family: BoardFamily | null;
+  /** A family's own emblem. */
+  emblem: Emblem | null;
 }
 
 export interface BoardFamily {
   name: string;
   url: string;
+  emblem: Emblem | null;
 }
 
 export interface BoardFace {
@@ -60,6 +65,7 @@ export interface BoardEntry {
   profileUrl: string | null;
   faces: BoardFace[];
   family: BoardFamily | null;
+  emblem: Emblem | null;
 }
 
 export interface Board {
@@ -150,6 +156,7 @@ export function buildBoard(
         profileUrl: row.profileUrl,
         faces: row.faces,
         family: row.family,
+        emblem: row.emblem,
       };
     })
     .filter((e) => e.mine || BOARD_METRICS.some((m) => e.rank[m] <= TOP))

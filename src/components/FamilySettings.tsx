@@ -1,8 +1,13 @@
 "use client";
 
+import dynamic from "next/dynamic";
 import Link from "next/link";
 import { useEffect, useState, type FormEvent } from "react";
+import { Emblem } from "@/components/Emblem";
+import type { Emblem as EmblemParts } from "@/lib/emblem";
 import { FAMILIES_OPEN_DAY } from "@/lib/family-page";
+
+const EmblemMaker = dynamic(() => import("@/components/EmblemMaker"), { ssr: false });
 
 const FOCUS =
   "focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-bt-red";
@@ -12,6 +17,7 @@ interface Visibility {
   state: "open" | "soon" | "private";
   offBoard: boolean;
   url: string;
+  emblem: EmblemParts | null;
 }
 
 function visibilityText({ state, offBoard }: Visibility, isOwner: boolean): string {
@@ -23,7 +29,7 @@ function visibilityText({ state, offBoard }: Visibility, isOwner: boolean): stri
   }`;
 }
 
-/** The family's name, and who can see its page. The owner can change both. */
+/** The family's name, its emblem, and who can see its page. The owner can change them. */
 export function FamilySettings({
   slug,
   name,
@@ -39,6 +45,7 @@ export function FamilySettings({
   const [visibility, setVisibility] = useState<Visibility | null>(null);
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState("");
+  const [making, setMaking] = useState(false);
 
   useEffect(() => {
     const controller = new AbortController();
@@ -106,6 +113,38 @@ export function FamilySettings({
             </button>
           </div>
         </form>
+      )}
+      {visibility && (isOwner || visibility.emblem) && (
+        <div className="flex items-center gap-4">
+          {visibility.emblem && <Emblem emblem={visibility.emblem} className="h-24 w-auto shrink-0" />}
+          <div>
+            <p className="font-condensed text-xl font-bold text-white">Family emblem</p>
+            {isOwner && (
+              <>
+                {!visibility.emblem && (
+                  <p className="mt-1 font-sans text-base text-bt-muted">
+                    Made from a game you own. It shows next to your name on the leaderboards.
+                  </p>
+                )}
+                <button type="button" onClick={() => setMaking(true)} className={`${BUTTON} mt-3`}>
+                  {visibility.emblem ? "Change it" : "Make an emblem"}
+                </button>
+              </>
+            )}
+          </div>
+        </div>
+      )}
+      {making && (
+        <EmblemMaker
+          slug={slug}
+          familyName={name}
+          onClose={() => setMaking(false)}
+          onSaved={(emblem) => {
+            setVisibility((v) => v && { ...v, emblem });
+            setMaking(false);
+            setMessage(emblem ? "Emblem saved." : "Emblem removed.");
+          }}
+        />
       )}
       {visibility && (
         <div>

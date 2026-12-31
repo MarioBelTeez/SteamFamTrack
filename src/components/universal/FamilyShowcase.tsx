@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { useCallback, useEffect, useMemo, useState } from "react";
+import { Emblem } from "@/components/Emblem";
 import { FairShareWall } from "@/components/FairShareWall";
 import { ShelfItem } from "@/components/games/GameShelves";
 import { FAMILIES_OPEN_DAY, familyPagePath, type FamilyPagePayload } from "@/lib/family-page";
@@ -172,9 +173,14 @@ export function FamilyShowcase({ slug }: { slug: string }) {
 
       {family && wall && (
         <>
-          <h1 className="mb-9 mt-8 origin-left -rotate-2 text-balance break-words font-display text-[clamp(3rem,7vw,8rem)] leading-[0.88] text-white max-lg:mb-7 max-lg:mt-5">
-            {family.name}
-          </h1>
+          <div className="mb-9 mt-8 flex items-center gap-4 max-lg:mb-7 max-lg:mt-5 lg:gap-7">
+            {family.emblem && (
+              <Emblem emblem={family.emblem} className="h-32 w-auto shrink-0 lg:h-[clamp(11rem,16vw,17rem)]" />
+            )}
+            <h1 className="min-w-0 origin-left -rotate-2 text-balance break-words font-display text-[clamp(3rem,7vw,8rem)] leading-[0.88] text-white">
+              {family.name}
+            </h1>
+          </div>
           {family.mine && family.state !== "open" && (
             <p className="mb-8 max-w-[70ch] border-l-4 border-bt-red bg-bt-surface px-6 py-4 font-sans text-lg text-white">
               {family.state === "soon"

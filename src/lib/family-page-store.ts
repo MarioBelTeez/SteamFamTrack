@@ -1,6 +1,7 @@
 import { unstable_cache } from "next/cache";
 import { analyzeFamily } from "./analyzer";
 import { createBoardLoader } from "./board-libraries";
+import { parseEmblem, type Emblem } from "./emblem";
 import type { SteamFamDb } from "./family-access";
 import {
   familyPageState,
@@ -42,6 +43,7 @@ interface FamilyRow {
   name: string;
   owner_steam_id64: string | null;
   page: FamilyPageChoice;
+  emblem?: unknown;
 }
 
 /** Everything about a family's page except the libraries. Null when there is no such family. */
@@ -50,7 +52,7 @@ export async function loadFamilyPageAccess(db: SteamFamDb, slug: string, viewer:
   if (!today) return null;
   const { data, error } = await db
     .from("families")
-    .select("id, slug, name, owner_steam_id64, page")
+    .select("id, slug, name, owner_steam_id64, page, emblem")
     .eq("slug", today)
     .maybeSingle();
   if (error) throw new Error(error.message);
@@ -162,8 +164,37 @@ export async function readFamilyPage(
     slug: access.family.slug,
     state: familyPageState(access.rules),
     mine: access.isMember,
+    emblem: parseEmblem(access.family.emblem),
     ...content,
   };
+}
+
+export async function setFamilyEmblem(db: SteamFamDb, familyId: string, emblem: Emblem | null): Promise<void> {
+  const { error } = await db.from("families").update({ emblem }).eq("id", familyId);
+  if (error) throw new Error(error.message);
+}
+
+/** Steam gives a picture a new address when the game changes it. Keeps the emblems' pictures working. */
+export async function refreshEmblemCovers(db: SteamFamDb): Promise<void> {
+  const { data, error } = await db.from("families").select("id, emblem").not("emblem", "is", null);
+  if (error) throw new Error(error.message);
+  const saved = (data ?? []).flatMap((row) => {
+    const emblem = parseEmblem(row.emblem);
+    return emblem ? [{ id: row.id as string, emblem }] : [];
+  });
+  if (saved.length === 0) return;
+  const covers = await loadCovers([...new Set(saved.map((s) => s.emblem.appid))]);
+  for (const { id, emblem } of saved) {
+    const cover = covers.get(emblem.appid);
+    if (!cover || cover === emblem.cover) continue;
+    // Only if the owner didn't change the emblem in the meantime.
+    const { error: failed } = await db
+      .from("families")
+      .update({ emblem: { ...emblem, cover } })
+      .eq("id", id)
+      .eq("emblem->>cover", emblem.cover);
+    if (failed) throw new Error(failed.message);
+  }
 }
 
 export async function setFamilyPage(db: SteamFamDb, familyId: string, choice: FamilyPageChoice): Promise<void> {

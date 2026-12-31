@@ -1,5 +1,6 @@
 // Family pages that anyone can open from the leaderboards. Pure rules and shapes; the database
 // side is in family-page-store.ts.
+import type { Emblem } from "./emblem";
 import type { StoreArtItem } from "./universal-board";
 
 /** Families get a week's notice before strangers can open them. */
@@ -82,6 +83,7 @@ export interface FamilyPagePayload {
   state: "open" | "soon" | "private";
   /** The visitor is in this family. */
   mine: boolean;
+  emblem: Emblem | null;
   average: number;
   worth: number;
   /** Every game, also the ones that aren't listed. */

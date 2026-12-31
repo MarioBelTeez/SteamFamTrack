@@ -1,5 +1,6 @@
 import Link from "next/link";
 import type { ReactNode } from "react";
+import { Emblem } from "@/components/Emblem";
 import { MemberFace } from "@/components/FairShareWall";
 import {
   boardNumber,
@@ -65,12 +66,15 @@ function FamilyLink({ entry, className }: { entry: BoardEntry; className: string
     <Link
       href={entry.family.url}
       prefetch={false}
-      className={`relative z-20 truncate font-condensed font-bold underline decoration-2 underline-offset-4 hover:decoration-[#fff] focus-visible:outline-2 focus-visible:outline-[#fff] ${
+      className={`relative z-20 inline-flex items-center gap-1.5 font-condensed font-bold underline decoration-2 underline-offset-4 hover:decoration-[#fff] focus-visible:outline-2 focus-visible:outline-[#fff] ${
         entry.mine ? "decoration-[#fff]" : "decoration-[var(--bt-red)]"
       } ${className}`}
     >
       <span className="sr-only">Family: </span>
-      {entry.family.name}
+      {entry.family.emblem && (
+        <Emblem emblem={entry.family.emblem} small className="h-7 w-auto shrink-0" />
+      )}
+      <span className="min-w-0 truncate">{entry.family.name}</span>
     </Link>
   ) : null;
 }
@@ -127,12 +131,18 @@ function Fighter({
             className={champion ? "h-12 w-12 lg:h-16 lg:w-16" : "h-11 w-11 lg:h-14 lg:w-14"}
           />
         )}
+        {entry.emblem && (
+          <Emblem
+            emblem={entry.emblem}
+            className={`w-auto shrink-0 ${champion ? "h-24 lg:h-44" : "h-20 lg:h-32"}`}
+          />
+        )}
         <span className="min-w-0">
           <span className="block truncate font-condensed text-2xl font-bold leading-tight underline-offset-4 group-hover:underline lg:text-3xl">
             {entry.name}
             {entry.mine && ` (${mineLabel})`}
           </span>
-          <FamilyLink entry={entry} className="block max-w-full text-lg leading-snug lg:text-xl" />
+          <FamilyLink entry={entry} className="max-w-full text-lg leading-snug lg:text-xl" />
           {game && (
             <span className="block font-condensed text-lg font-bold leading-tight lg:text-xl">{game}</span>
           )}
@@ -231,7 +241,7 @@ export function Strip({
         {entry.rank[metric]}
       </span>
       <div className="min-w-0 flex-1">
-        <div style={{ width: `${width}%` }} className="min-w-[min(100%,34rem)] transition-[width] duration-300 motion-reduce:transition-none">
+        <div style={{ width: `${width}%` }} className="min-w-[min(100%,40rem)] transition-[width] duration-300 motion-reduce:transition-none">
           <Panel
             entry={entry}
             className={`relative block h-20 overflow-hidden [clip-path:polygon(0_0,100%_0,calc(100%_-_22px)_100%,0_100%)] lg:h-[5.5rem] ${
@@ -248,6 +258,9 @@ export function Strip({
               {entry.avatarUrl && (
                 <MemberFace name={entry.name} avatarUrl={entry.avatarUrl} className="h-12 w-12" />
               )}
+              {entry.emblem && (
+                <Emblem emblem={entry.emblem} className="h-[4.5rem] w-auto shrink-0 lg:h-20" />
+              )}
               <span className="min-w-0 flex-1">
                 <span className="flex flex-col lg:flex-row lg:items-baseline lg:gap-4">
                   <span className="min-w-0 truncate font-condensed text-xl font-bold leading-tight underline-offset-4 group-hover:underline lg:text-2xl">
@@ -262,16 +275,21 @@ export function Strip({
                 {game && (
                   <span
                     className={`block truncate font-condensed text-base font-bold leading-tight lg:text-lg ${
-                      entry.faces.length > 0 ? "max-lg:hidden" : ""
+                      entry.faces.length > 0 && !entry.emblem ? "max-lg:hidden" : ""
                     }`}
                   >
                     <span className="lg:hidden">{entry.topGame?.name}</span>
                     <span className="max-lg:hidden">{game}</span>
                   </span>
                 )}
-                <Faces entry={entry} size="h-7 w-7" className="mt-1 lg:hidden" />
+                {/* On a phone there is room for the emblem or the faces. */}
+                {!entry.emblem && <Faces entry={entry} size="h-7 w-7" className="mt-1 lg:hidden" />}
               </span>
-              <Faces entry={entry} size="h-12 w-12" className="shrink-0 max-lg:hidden" />
+              <Faces
+                entry={entry}
+                size={entry.emblem ? "h-9 w-9" : "h-12 w-12"}
+                className="shrink-0 max-lg:hidden"
+              />
               <span className="shrink-0 font-display text-3xl leading-none tabular-nums lg:text-5xl">
                 {boardNumber(entry[metric], metric)}
               </span>

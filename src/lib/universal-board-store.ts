@@ -1,4 +1,5 @@
 import { analyzeFamily } from "./analyzer";
+import { parseEmblem } from "./emblem";
 import type { SteamFamDb } from "./family-access";
 import type { BoardLoader } from "./board-libraries";
 import {
@@ -249,8 +250,9 @@ export async function readBoards(
       name: string;
       owner_steam_id64: string | null;
       page?: FamilyPageChoice;
+      emblem?: unknown;
     }>((from, to) =>
-      // Everything, so the boards still load before migration 022 is applied.
+      // Everything, so the boards still load before migrations 022 and 023 are applied.
       db.from("families").select("*").order("id").range(from, to)
     ),
     allRows<{ family_id: string; steam_id64: string | null; steam_input: string | null }>((from, to) =>
@@ -312,13 +314,19 @@ export async function readBoards(
     return shownFamilyName(family.name, owner?.name);
   };
 
+  const emblemOf = (id: string) => parseEmblem(familyById.get(id)?.emblem);
+
   // Only families this visitor may open, so a closed one never gives away who is in it.
   const familyOf = new Map<string, BoardFamily>();
   for (const { familyId, steamId } of members) {
     const slug = familyById.get(familyId)?.slug;
     if (!steamId || !slug || !mayOpen.has(familyId) || copies.has(familyId)) continue;
     if (!familyOf.has(steamId)) {
-      familyOf.set(steamId, { name: familyName(familyId), url: familyPagePath(slug) });
+      familyOf.set(steamId, {
+        name: familyName(familyId),
+        url: familyPagePath(slug),
+        emblem: emblemOf(familyId),
+      });
     }
   }
 
@@ -346,6 +354,7 @@ export async function readBoards(
               : null,
         faces: kind === "family" && mayOpen.has(e.subject_id) ? facesOf(e.subject_id) : [],
         family: (kind === "player" && familyOf.get(e.subject_id)) || null,
+        emblem: kind === "family" ? emblemOf(e.subject_id) : null,
       }));
 
   return {

@@ -1,4 +1,5 @@
 import { NextResponse, type NextRequest } from "next/server";
+import { parseEmblem } from "@/lib/emblem";
 import { getSteamUserFromRequest } from "@/lib/family-access";
 import { familyPagePath, familyPageState } from "@/lib/family-page";
 import { loadFamilyPageAccess, setFamilyPage } from "@/lib/family-page-store";
@@ -33,7 +34,12 @@ export async function GET(req: NextRequest, context: Context) {
     if (result instanceof NextResponse) return result;
     const { family, rules } = result.access;
     return NextResponse.json(
-      { state: familyPageState(rules), offBoard: rules.hidden, url: familyPagePath(family.slug) },
+      {
+        state: familyPageState(rules),
+        offBoard: rules.hidden,
+        url: familyPagePath(family.slug),
+        emblem: parseEmblem(family.emblem),
+      },
       { headers: NO_STORE }
     );
   } catch (err) {

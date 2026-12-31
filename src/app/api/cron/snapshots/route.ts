@@ -3,6 +3,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { analyzeFamily } from "@/lib/analyzer";
 import { createBoardLoader } from "@/lib/board-libraries";
 import { getIsoWeekKey, getMonthKey } from "@/lib/snapshot-periods";
+import { refreshEmblemCovers } from "@/lib/family-page-store";
 import { fetchMemberLibrariesLive } from "@/lib/steam";
 import { getSteamFamDb, hasSupabaseConfig } from "@/lib/supabase";
 import {
@@ -90,6 +91,7 @@ async function countForBoards(
     }
   }
   await forgetOldCounts(db);
+  await refreshEmblemCovers(db).catch((err) => console.error("Emblem pictures failed:", err));
   return { counted, players, failed, left: todo.length - reached, reasons: [...reasons] };
 }
 
