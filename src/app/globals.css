@@ -605,10 +605,7 @@ body {
   visibility: hidden;
 }
 
-/* Loading screen: the family's name with red running through it. A quick load never shows it. */
-.sft-loading {
-  animation: sft-loading-in 200ms 150ms both;
-}
+/* Loading screen: the family's name with red running through it. No fade in: the first frame can last a second. */
 .sft-loading-name::before {
   content: var(--sft-family, "Getting things ready");
   display: block;
@@ -619,18 +616,12 @@ body {
   -webkit-text-fill-color: transparent;
   animation: sft-loading-run 1.6s cubic-bezier(0.65, 0, 0.35, 1) infinite;
 }
-@keyframes sft-loading-in {
-  from {
-    opacity: 0;
-  }
-}
 @keyframes sft-loading-run {
   to {
     background-position: 0 0;
   }
 }
 @media (prefers-reduced-motion: reduce) {
-  .sft-loading,
   .sft-loading-name::before {
     animation: none;
   }
