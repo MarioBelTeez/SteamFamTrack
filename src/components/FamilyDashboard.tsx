@@ -27,10 +27,12 @@ import { MonthlyHistory } from "@/components/MonthlyHistory";
 import { OverlapAndCatalog } from "@/components/OverlapAndCatalog";
 import { FamilySetup } from "@/components/setup/FamilySetup";
 import { RegionSelect } from "@/components/RegionSelect";
+import { LoadingScreen } from "@/components/LoadingScreen";
 import { SaveFamilyModal } from "@/components/SaveFamilyModal";
 import { SiteFooter } from "@/components/SiteFooter";
 import { StartScreen } from "@/components/StartScreen";
 import {
+  FAMILY_NAME_STORAGE_KEY,
   HAS_FAMILY_STORAGE_KEY,
   START_HOLD_ATTR,
   authErrorMessage,
@@ -51,6 +53,7 @@ import {
   ThemeGalleryTab,
   syncThemeAcrossApp,
 } from "@/components/ThemePicker";
+import { forgetLastVisit, readLastVisit, sameNumbers, saveLastVisit, type LastVisit } from "@/lib/last-visit";
 import { soloStats } from "@/lib/solo-stats";
 import { isValidThemeId, type ThemeId } from "@/lib/themes";
 import {
@@ -200,6 +203,35 @@ interface FamilyDashboardProps {
   initialHasDatabase?: boolean;
 }
 
+/** Changes with every release (see next.config). */
+const BUILD = process.env.NEXT_PUBLIC_BUILD ?? "local";
+
+/** Keeps what is on screen when the fresh answer says the same, so nothing redraws. */
+const keepSame =
+  <T,>(next: T) =>
+  (shown: T): T =>
+    JSON.stringify(shown) === JSON.stringify(next) ? shown : next;
+
+/** Reading `localStorage` itself throws when the browser blocks it. */
+function browserStore(): Storage | null {
+  try {
+    return window.localStorage;
+  } catch {
+    return null;
+  }
+}
+
+/** For the next visit's first paint (see buildStartScreenInitScript). */
+function rememberFamily(hasFamily: boolean, name?: string) {
+  try {
+    window.localStorage.setItem(HAS_FAMILY_STORAGE_KEY, hasFamily ? "1" : "0");
+    if (name) window.localStorage.setItem(FAMILY_NAME_STORAGE_KEY, name);
+    else window.localStorage.removeItem(FAMILY_NAME_STORAGE_KEY);
+  } catch {
+    // Storage blocked: the start screen just shows straight away next time.
+  }
+}
+
 /** True once a dashboard has mounted in this page load; the first one always matches its address. */
 let dashboardSeen = false;
 
@@ -281,6 +313,13 @@ export function FamilyDashboard({
 
   const manualLaunchRef = useRef(false);
   const isPreviewModeRef = useRef(false);
+  /** The family on screen from the last visit, until the account check confirms it. */
+  const lastVisitRef = useRef<AccountSavedFamily | null>(null);
+  const lastVisitShownRef = useRef(false);
+  /** The family whose numbers are on screen, so checking the account again doesn't reload them. */
+  const onScreenRef = useRef<SavedFamilyData | null>(null);
+  /** The numbers on screen are from the last visit: fine to look at, never to save. */
+  const [oldNumbers, setOldNumbers] = useState(false);
   const discordSdkRef = useRef<DiscordSDK | null>(null);
   const noticeTimerRef = useRef<number | null>(null);
 
@@ -471,15 +510,8 @@ export function FamilyDashboard({
       setWaitlistedFamilies(
         Array.isArray(d?.waitlistedIn) ? d.waitlistedIn : []
       );
-      // Remembered for the next visit's first paint (see buildStartScreenInitScript).
-      try {
-        window.localStorage.setItem(
-          HAS_FAMILY_STORAGE_KEY,
-          responseHasSavedFamily(d ?? {}) ? "1" : "0"
-        );
-      } catch {
-        // Storage blocked: the start screen just shows straight away next time.
-      }
+      rememberFamily(responseHasSavedFamily(d ?? {}), d?.activeFamily?.name);
+      if (!d?.activeFamily) forgetLastVisit(browserStore());
       const acctRegion = parseSteamRegion(d?.preferredRegion);
       if (acctRegion) {
         writeStoredRegion(acctRegion);
@@ -492,10 +524,33 @@ export function FamilyDashboard({
         !initialFamily &&
         !isPreviewModeRef.current &&
         !manualLaunchRef.current &&
-        d?.activeFamily
+        (d?.activeFamily || lastVisitRef.current)
       ) {
-        loadSavedFamily(d.activeFamily, acctRegion);
+        const shown = lastVisitRef.current ?? onScreenRef.current;
+        const fresh = d?.activeFamily && {
+          ...d.activeFamily,
+          region: acctRegion ?? d.activeFamily.region,
+        };
+        if (!fresh) {
+          // Signed out, or out of the family, since the last visit.
+          setActiveSavedFamily(null);
+          setMembers([]);
+          setWaitlist([]);
+          setLockedSlots([]);
+          setSnapshots([]);
+          setAnalysis(null);
+          setActiveLibraries([]);
+          setWaitlistLibraries([]);
+          setLoading(false);
+        } else if (shown && sameNumbers(shown, fresh)) {
+          setActiveSavedFamily(fresh);
+          setLockedSlots(activeLockedSlots(fresh.lockedSlots));
+          setSnapshots(fresh.snapshots ?? []);
+        } else {
+          loadSavedFamily(fresh);
+        }
       }
+      lastVisitRef.current = null;
     },
     [initialFamily, loadSavedFamily]
   );
@@ -543,6 +598,8 @@ export function FamilyDashboard({
 
   const handleDiscordSteamSignIn = useCallback(
     async (e: MouseEvent<HTMLAnchorElement>) => {
+      // Another account may come back from Steam.
+      forgetLastVisit(browserStore());
       if (!isDiscordActivity) return;
       e.preventDefault();
 
@@ -593,6 +650,31 @@ export function FamilyDashboard({
       }
     }
     const inDiscord = isDiscordActivityEnvironment();
+    // Only once: coming back from another page keeps what was on screen.
+    const last: LastVisit | null =
+      lastVisitShownRef.current ||
+      initialFamily || inDiscord || new URLSearchParams(window.location.search).has("start")
+        ? null
+        : readLastVisit(browserStore(), BUILD);
+    if (last) {
+      queueMicrotask(() => {
+        if (cancelled) return;
+        lastVisitShownRef.current = true;
+        lastVisitRef.current = last.family;
+        setOldNumbers(true);
+        setActiveSavedFamily(last.family);
+        setMyActiveFamily(last.family);
+        setRegion(last.family.region);
+        setMembers(last.family.members);
+        setWaitlist(last.family.waitlist);
+        setLockedSlots(activeLockedSlots(last.family.lockedSlots));
+        setSnapshots(last.family.snapshots ?? []);
+        setAnalysis(last.analysis);
+        setActiveLibraries(last.activeLibraries);
+        setWaitlistLibraries(last.waitlistLibraries);
+        setLoading(true);
+      });
+    }
     if (inDiscord) {
       void patchDiscordActivityUrls();
       queueMicrotask(() => {
@@ -622,12 +704,15 @@ export function FamilyDashboard({
       });
     }
 
-    fetch("/api/me/families")
-      .then((r) =>
-        r.ok
-          ? r.json()
-          : { user: null, activeFamily: null, waitlistedIn: [] }
-      )
+    // The head script already asked for returning visitors, before this code had loaded.
+    const early = window.__sftMe;
+    window.__sftMe = undefined;
+    (early ?? fetch("/api/me/families"))
+      .then((r) => {
+        // A server problem doesn't mean signed out: keep what is on screen.
+        if (!r.ok) throw new Error(`Account check failed (${r.status})`);
+        return r.json();
+      })
       .then((d: MeFamiliesResponse) => {
         if (cancelled) return;
         applyMeFamiliesResponse(d);
@@ -641,8 +726,10 @@ export function FamilyDashboard({
         }
       })
       .catch(() => {
-        if (!cancelled) setMeLoaded(true);
         document.documentElement.removeAttribute(START_HOLD_ATTR);
+        if (cancelled) return;
+        setMeLoaded(true);
+        if (inDiscord) void syncDiscordActivitySession();
       });
 
     return () => {
@@ -683,9 +770,10 @@ export function FamilyDashboard({
       .then((data) => {
         if (controller.signal.aborted) return;
         setError(null);
-        setAnalysis(data.analysis);
-        setActiveLibraries(data.activeLibraries);
-        setWaitlistLibraries(data.waitlistLibraries);
+        setOldNumbers(false);
+        setAnalysis(keepSame<FamilyAnalysis | null>(data.analysis));
+        setActiveLibraries(keepSame(data.activeLibraries));
+        setWaitlistLibraries(keepSame(data.waitlistLibraries));
         setWarnings(data.warnings ?? []);
         setLoading(false);
       })
@@ -702,6 +790,53 @@ export function FamilyDashboard({
       controller.abort();
     };
   }, [region, includeExcluded, members, waitlist, refreshNonce]);
+
+  useEffect(() => {
+    onScreenRef.current =
+      activeSavedFamily && analysis ? { ...activeSavedFamily, region, members, waitlist } : null;
+  }, [activeSavedFamily, analysis, region, members, waitlist]);
+
+  // The visitor's own family is kept for the next visit.
+  useEffect(() => {
+    if (
+      loading ||
+      error ||
+      oldNumbers ||
+      initialFamily ||
+      isDiscordActivity ||
+      includeExcluded ||
+      !steamUser ||
+      !activeSavedFamily ||
+      activeSavedFamily.slug !== myActiveFamily?.slug ||
+      analysis?.region !== region
+    ) {
+      return;
+    }
+    saveLastVisit(browserStore(), BUILD, {
+      family: { ...activeSavedFamily, region, members, waitlist, lockedSlots, snapshots },
+      analysis,
+      activeLibraries,
+      waitlistLibraries,
+    });
+  }, [
+    loading,
+    error,
+    oldNumbers,
+    initialFamily,
+    isDiscordActivity,
+    includeExcluded,
+    steamUser,
+    activeSavedFamily,
+    myActiveFamily,
+    analysis,
+    region,
+    members,
+    waitlist,
+    lockedSlots,
+    snapshots,
+    activeLibraries,
+    waitlistLibraries,
+  ]);
 
   const handleLaunchFamily = ({
     region: nextRegion,
@@ -839,7 +974,7 @@ export function FamilyDashboard({
   };
 
   const handleSaveSnapshot = async (monthKey: string) => {
-    if (!activeSavedFamily || !analysis || !isOwner) return;
+    if (!activeSavedFamily || !analysis || oldNumbers || !isOwner) return;
 
     const res = await fetch(
       `/api/families/${activeSavedFamily.slug}/snapshots`,
@@ -891,6 +1026,7 @@ export function FamilyDashboard({
       if (!res.ok) {
         throw new Error(data.error ?? "Failed to delete family");
       }
+      forgetLastVisit(browserStore());
       const deletedSlug = activeSavedFamily.slug;
       setMyActiveFamily((prev) => (prev?.slug === deletedSlug ? null : prev));
       setWaitlistedFamilies((prev) =>
@@ -914,6 +1050,8 @@ export function FamilyDashboard({
       if (!res.ok) {
         throw new Error(`Sign-out failed (${res.status})`);
       }
+      forgetLastVisit(browserStore());
+      rememberFamily(false);
       setSteamUser(null);
       setDiscordLink(null);
       setMyActiveFamily(null);
@@ -1409,7 +1547,7 @@ export function FamilyDashboard({
                 onClick={(e) => {
                   void handleDiscordSteamSignIn(e);
                 }}
-                className="inline-flex h-11 items-center gap-2 px-3 font-condensed text-lg font-bold text-white transition-colors hover:text-bt-red focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-bt-red"
+                className="sft-sign-in inline-flex h-11 items-center gap-2 px-3 font-condensed text-lg font-bold text-white transition-colors hover:text-bt-red focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-bt-red"
               >
                 <LogIn className="h-4 w-4 shrink-0 text-bt-red" />
                 Sign in
@@ -1505,7 +1643,7 @@ export function FamilyDashboard({
               onClick={(e) => {
                 void handleDiscordSteamSignIn(e);
               }}
-              className="inline-flex h-11 shrink-0 items-center gap-1.5 border border-bt-border bg-bt-surface px-2.5 font-condensed text-base font-bold text-white focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-bt-red"
+              className="sft-sign-in inline-flex h-11 shrink-0 items-center gap-1.5 border border-bt-border bg-bt-surface px-2.5 font-condensed text-base font-bold text-white focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-bt-red"
             >
               <LogIn className="h-4 w-4 text-bt-red shrink-0 max-[419px]:hidden" />
               Sign in
@@ -1593,11 +1731,11 @@ export function FamilyDashboard({
         {showStartScreen ? (
           <>
             {/* The start screen is in the static HTML so first-time visitors see it on
-                first paint. Returning accounts get this spinner instead until the account
+                first paint. Returning accounts get the loading screen instead until the account
                 check below decides (html[data-sft-start-hold], set by the head script). */}
             {!meLoaded && (
-              <div className="sft-start-wait min-h-[50vh] items-center justify-center">
-                <Loader2 className="h-6 w-6 animate-spin text-bt-red" aria-label="Loading" />
+              <div className="sft-start-wait min-h-[60vh] items-center">
+                <LoadingScreen />
               </div>
             )}
             <div className="sft-start-screen">
@@ -1927,14 +2065,10 @@ export function FamilyDashboard({
                   }
                 />
               ) : loading && !analysis ? (
-                <div className="sft-panel bg-bt-border">
-                  <div className="bg-bt-surface flex flex-col items-center justify-center py-24 px-6 gap-3">
-                    <Loader2 className="h-7 w-7 animate-spin text-bt-red" />
-                    <p className="font-sans text-xs text-bt-muted font-medium">
-                      Analyzing Steam Family libraries...
-                    </p>
-                  </div>
-                </div>
+                <LoadingScreen
+                  name={activeSavedFamily?.name ?? "Your family"}
+                  note="Counting everyone's games"
+                />
               ) : (
                 analysis && (
                   <>
@@ -1997,7 +2131,7 @@ export function FamilyDashboard({
                         snapshots={snapshots}
                         hasDatabase={hasDatabase}
                         onSaveSnapshot={
-                          activeSavedFamily && isOwner
+                          activeSavedFamily && isOwner && !oldNumbers
                             ? handleSaveSnapshot
                             : undefined
                         }

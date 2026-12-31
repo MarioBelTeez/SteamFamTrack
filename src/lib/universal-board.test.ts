@@ -18,6 +18,7 @@ const row = (subjectId: string, week: string, value: number, games = value, hour
   profileUrl: null,
   faces: [],
   family: null,
+  signedIn: false,
   emblem: null,
 });
 const all = (...ids: string[]) => new Set(ids);

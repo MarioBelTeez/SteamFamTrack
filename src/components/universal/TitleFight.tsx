@@ -2,6 +2,7 @@ import Link from "next/link";
 import type { ReactNode } from "react";
 import { Emblem } from "@/components/Emblem";
 import { MemberFace } from "@/components/FairShareWall";
+import { SignedInMark } from "@/components/universal/SignedInMark";
 import {
   boardNumber,
   climbText,
@@ -138,9 +139,12 @@ function Fighter({
           />
         )}
         <span className="min-w-0">
-          <span className="block truncate font-condensed text-2xl font-bold leading-tight underline-offset-4 group-hover:underline lg:text-3xl">
-            {entry.name}
-            {entry.mine && ` (${mineLabel})`}
+          <span className={`flex items-center gap-2.5 ${champion ? "" : "justify-end"}`}>
+            <span className="min-w-0 truncate font-condensed text-2xl font-bold leading-tight underline-offset-4 group-hover:underline lg:text-3xl">
+              {entry.name}
+              {entry.mine && ` (${mineLabel})`}
+            </span>
+            {entry.signedIn && <SignedInMark className="h-5 w-auto lg:h-6" />}
           </span>
           <FamilyLink entry={entry} className="max-w-full text-lg leading-snug lg:text-xl" />
           {game && (
@@ -263,9 +267,14 @@ export function Strip({
               )}
               <span className="min-w-0 flex-1">
                 <span className="flex flex-col lg:flex-row lg:items-baseline lg:gap-4">
-                  <span className="min-w-0 truncate font-condensed text-xl font-bold leading-tight underline-offset-4 group-hover:underline lg:text-2xl">
-                    {entry.name}
-                    {note && ` (${note})`}
+                  <span className="flex min-w-0 items-center gap-2 lg:self-center">
+                    <span className="min-w-0 truncate font-condensed text-xl font-bold leading-tight underline-offset-4 group-hover:underline lg:text-2xl">
+                      {entry.name}
+                      {note && ` (${note})`}
+                    </span>
+                    {entry.signedIn && (
+                      <SignedInMark onRed={entry.mine} className="h-4 w-auto lg:h-5" />
+                    )}
                   </span>
                   <FamilyLink
                     entry={entry}

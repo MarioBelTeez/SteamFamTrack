@@ -9,6 +9,7 @@ import {
   shownFamilyName,
   type FamilyPageChoice,
 } from "./family-page";
+import { readSignedIn } from "./sign-ins";
 import { parseSteamIdentifier, resolveSteamId64 } from "./steam";
 import type { FamilyMemberInput, MemberLibrary } from "./types";
 import {
@@ -224,7 +225,7 @@ export async function readBoards(
   viewer: string | null
 ): Promise<LeaderboardsPayload> {
   const since = new Date(Date.now() - SHOW_DAYS * DAY_MS).toISOString();
-  const [entries, hiddenRows, families, memberRows] = await Promise.all([
+  const [entries, hiddenRows, families, memberRows, signedIn] = await Promise.all([
     allRows<EntryRow>((from, to) =>
       db
         .from("leaderboard_entries")
@@ -263,7 +264,9 @@ export async function readBoards(
         .order("id")
         .range(from, to)
     ),
+    readSignedIn(db),
   ]);
+  if (viewer) signedIn.add(viewer);
 
   const members = await Promise.all(
     memberRows.map(async (m) => ({ familyId: m.family_id, steamId: await steamIdOf(m) }))
@@ -316,11 +319,12 @@ export async function readBoards(
 
   const emblemOf = (id: string) => parseEmblem(familyById.get(id)?.emblem);
 
-  // Only families this visitor may open, so a closed one never gives away who is in it.
+  // Only families this visitor may open, so a closed one never gives away who is in it. And only
+  // for players who signed in: anyone can type a stranger into their family.
   const familyOf = new Map<string, BoardFamily>();
   for (const { familyId, steamId } of members) {
     const slug = familyById.get(familyId)?.slug;
-    if (!steamId || !slug || !mayOpen.has(familyId) || copies.has(familyId)) continue;
+    if (!steamId || !signedIn.has(steamId) || !slug || !mayOpen.has(familyId) || copies.has(familyId)) continue;
     if (!familyOf.has(steamId)) {
       familyOf.set(steamId, {
         name: familyName(familyId),
@@ -355,6 +359,7 @@ export async function readBoards(
         faces: kind === "family" && mayOpen.has(e.subject_id) ? facesOf(e.subject_id) : [],
         family: (kind === "player" && familyOf.get(e.subject_id)) || null,
         emblem: kind === "family" ? emblemOf(e.subject_id) : null,
+        signedIn: kind === "player" && signedIn.has(e.subject_id),
       }));
 
   return {

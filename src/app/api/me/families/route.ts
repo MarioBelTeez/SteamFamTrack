@@ -1,6 +1,7 @@
-import { NextRequest, NextResponse } from "next/server";
+import { after, NextRequest, NextResponse } from "next/server";
 import { getDiscordLinkBySteamId } from "@/lib/discord-links";
 import { getSteamUserFromRequest, loadFamilyRecord } from "@/lib/family-access";
+import { recordSignIn } from "@/lib/sign-ins";
 import { getSteamFamDb } from "@/lib/supabase";
 import { isValidThemeId, type ThemeId } from "@/lib/themes";
 import {
@@ -38,6 +39,11 @@ export async function GET(req: NextRequest) {
       { error: "Database is not configured on this server." },
       { status: 503 }
     );
+  }
+  // Covers everyone who signed in before sign-ins were remembered. Not inside Discord: a session
+  // there comes from the account's link, and old links were never checked with Steam.
+  if (!/\bdiscordsays\.com/.test(`${req.headers.get("referer")} ${req.headers.get("origin")}`)) {
+    after(() => recordSignIn(db, user.steamId64));
   }
 
   const [

@@ -590,7 +590,7 @@ body {
 }
 
 /* Start screen: in the static HTML for first-time visitors. Held back behind a
-   spinner only when <html> carries data-sft-start-hold (see lib/start-screen). */
+   loading screen only when <html> carries data-sft-start-hold (see lib/start-screen). */
 .sft-start-wait {
   display: none;
 }
@@ -599,4 +599,39 @@ body {
 }
 :root[data-sft-start-hold] .sft-start-screen {
   display: none;
+}
+/* Whether they are signed in is not known yet. */
+:root[data-sft-start-hold] .sft-sign-in {
+  visibility: hidden;
+}
+
+/* Loading screen: the family's name with red running through it. A quick load never shows it. */
+.sft-loading {
+  animation: sft-loading-in 200ms 150ms both;
+}
+.sft-loading-name::before {
+  content: var(--sft-family, "Getting things ready");
+  display: block;
+  width: fit-content;
+  max-width: 100%;
+  background: linear-gradient(100deg, currentColor 36%, var(--bt-red) 36% 64%, currentColor 64%) 100% 0 / 300% 100%;
+  background-clip: text;
+  -webkit-text-fill-color: transparent;
+  animation: sft-loading-run 1.6s cubic-bezier(0.65, 0, 0.35, 1) infinite;
+}
+@keyframes sft-loading-in {
+  from {
+    opacity: 0;
+  }
+}
+@keyframes sft-loading-run {
+  to {
+    background-position: 0 0;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .sft-loading,
+  .sft-loading-name::before {
+    animation: none;
+  }
 }

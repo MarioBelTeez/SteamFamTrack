@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import "@/components/spin/spin.css";
 import { SAMPLE_FAMILY } from "@/lib/sample-family";
 import { SPIN_EASING, landingRotation, polar, slicePath, wheelSlices } from "@/lib/wheel";
@@ -46,6 +46,13 @@ export function WheelTeaser() {
   /** Who the wheel stops on. Only shown once it has stopped. */
   const [buyer, setBuyer] = useState<string | null>(null);
 
+  // Three big pictures far down the page: they wait until the page itself works.
+  const [pictures, setPictures] = useState(false);
+  useEffect(() => {
+    const id = window.setTimeout(() => setPictures(true), 0);
+    return () => window.clearTimeout(id);
+  }, []);
+
   const spin = () => {
     if (spinning) return;
     const winner = pickName(Math.random());
@@ -64,7 +71,7 @@ export function WheelTeaser() {
       aria-labelledby="wheel-title"
       className="relative isolate h-[min(56rem,92svh)] min-h-[42rem] overflow-hidden bg-[#08060a] text-[#f6f2f3]"
     >
-      {GAMES.map(({ appid }, i) => (
+      {pictures && GAMES.map(({ appid }, i) => (
         // eslint-disable-next-line @next/next/no-img-element
         <img
           key={appid}

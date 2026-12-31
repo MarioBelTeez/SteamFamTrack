@@ -114,3 +114,34 @@ describe("responseHasSavedFamily", () => {
     assert.equal(responseHasSavedFamily({ activeFamily: null, waitlistedIn: [] }), false);
   });
 });
+
+describe("the head script for a returning visitor", () => {
+  const run = (pathname: string, flag: string, hostname = "steamft.com") => {
+    const style = new Map<string, string>();
+    const asked: string[] = [];
+    const saved: Record<string, string> = { sft_has_family: flag, sft_family_name: 'The "Boys"' };
+    const win = {
+      location: { search: "", hostname, pathname },
+      localStorage: { getItem: (k: string) => saved[k] ?? null },
+    };
+    const doc = {
+      documentElement: {
+        setAttribute: () => {},
+        style: { setProperty: (k: string, v: string) => style.set(k, v) },
+      },
+    };
+    new Function("window", "document", "fetch", buildStartScreenInitScript(["/", "/games"]))(win, doc, (url: string) => {
+      asked.push(url);
+      return Promise.resolve();
+    });
+    return { asked, name: style.get("--sft-family") };
+  };
+  it("names the family and asks who they are straight away on a dashboard page", () => {
+    assert.deepEqual(run("/games", "1"), { asked: ["/api/me/families"], name: '"The \\"Boys\\""' });
+  });
+  it("does nothing for new visitors, other pages, or inside Discord", () => {
+    assert.deepEqual(run("/", "0").asked, []);
+    assert.deepEqual(run("/leaderboards", "1").asked, []);
+    assert.deepEqual(run("/", "1", "x.discordsays.com").asked, []);
+  });
+});

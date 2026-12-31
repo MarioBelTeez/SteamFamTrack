@@ -36,6 +36,8 @@ export interface BoardRow {
   family: BoardFamily | null;
   /** A family's own emblem. */
   emblem: Emblem | null;
+  /** This player has signed in with Steam themselves. */
+  signedIn: boolean;
 }
 
 export interface BoardFamily {
@@ -66,6 +68,7 @@ export interface BoardEntry {
   faces: BoardFace[];
   family: BoardFamily | null;
   emblem: Emblem | null;
+  signedIn: boolean;
 }
 
 export interface Board {
@@ -157,6 +160,7 @@ export function buildBoard(
         faces: row.faces,
         family: row.family,
         emblem: row.emblem,
+        signedIn: row.signedIn,
       };
     })
     .filter((e) => e.mine || BOARD_METRICS.some((m) => e.rank[m] <= TOP))

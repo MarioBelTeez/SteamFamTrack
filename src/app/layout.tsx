@@ -9,6 +9,7 @@ import {
 import "./globals.css";
 import { buildThemeInitScript } from "@/lib/themes";
 import { buildAttributionInitScript } from "@/lib/attribution";
+import { TAB_LABELS, pathForTab, type TabId } from "@/lib/dashboard-nav";
 import { buildStartScreenInitScript } from "@/lib/start-screen";
 import { buildStructuredDataJsonLd } from "@/lib/seo-faq";
 import { Analytics } from "@vercel/analytics/next";
@@ -35,6 +36,9 @@ const inter = Inter({
   variable: "--font-sans",
   subsets: ["latin"],
 });
+
+/** Where the visitor's own dashboard lives. */
+const dashboardPaths = ["/", ...(Object.keys(TAB_LABELS) as TabId[]).map((tab) => pathForTab(tab))];
 
 const siteUrl =
   process.env.NEXT_PUBLIC_SITE_URL || "https://steamft.com";
@@ -108,7 +112,7 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
           dangerouslySetInnerHTML={{ __html: buildAttributionInitScript() }}
         />
         <script
-          dangerouslySetInnerHTML={{ __html: buildStartScreenInitScript() }}
+          dangerouslySetInnerHTML={{ __html: buildStartScreenInitScript(dashboardPaths) }}
         />
         <script
           type="application/ld+json"

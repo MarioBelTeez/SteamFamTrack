@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { useCallback, useEffect, useState } from "react";
+import { SignedInMark } from "@/components/universal/SignedInMark";
 import { Strip, TitleFight } from "@/components/universal/TitleFight";
 import { FAMILIES_OPEN_DAY } from "@/lib/family-page";
 import {
@@ -240,6 +241,13 @@ export function UniversalBoard({ kind }: { kind: BoardKind }) {
                 {kind === "family"
                   ? `You can't open every family yet. More open on ${FAMILIES_OPEN_DAY}, with their members and games.`
                   : `More players show their family from ${FAMILIES_OPEN_DAY}.`}
+              </p>
+            )}
+            {kind === "player" && (
+              <p className="mb-5 max-w-[75ch] font-sans text-lg text-white">
+                <SignedInMark className="mr-2.5 inline-block h-5 w-auto align-[-0.15em]" />
+                has signed in with Steam. Everyone else was added by someone in their family, and
+                their family&apos;s name shows once they sign in too.
               </p>
             )}
             {rest.length > 0 && (

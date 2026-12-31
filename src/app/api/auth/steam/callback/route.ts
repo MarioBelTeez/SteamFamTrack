@@ -1,4 +1,4 @@
-import { NextRequest, NextResponse } from "next/server";
+import { after, NextRequest, NextResponse } from "next/server";
 import { upsertDiscordSteamLink } from "@/lib/discord-links";
 import {
   STEAM_SESSION_COOKIE,
@@ -10,6 +10,7 @@ import {
   verifyDiscordLinkToken,
   verifySteamOpenIdCallback,
 } from "@/lib/steam-auth";
+import { recordSignIn } from "@/lib/sign-ins";
 import { getSteamFamDb } from "@/lib/supabase";
 
 function escapeHtml(value: string): string {
@@ -63,6 +64,10 @@ export async function GET(req: NextRequest) {
 
   const user = await fetchSteamUserProfile(steamId64);
   const token = signSteamSession(user);
+  after(async () => {
+    const db = getSteamFamDb();
+    if (db) await recordSignIn(db, steamId64);
+  });
 
   const discordLinkToken = url.searchParams.get("discord_link");
   if (discordLinkToken) {
