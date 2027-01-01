@@ -146,7 +146,7 @@ const progress = (t: Title) => (t.need > 1 ? t.have / t.need : 0);
 function StillLocked({ titles }: { titles: readonly Title[] }) {
   return (
     <div className="mt-14 space-y-10">
-      <h2 className="-mb-4 origin-left -rotate-2 font-display text-5xl leading-none text-white lg:text-7xl">
+      <h2 className="origin-left -rotate-2 font-display text-5xl leading-none text-white lg:text-7xl">
         Still to unlock
       </h2>
       {TITLE_GROUPS.map((group) => {
