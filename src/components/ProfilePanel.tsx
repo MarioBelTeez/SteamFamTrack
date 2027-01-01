@@ -2,7 +2,7 @@
 
 import type { MouseEvent, ReactNode } from "react";
 import Link from "next/link";
-import { ChevronRight, Loader2, LogIn, LogOut, Sparkles, Unlink } from "lucide-react";
+import { Award, ChevronRight, Loader2, LogIn, LogOut, Sparkles, Unlink } from "lucide-react";
 import { DiscordMark } from "@/components/DiscordMark";
 import type { SteamSessionUser } from "@/components/FamilyLaunchpad";
 import { ThemeSwatchList } from "@/components/ThemePicker";
@@ -226,6 +226,10 @@ export function ProfilePanel({
         <Link href={wrappedHref} onClick={onLeave} className={row}>
           <Sparkles className="h-5 w-5 shrink-0 text-bt-muted" />
           2026 Wrapped
+        </Link>
+        <Link href="/titles" onClick={onLeave} className={row}>
+          <Award className="h-5 w-5 shrink-0 text-bt-muted" />
+          Titles
         </Link>
         {children}
         <details className="group border-b border-bt-border">

@@ -77,7 +77,7 @@ export interface ProfileCard {
   big: string;
   line: string;
   /** From most to least. */
-  games: Array<{ appid: number; name: string; weight: number; label: string }>;
+  games: Array<{ appid: number; name: string; weight: number; label: string; says?: string; grey?: boolean }>;
 }
 
 export type BotCard = WallCard | RowsCard | KosCard | SwapCard | GameCard | ProfileCard;

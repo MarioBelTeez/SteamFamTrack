@@ -11,8 +11,8 @@ import {
   StringSelectMenuInteraction,
   type InteractionEditReplyOptions,
 } from "discord.js";
-import { profileCard, type SteamProfile } from "./cards";
-import { EMBED_COLOR, getApiBaseUrl, getSupabaseClient, siteUrl } from "./config";
+import { profileCard } from "./cards";
+import { EMBED_COLOR, getSupabaseClient, siteUrl } from "./config";
 import { connectText, lookupLink, problemReply, type DiscordLink } from "./links";
 import {
   CooldownTracker,
@@ -26,11 +26,9 @@ import {
   isProfileRegion,
   type ProfileCardState,
   type ProfileRegion,
-  type ProfileView,
 } from "./profile-state";
-import { drawCard } from "./site";
+import { drawCard, fetchPlayer, type Player } from "./site";
 
-const PROFILE_FETCH_TIMEOUT_MS = 20_000;
 const CARD_FILE_NAME = "steam-profile.png";
 
 const REGION_OPTIONS: Array<{ value: ProfileRegion; label: string }> = [
@@ -40,12 +38,6 @@ const REGION_OPTIONS: Array<{ value: ProfileRegion; label: string }> = [
   { value: "gb", label: "United Kingdom" },
   { value: "br", label: "Brazil" },
   { value: "jp", label: "Japan" },
-];
-
-/** "overview" is what older cards open with. It shows the most played games too. */
-const VIEW_BUTTONS: Array<{ view: ProfileView; label: string }> = [
-  { view: "played", label: "Most played" },
-  { view: "value", label: "Most expensive" },
 ];
 
 const CHECK_FAILED = "I could not check your Steam connection right now. Try again in a few minutes.";
@@ -60,45 +52,11 @@ const compareCooldown = new CooldownTracker(PROFILE_COMPARE_COOLDOWN_MS);
 /** Messages currently being re-rendered — blocks double-click races on one card. */
 const renderingMessages = new Set<string>();
 
-interface SteamProfileApiResponse {
-  profile?: SteamProfile;
-  currencySymbol?: string;
-  error?: string;
-}
-
-type FetchedProfile = { profile: SteamProfile; symbol: string };
-
 function siteLink(): string {
   return siteUrl("/?utm_source=discord&utm_medium=profile_card");
 }
 
-async function fetchProfile(steamQuery: string, region: ProfileRegion): Promise<FetchedProfile> {
-  const url = new URL(`${getApiBaseUrl()}/api/steam/profile`);
-  url.searchParams.set("query", steamQuery);
-  url.searchParams.set("region", region);
-
-  const res = await fetch(url.toString(), {
-    signal: AbortSignal.timeout(PROFILE_FETCH_TIMEOUT_MS),
-  });
-  const data = (await res.json().catch(() => ({}))) as SteamProfileApiResponse;
-  if (!res.ok || !data.profile) {
-    throw new Error(data.error || `Could not load Steam profile (${res.status}).`);
-  }
-  return { profile: data.profile, symbol: data.currencySymbol || "$" };
-}
-
 function buildComponents(state: ProfileCardState, profileUrl: string) {
-  const shown = state.view === "value" ? "value" : "played";
-  const viewRow = new ActionRowBuilder<ButtonBuilder>().addComponents(
-    VIEW_BUTTONS.map((b) =>
-      new ButtonBuilder()
-        .setCustomId(encodeProfileCustomId("v", { ...state, view: b.view }))
-        .setLabel(b.label)
-        .setStyle(b.view === shown ? ButtonStyle.Danger : ButtonStyle.Secondary)
-        .setDisabled(b.view === shown)
-    )
-  );
-
   const regionRow = new ActionRowBuilder<StringSelectMenuBuilder>().addComponents(
     new StringSelectMenuBuilder()
       .setCustomId(encodeProfileCustomId("r", state))
@@ -124,15 +82,15 @@ function buildComponents(state: ProfileCardState, profileUrl: string) {
     new ButtonBuilder().setLabel("Steam profile").setStyle(ButtonStyle.Link).setURL(profileUrl)
   );
 
-  return [viewRow, regionRow, actionRow];
+  return [regionRow, actionRow];
 }
 
 /** The picture with its buttons, or the same in words when it can't be drawn. */
 async function buildProfileMessage(
-  { profile, symbol }: FetchedProfile,
+  player: Player,
   state: ProfileCardState
 ): Promise<InteractionEditReplyOptions> {
-  const { card, words } = profileCard(profile, symbol, state.view === "value" ? "value" : "played");
+  const { card, words } = profileCard(player);
   const picture = await drawCard(card);
   return {
     content: picture ? "" : words.slice(0, 2000),
@@ -141,7 +99,7 @@ async function buildProfileMessage(
     files: picture
       ? [new AttachmentBuilder(picture, { name: CARD_FILE_NAME }).setDescription(words.slice(0, 1024))]
       : [],
-    components: buildComponents(state, profile.profileUrl),
+    components: buildComponents(state, player.profile.profileUrl),
     allowedMentions: { parse: [] },
   };
 }
@@ -200,9 +158,9 @@ export async function handleProfile(interaction: ChatInputCommandInteraction): P
 
   const effectiveRegion: ProfileRegion = region ?? "ma";
 
-  let fetched: FetchedProfile;
+  let fetched: Player;
   try {
-    fetched = await fetchProfile(steamQuery, effectiveRegion);
+    fetched = await fetchPlayer(steamQuery, effectiveRegion);
   } catch (err) {
     console.error("Failed to load a Steam profile:", err);
     await interaction.editReply(PROFILE_FAILED);
@@ -295,7 +253,7 @@ async function rerenderCard(interaction: ProfileComponentInteraction, next: Prof
   renderingMessages.add(messageId);
   try {
     await interaction.deferUpdate();
-    const fetched = await fetchProfile(next.steamId64, next.region);
+    const fetched = await fetchPlayer(next.steamId64, next.region);
     await interaction.editReply(await buildProfileMessage(fetched, next));
   } catch (err) {
     console.error("Failed to re-render /profile card:", err);
@@ -331,12 +289,12 @@ async function handleCompare(interaction: ProfileComponentInteraction, state: Pr
     return;
   }
 
-  let mine: FetchedProfile;
-  let theirs: FetchedProfile;
+  let mine: Player;
+  let theirs: Player;
   try {
     [mine, theirs] = await Promise.all([
-      fetchProfile(mySteam, state.region),
-      fetchProfile(state.steamId64, state.region),
+      fetchPlayer(mySteam, state.region),
+      fetchPlayer(state.steamId64, state.region),
     ]);
   } catch (err) {
     console.error("Failed to load both Steam profiles:", err);

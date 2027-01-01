@@ -10,6 +10,8 @@ import {
   type FamilyPageChoice,
 } from "./family-page";
 import { readSignedIn } from "./sign-ins";
+import { titleName } from "./titles";
+import { readWornTitles } from "./titles-store";
 import { parseSteamIdentifier, resolveSteamId64 } from "./steam";
 import type { FamilyMemberInput, MemberLibrary } from "./types";
 import {
@@ -73,7 +75,7 @@ export async function fetchStoreArt(appids: number[]): Promise<StoreArtItem[]> {
 }
 
 /** Name and picture of these games. Empty when Steam's store doesn't answer: the next run asks again. */
-async function fetchShowable(appids: number[]): Promise<ReturnType<typeof showableGames>> {
+export async function fetchShowable(appids: number[]): Promise<ReturnType<typeof showableGames>> {
   if (appids.length === 0) return new Map();
   try {
     return showableGames(await fetchStoreArt(appids));
@@ -225,7 +227,7 @@ export async function readBoards(
   viewer: string | null
 ): Promise<LeaderboardsPayload> {
   const since = new Date(Date.now() - SHOW_DAYS * DAY_MS).toISOString();
-  const [entries, hiddenRows, families, memberRows, signedIn] = await Promise.all([
+  const [entries, hiddenRows, families, memberRows, signedIn, worn] = await Promise.all([
     allRows<EntryRow>((from, to) =>
       db
         .from("leaderboard_entries")
@@ -265,6 +267,7 @@ export async function readBoards(
         .range(from, to)
     ),
     readSignedIn(db),
+    readWornTitles(db),
   ]);
   if (viewer) signedIn.add(viewer);
 
@@ -358,6 +361,7 @@ export async function readBoards(
               : null,
         faces: kind === "family" && mayOpen.has(e.subject_id) ? facesOf(e.subject_id) : [],
         family: (kind === "player" && familyOf.get(e.subject_id)) || null,
+        title: kind === "player" ? titleName(worn.get(e.subject_id), e.top_name) : null,
         emblem: kind === "family" ? emblemOf(e.subject_id) : null,
         signedIn: kind === "player" && signedIn.has(e.subject_id),
       }));

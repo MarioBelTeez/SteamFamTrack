@@ -1,6 +1,7 @@
 import crypto from "node:crypto";
 import { getApiBaseUrl } from "./config";
 import { sharedSecret } from "./links";
+import type { SteamProfile } from "./cards";
 
 // The site draws the pictures and holds the leaderboards and receipts. Each request is signed, so
 // only this bot can ask. The shapes are the same as in the site's src/lib/bot-cards.ts.
@@ -47,7 +48,7 @@ export type BotCard =
       avatarUrl: string;
       big: string;
       line: string;
-      games: Array<{ appid: number; name: string; weight: number; label: string }>;
+      games: Array<{ appid: number; name: string; weight: number; label: string; says?: string; grey?: boolean }>;
     };
 
 export interface CardRow {
@@ -98,6 +99,22 @@ export interface Purchase {
   createdAt: string;
 }
 
+/** One true thing about someone, over the game it is about. */
+export interface PlayerFact {
+  appid: number;
+  name: string;
+  big: string;
+  says: string;
+  grey: boolean;
+}
+
+export interface Player {
+  profile: SteamProfile;
+  symbol: string;
+  title: string | null;
+  facts: PlayerFact[];
+}
+
 export interface Receipt {
   purchases: Purchase[];
   /** Pictures by Steam ID. */
@@ -143,6 +160,10 @@ export async function drawCard(card: BotCard): Promise<Buffer | null> {
     return null;
   }
 }
+
+/** Someone's numbers, with the title they wear (or the one that fits them) and three facts. */
+export const fetchPlayer = async (query: string, region: string): Promise<Player> =>
+  (await (await ask("profile", { query, region })).json()) as Player;
 
 /** Both leaderboards, as this Steam account sees them. Null for a visitor. */
 export const fetchBoards = async (steamId64: string | null): Promise<Boards> =>

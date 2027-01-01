@@ -80,6 +80,19 @@ function FamilyLink({ entry, className }: { entry: BoardEntry; className: string
   ) : null;
 }
 
+/** The title a player chose to wear. */
+function WornTitle({ entry, className }: { entry: BoardEntry; className: string }) {
+  return entry.title ? (
+    <span
+      className={`inline-block max-w-full shrink-0 -rotate-2 truncate px-2.5 pt-0.5 font-display leading-tight [text-shadow:none] ${
+        entry.mine ? "bg-[#fff] text-[#000]" : "bg-[var(--bt-red)] text-[#fff]"
+      } ${className}`}
+    >
+      {entry.title}
+    </span>
+  ) : null;
+}
+
 /** Everyone in a family, side by side. */
 function Faces({ entry, className, size }: { entry: BoardEntry; className?: string; size: string }) {
   return entry.faces.length > 0 ? (
@@ -146,6 +159,11 @@ function Fighter({
             </span>
             {entry.signedIn && <SignedInMark className="h-5 w-auto lg:h-6" />}
           </span>
+          {entry.title && (
+            <span className="my-1 block">
+              <WornTitle entry={entry} className="text-2xl lg:text-4xl" />
+            </span>
+          )}
           <FamilyLink entry={entry} className="max-w-full text-lg leading-snug lg:text-xl" />
           {game && (
             <span className="block font-condensed text-lg font-bold leading-tight lg:text-xl">{game}</span>
@@ -276,15 +294,18 @@ export function Strip({
                       <SignedInMark onRed={entry.mine} className="h-4 w-auto lg:h-5" />
                     )}
                   </span>
+                  <WornTitle entry={entry} className="text-xl max-lg:hidden" />
                   <FamilyLink
                     entry={entry}
                     className="min-w-0 max-w-full self-start text-base leading-snug lg:self-auto lg:text-lg"
                   />
                 </span>
+                {/* On a phone there is room for the title or the game. */}
+                <WornTitle entry={entry} className="w-fit text-base lg:hidden" />
                 {game && (
                   <span
                     className={`block truncate font-condensed text-base font-bold leading-tight lg:text-lg ${
-                      entry.faces.length > 0 && !entry.emblem ? "max-lg:hidden" : ""
+                      entry.title || (entry.faces.length > 0 && !entry.emblem) ? "max-lg:hidden" : ""
                     }`}
                   >
                     <span className="lg:hidden">{entry.topGame?.name}</span>

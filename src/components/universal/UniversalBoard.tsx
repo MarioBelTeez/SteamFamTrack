@@ -75,6 +75,9 @@ function MySpot({
               {data.me.hidden ? "Show me again" : "Hide me"}
             </button>
           )}
+          <Link href="/titles" className={QUIET}>
+            {mine[0]?.title ? "Change your title" : "Pick a title"}
+          </Link>
         </p>
       ) : (
         <>

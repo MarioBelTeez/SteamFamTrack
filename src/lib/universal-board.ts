@@ -34,6 +34,8 @@ export interface BoardRow {
   faces: BoardFace[];
   /** The family of a player, when this visitor may open it. */
   family: BoardFamily | null;
+  /** The title a player chose to wear. */
+  title?: string | null;
   /** A family's own emblem. */
   emblem: Emblem | null;
   /** This player has signed in with Steam themselves. */
@@ -67,6 +69,7 @@ export interface BoardEntry {
   profileUrl: string | null;
   faces: BoardFace[];
   family: BoardFamily | null;
+  title: string | null;
   emblem: Emblem | null;
   signedIn: boolean;
 }
@@ -159,6 +162,7 @@ export function buildBoard(
         profileUrl: row.profileUrl,
         faces: row.faces,
         family: row.family,
+        title: row.title ?? null,
         emblem: row.emblem,
         signedIn: row.signedIn,
       };

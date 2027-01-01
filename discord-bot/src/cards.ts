@@ -1,7 +1,7 @@
 // What each picture says, and the same in words for when it can't be shown. No Discord and no
 // database in here, so all of it can be tested.
 import { formatMoney, wholeMoney } from "./config";
-import type { BoardEntry, BoardMetric, Boards, BotCard, CardRow, Purchase, Receipt } from "./site";
+import type { BoardEntry, BoardMetric, Boards, BotCard, CardRow, Player, Purchase, Receipt } from "./site";
 import {
   STEAM_REGIONS,
   computeSlotCooldown,
@@ -117,31 +117,28 @@ export interface SteamProfile {
   topPlayedGames: ProfileGame[];
 }
 
-/** Someone's library: their face, what it is worth, and their five games with the most hours or the highest price. */
-export function profileCard(p: SteamProfile, symbol: string, by: "played" | "value"): Drawn {
-  const big = wholeMoney(p.totalRawValue, symbol);
+/** Someone's face, their title, and three facts about how they play. Without facts, their priciest games. */
+export function profileCard({ profile: p, symbol, title, facts }: Player): Drawn {
+  const worth = wholeMoney(p.totalRawValue, symbol);
   const line = [
-    `for ${count(p.totalGames, "game")}`,
+    title ? `${count(p.totalGames, "game")} worth ${worth}` : `for ${count(p.totalGames, "game")}`,
     ...(p.totalPlaytimeHours >= 1 ? [`${count(Math.round(p.totalPlaytimeHours), "hour")} played`] : []),
-    ...(p.steamLevel !== null ? [`Steam level ${p.steamLevel}`] : []),
   ].join(", ");
-  const games = (by === "played" ? p.topPlayedGames : p.topValueGames).slice(0, 5).map((g) => ({
-    appid: g.appid,
-    name: g.name,
-    weight: by === "played" ? g.playtimeHours : g.rawPrice,
-    label:
-      by === "value"
-        ? formatMoney(g.rawPrice, symbol)
-        : g.playtimeHours < 1
-          ? "under 1 hour"
-          : count(Math.round(g.playtimeHours), "hour"),
-  }));
+  const games =
+    facts.length > 0
+      ? facts.map((f) => ({ appid: f.appid, name: f.name, weight: 1, label: f.big, says: f.says, grey: f.grey }))
+      : p.topValueGames.slice(0, 5).map((g) => ({
+          appid: g.appid,
+          name: g.name,
+          weight: g.rawPrice,
+          label: formatMoney(g.rawPrice, symbol),
+        }));
   return {
-    card: { type: "profile", name: p.personaName, avatarUrl: p.avatarUrl, big, line, games },
+    card: { type: "profile", name: p.personaName, avatarUrl: p.avatarUrl, big: title ?? worth, line, games },
     words: [
-      `${p.personaName}: ${big} ${line}`,
-      ...(games.length > 0 ? [by === "played" ? "Most played:" : "Most expensive:"] : []),
-      ...games.map((g) => `${g.name}: ${g.label}`),
+      ...(title ? [`${p.personaName}: ${title}`, line] : [`${p.personaName}: ${worth} ${line}`]),
+      ...(p.steamLevel !== null ? [`Steam level ${p.steamLevel}`] : []),
+      ...(facts.length > 0 ? facts.map((f) => `${f.big} ${f.says}`) : games.map((g) => `${g.name}: ${g.label}`)),
     ].join("\n"),
   };
 }

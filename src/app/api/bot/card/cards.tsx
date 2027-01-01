@@ -576,7 +576,7 @@ function Profile({ card, pictures }: { card: ProfileCard; pictures: Pictures }) 
     200
   );
   const name = fitTitle(card.name, room, 116);
-  const big = fitTitle(card.big, 480, 132);
+  const big = fitTitle(card.big, room - 40, 132);
   return (
     <Frame>
       <At left={0} top={0} width={WIDTH} height={top}>
@@ -633,7 +633,7 @@ function Profile({ card, pictures }: { card: ProfileCard; pictures: Pictures }) 
         const left = widths.slice(0, i).reduce((sum, w) => sum + w, 0);
         const width = widths[i] - from + (last ? 0 : LEAN / 2 - 3);
         const cover = pictures.art.get(coverKey(g.appid));
-        const size = fitTitle(g.label, widths[i] - 34, first ? 84 : 60);
+        const size = fitTitle(g.label, widths[i] - 34, g.says ? 120 : first ? 84 : 60);
         return (
           <div key={g.appid} style={{ position: "absolute", display: "flex", left, top, width: widths[i], height: wall }}>
             <Cut
@@ -645,21 +645,21 @@ function Profile({ card, pictures }: { card: ProfileCard; pictures: Pictures }) 
               shape={poly([first ? 0 : LEAN, 0], [width, 0], [width - (last ? 0 : LEAN), wall], [0, wall])}
             >
               {cover ? (
-                <Picture src={cover} width={width} height={wall} focus="50% 8%" />
+                <Picture src={cover} width={width} height={wall} focus={g.says ? "50% 30%" : "50% 8%"} {...(g.grey ? { filter: "grayscale(1)", opacity: 0.6 } : {})} />
               ) : (
                 <div style={{ display: "flex", width, padding: "40px 30px 0 40px", fontSize: 34, lineHeight: 1.1 }}>{g.name}</div>
               )}
               <At
                 left={0}
-                top={wall - 150}
+                top={wall - (g.says ? 240 : 150)}
                 width={width}
-                height={150}
+                height={g.says ? 240 : 150}
                 backgroundImage="linear-gradient(0deg, rgba(8,6,10,0.95) 15%, rgba(8,6,10,0))"
               />
             </Cut>
             <At
               left={first ? 20 : 12}
-              top={wall - size - 8}
+              top={wall - size - (g.says ? 78 : 8)}
               transform="rotate(-3deg)"
               transformOrigin="0% 100%"
               textShadow={edge(4)}
@@ -667,6 +667,11 @@ function Profile({ card, pictures }: { card: ProfileCard; pictures: Pictures }) 
             >
               {g.label}
             </At>
+            {g.says && (
+              <div style={{ position: "absolute", left: first ? 24 : 16, top: wall - 78, width: widths[i] - 50, fontSize: 30, lineHeight: 1.1, textShadow: edge(3) }}>
+                {g.says}
+              </div>
+            )}
           </div>
         );
       })}

@@ -70,7 +70,7 @@ async function loadPictures(card: BotCard): Promise<Pictures> {
         ...ids.flatMap((id) => {
           const cover = covers ? covers.get(id) : "";
           if (cover === undefined) return [];
-          return art(coverKey(id), [...(cover ? [cover] : []), `${STORE}/${id}/library_600x900.jpg`, ...steamArtCandidates(id)]);
+          return art(coverKey(id), [...(card.games.length <= 3 ? gameArt(id, wide?.get(id)?.image) : []), ...(cover ? [cover] : []), `${STORE}/${id}/library_600x900.jpg`, ...steamArtCandidates(id)]);
         }),
       ]);
     }

@@ -751,7 +751,15 @@ export async function fetchSteamProfileFlex(
         `Could not load Steam library for ${steamId64}. Ensure Game details are Public.`
     );
   }
+  return readSteamProfileFlex(lib, steamLevel, region);
+}
 
+/** The same numbers from a library that is already loaded. `region` is the one its prices are in. */
+export function readSteamProfileFlex(
+  lib: MemberLibrary,
+  steamLevel: number | null,
+  region: SteamRegion
+): SteamProfileFlexData {
   let totalRawValue = 0;
   let shareableRawValue = 0;
   let shareableGames = 0;

@@ -16,7 +16,7 @@ Standalone Discord bot for **SteamFT** built with `discord.js` v14, `@supabase/s
 | `/leaderboard [who] [by]` | The best players or families. "Where am I?" shows your own place, only to you. |
 | `/kos` | Kill on sight: whoever brings the least to the family. |
 | `/check <game>` | What a game costs, if it can be shared and who in your family has it. |
-| `/profile [user] [steam] [region]` | What someone's library is worth, with their most played or most expensive games. Buttons: switch between the two, prices in another country, and compare. |
+| `/profile [user] [steam] [region]` | What someone is like on Steam: the title they wear on SteamFT (or the one that fits them) and three facts about how they play. Prices in another country, and a button to compare. |
 | `/wrapped [mode]` | The year on Steam of your family or one player. |
 
 Commands about a family take an optional `family` name for people who are in more than one.
