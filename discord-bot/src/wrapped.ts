@@ -5,49 +5,15 @@ import {
   ButtonBuilder,
   ButtonStyle,
   ChatInputCommandInteraction,
-  EmbedBuilder,
 } from "discord.js";
-import { EMBED_COLOR, formatMoney, getApiBaseUrl, getSupabaseClient, siteUrl } from "./config";
+import { familyWrappedCard, playerWrappedCard, type Drawn, type FamilyWrapped, type PlayerWrapped } from "./cards";
+import { getApiBaseUrl, getSupabaseClient, siteUrl } from "./config";
 import { connectText, lookupLink, problemReply, type DiscordLink } from "./links";
 import { isProfileRegion, type ProfileRegion } from "./profile-state";
+import { drawCard } from "./site";
 import type { SavedFamilyData } from "./types";
 
 const WRAPPED_TIMEOUT_MS = 22_000;
-const OG_TIMEOUT_MS = 20_000;
-
-interface PlayerWrappedSummary {
-  year: number;
-  steamId64: string;
-  personaName: string;
-  profileUrl: string;
-  avatarUrl: string;
-  steamLevel: number | null;
-  region: string;
-  totalGames: number;
-  shareableGames: number;
-  hasLastPlayedData: boolean;
-  gamesTouchedInYear: number;
-  shareableRawValue: number;
-  totalLifetimeHours: number;
-}
-
-interface FamilyWrappedSummary {
-  year: number;
-  slug: string;
-  familyName: string;
-  region: string;
-  memberCount: number;
-  uniqueCatalogGames: number;
-  uniqueCatalogValue: number;
-  hasLastPlayedData: boolean;
-  gamesTouchedInYear: number;
-  combinedLifetimeHours: number;
-  mvpContributor: {
-    name: string;
-    sharePercent: number;
-    totalRawValue: number;
-  } | null;
-}
 
 function publicWrappedUrl(): string {
   return siteUrl("/wrapped?utm_source=discord&utm_medium=wrapped_card");
@@ -57,6 +23,53 @@ function failureText(status: number | undefined): string {
   return status === 429
     ? "Too many people asked at once. Wait a few minutes, then try again."
     : "I could not make this Wrapped. Check that the Steam profile and game details are public, then try again in a few minutes.";
+}
+
+/** What the site knows about a year, or the status when it didn't work. */
+async function fetchWrapped<T>(path: string, params: Record<string, string>): Promise<T | { status?: number }> {
+  const url = new URL(`${getApiBaseUrl()}${path}`);
+  for (const [key, value] of Object.entries(params)) url.searchParams.set(key, value);
+  try {
+    const res = await fetch(url, { signal: AbortSignal.timeout(WRAPPED_TIMEOUT_MS) });
+    const body = (await res.json().catch(() => ({}))) as { wrapped?: T; error?: string };
+    if (res.ok && body.wrapped) return body.wrapped;
+    console.error("Wrapped failed:", res.status, body.error);
+    return { status: res.status };
+  } catch (err) {
+    console.error("Wrapped request failed:", err);
+    return {};
+  }
+}
+
+/** The picture with its buttons, or the same in words when it can't be drawn. */
+async function sendWrapped(
+  interaction: ChatInputCommandInteraction,
+  { card, words }: Drawn,
+  year: number,
+  profileUrl?: string
+): Promise<void> {
+  const picture = await drawCard(card);
+  const row = new ActionRowBuilder<ButtonBuilder>().addComponents(
+    new ButtonBuilder()
+      .setLabel(`See your ${year} Wrapped`)
+      .setStyle(ButtonStyle.Link)
+      .setURL(publicWrappedUrl()),
+    ...(profileUrl
+      ? [new ButtonBuilder().setLabel("Steam profile").setStyle(ButtonStyle.Link).setURL(profileUrl)]
+      : [])
+  );
+  await interaction.editReply({
+    content: picture ? "" : words.slice(0, 2000),
+    files: picture
+      ? [
+          new AttachmentBuilder(picture, { name: `steamft-wrapped-${year}.png` }).setDescription(
+            words.slice(0, 1024)
+          ),
+        ]
+      : [],
+    components: [row],
+    allowedMentions: { parse: [] },
+  });
 }
 
 function signWrappedFamilyToken(slug: string): string | null {
@@ -132,84 +145,16 @@ export async function handleWrapped(
       return;
     }
 
-    const region = explicitRegion ?? famOrErr.region;
-    const jsonUrl = new URL(`${getApiBaseUrl()}/api/wrapped/family`);
-    jsonUrl.searchParams.set("slug", famOrErr.slug);
-    jsonUrl.searchParams.set("region", region);
-    jsonUrl.searchParams.set("token", token);
-
-    const imgUrl = new URL(`${getApiBaseUrl()}/api/og/wrapped/family`);
-    imgUrl.searchParams.set("slug", famOrErr.slug);
-    imgUrl.searchParams.set("region", region);
-    imgUrl.searchParams.set("token", token);
-
-    const [jsonRes, imgRes] = await Promise.all([
-      fetch(jsonUrl.toString(), {
-        signal: AbortSignal.timeout(WRAPPED_TIMEOUT_MS),
-      }).catch((err) => {
-        console.error("Family Wrapped request failed:", err);
-        return null;
-      }),
-      fetch(imgUrl.toString(), {
-        signal: AbortSignal.timeout(OG_TIMEOUT_MS),
-      }).catch(() => null),
-    ]);
-
-    const body = ((await jsonRes?.json().catch(() => null)) ?? {}) as {
-      wrapped?: FamilyWrappedSummary;
-      currencySymbol?: string;
-      error?: string;
-    };
-
-    if (!jsonRes?.ok || !body.wrapped) {
-      console.error("Family Wrapped failed:", jsonRes?.status, body.error);
-      await interaction.editReply({ content: failureText(jsonRes?.status) });
+    const wrapped = await fetchWrapped<FamilyWrapped>("/api/wrapped/family", {
+      slug: famOrErr.slug,
+      region: explicitRegion ?? famOrErr.region,
+      token,
+    });
+    if (!("memberStandings" in wrapped)) {
+      await interaction.editReply({ content: failureText(wrapped.status) });
       return;
     }
-
-    const w = body.wrapped;
-    const sym = body.currencySymbol || "$";
-    const touchedPart = w.hasLastPlayedData
-      ? `**${w.gamesTouchedInYear}** games were played in ${w.year}.\n`
-      : "";
-    const mvpPart = w.mvpContributor
-      ? `\n**${w.mvpContributor.name}** brings the most: ${w.mvpContributor.sharePercent}% of the value of all members' games.`
-      : "";
-
-    const embed = new EmbedBuilder()
-      .setColor(EMBED_COLOR)
-      .setTitle(`${w.familyName}: Steam Family Wrapped ${w.year}`)
-      .setDescription(
-        `${touchedPart}**${w.uniqueCatalogGames}** different games worth **${formatMoney(w.uniqueCatalogValue, sym)}** at full price.\n` +
-          `**${w.combinedLifetimeHours.toLocaleString("en-US")}** hours played by all members, all years.${mvpPart}`
-      )
-      .setFooter({
-        text: `SteamFT. ${w.memberCount} members. Prices: ${w.region.toUpperCase()}`,
-      })
-      .setTimestamp();
-
-    const row = new ActionRowBuilder<ButtonBuilder>().addComponents(
-      new ButtonBuilder()
-        .setLabel("See your 2026 Wrapped")
-        .setStyle(ButtonStyle.Link)
-        .setURL(publicWrappedUrl())
-    );
-
-    if (imgRes && imgRes.ok) {
-      const buf = Buffer.from(await imgRes.arrayBuffer());
-      const file = new AttachmentBuilder(buf, {
-        name: "steamft-family-wrapped-2026.png",
-      });
-      embed.setImage("attachment://steamft-family-wrapped-2026.png");
-      await interaction.editReply({
-        embeds: [embed],
-        files: [file],
-        components: [row],
-      });
-      return;
-    }
-
-    await interaction.editReply({ embeds: [embed], components: [row] });
+    await sendWrapped(interaction, familyWrappedCard(wrapped, famOrErr.emblem), wrapped.year);
     return;
   }
 
@@ -244,82 +189,10 @@ export async function handleWrapped(
     (link?.steamId64 ? await lookupPreferredRegion(link.steamId64) : null) ??
     "ma";
 
-  const jsonUrl = new URL(`${getApiBaseUrl()}/api/wrapped/player`);
-  jsonUrl.searchParams.set("query", query);
-  jsonUrl.searchParams.set("region", region);
-
-  const imgUrl = new URL(`${getApiBaseUrl()}/api/og/wrapped`);
-  imgUrl.searchParams.set("query", query);
-  imgUrl.searchParams.set("region", region);
-
-  const [jsonRes, imgRes] = await Promise.all([
-    fetch(jsonUrl.toString(), {
-      signal: AbortSignal.timeout(WRAPPED_TIMEOUT_MS),
-    }).catch((err) => {
-      console.error("Player Wrapped request failed:", err);
-      return null;
-    }),
-    fetch(imgUrl.toString(), {
-      signal: AbortSignal.timeout(OG_TIMEOUT_MS),
-    }).catch(() => null),
-  ]);
-
-  const body = ((await jsonRes?.json().catch(() => null)) ?? {}) as {
-    wrapped?: PlayerWrappedSummary;
-    currencySymbol?: string;
-    error?: string;
-  };
-
-  if (!jsonRes?.ok || !body.wrapped) {
-    console.error("Player Wrapped failed:", jsonRes?.status, body.error);
-    await interaction.editReply({ content: failureText(jsonRes?.status) });
+  const wrapped = await fetchWrapped<PlayerWrapped>("/api/wrapped/player", { query, region });
+  if (!("personaName" in wrapped)) {
+    await interaction.editReply({ content: failureText(wrapped.status) });
     return;
   }
-
-  const w = body.wrapped;
-  const sym = body.currencySymbol || "$";
-  const touchedPart = w.hasLastPlayedData
-    ? `**${w.gamesTouchedInYear}** games played in ${w.year}.\n`
-    : "";
-
-  const embed = new EmbedBuilder()
-    .setColor(EMBED_COLOR)
-    .setTitle(`${w.personaName}: Steam Wrapped ${w.year}`)
-    .setURL(w.profileUrl)
-    .setDescription(
-      `${touchedPart}**${w.totalGames}** games. **${w.shareableGames}** of them can be shared with a Steam Family.\n` +
-        `The games that can be shared are worth **${formatMoney(w.shareableRawValue, sym)}** at full price.\n` +
-        `**${w.totalLifetimeHours.toLocaleString("en-US")}** hours played, all years.`
-    )
-    .setFooter({
-      text: `SteamFT. Prices: ${w.region.toUpperCase()}`,
-    })
-    .setTimestamp();
-
-  const row = new ActionRowBuilder<ButtonBuilder>().addComponents(
-    new ButtonBuilder()
-      .setLabel("See your 2026 Wrapped")
-      .setStyle(ButtonStyle.Link)
-      .setURL(publicWrappedUrl()),
-    new ButtonBuilder()
-      .setLabel("Steam profile")
-      .setStyle(ButtonStyle.Link)
-      .setURL(w.profileUrl)
-  );
-
-  if (imgRes && imgRes.ok) {
-    const buf = Buffer.from(await imgRes.arrayBuffer());
-    const file = new AttachmentBuilder(buf, {
-      name: "steamft-wrapped-2026.png",
-    });
-    embed.setImage("attachment://steamft-wrapped-2026.png");
-    await interaction.editReply({
-      embeds: [embed],
-      files: [file],
-      components: [row],
-    });
-    return;
-  }
-
-  await interaction.editReply({ embeds: [embed], components: [row] });
+  await sendWrapped(interaction, playerWrappedCard(wrapped), wrapped.year, wrapped.profileUrl);
 }

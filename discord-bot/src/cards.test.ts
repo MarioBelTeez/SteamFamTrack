@@ -3,6 +3,7 @@ import { test } from "node:test";
 import {
   boardCard,
   boughtText,
+  familyWrappedCard,
   buysNext,
   gameCard,
   kosCard,
@@ -13,6 +14,7 @@ import {
   profileCard,
   placeCard,
   plainDate,
+  playerWrappedCard,
   seatsCard,
   swapCard,
 } from "./cards";
@@ -97,6 +99,61 @@ test("a profile shows a title with three facts, or what the library is worth", (
   assert.equal(hidden.card.big, "$1,314");
   assert.deepEqual(hidden.card.games.map((g) => g.label), ["$59.99"]);
   assert.equal(hidden.words, "Someone: $1,314 for 101 games\nG3: $59.99");
+});
+
+test("a year is told in achievements, and never in hours of that year", () => {
+  const w = {
+    year: 2026,
+    personaName: "Someone",
+    profileUrl: "",
+    avatarUrl: "",
+    totalGames: 101,
+    totalLifetimeHours: 2743.3,
+    spotlightGames: [
+      { appid: 1, name: "One", playtimeHours: 1378.7 },
+      { appid: 2, name: "Two", playtimeHours: 158.8 },
+      { appid: 3, name: "Three", playtimeHours: 98.6 },
+    ],
+    achievements: {
+      scannedGames: 5,
+      totalUnlockedInYear: 316,
+      monthlyUnlocks: [0, 0, 17, 0, 0, 0, 221, 18, 18, 1, 17, 24],
+      rarestAchievement: { appid: 2, gameName: "Two", name: "Hard One", globalPercent: 3 },
+    },
+  };
+  const { card, words } = playerWrappedCard(w);
+  assert.ok(card.type === "profile");
+  assert.equal(card.big, "316 achievements in 2026");
+  assert.equal(card.line, "from 5 games, 221 of them in July");
+  assert.deepEqual(card.games.map((g) => [g.appid, g.label]), [[1, "1,379 hours"], [2, "3%"], [3, "99 hours"]]);
+  assert.match(words, /3% of players have "Hard One" in Two/);
+
+  const hidden = playerWrappedCard({
+    ...w,
+    totalLifetimeHours: 0,
+    achievements: null,
+    spotlightGames: w.spotlightGames.map((g) => ({ ...g, playtimeHours: 0 })),
+  });
+  assert.ok(hidden.card.type === "profile");
+  assert.equal(hidden.words, "Someone: Steam Wrapped 2026\n101 games");
+  assert.deepEqual(hidden.card.games.map((g) => g.label), ["", "", ""]);
+});
+
+test("a family's year shows who played the most, and who hides it", () => {
+  const { words } = familyWrappedCard(
+    {
+      year: 2026,
+      familyName: "Teez",
+      combinedLifetimeHours: 1500,
+      uniqueCatalogGames: 186,
+      memberStandings: [
+        { name: "Quiet", avatarUrl: "", lifetimeHours: 0 },
+        { name: "Loud", avatarUrl: "", lifetimeHours: 1500 },
+      ],
+    },
+    null
+  );
+  assert.equal(words, "Teez Wrapped 2026\nLoud: 1,500 hours\nQuiet: Hidden\n1,500 hours in 186 games, all years together");
 });
 
 test("nobody buys next when everyone is even, alone or without games", () => {

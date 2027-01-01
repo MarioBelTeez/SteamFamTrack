@@ -7,7 +7,6 @@ export interface PlayedGame {
   rawPrice: number;
   isFree?: boolean;
   playtimeMinutes?: number;
-  lastPlayedUnix?: number;
 }
 
 /** What someone's library says about how they play. Money is in the currency of the prices. */
@@ -35,8 +34,6 @@ export interface PlayStats {
   menuGame: PlayedGame | null;
   /** Games with 50 hours or more. */
   loved: number;
-  /** Days since they last played anything. Null when Steam doesn't say. */
-  daysAway: number | null;
 }
 
 /** What someone did on SteamFT. */
@@ -69,8 +66,7 @@ const dearest = (games: readonly PlayedGame[]) =>
   games.reduce<PlayedGame | null>((best, g) => (g.rawPrice > (best?.rawPrice ?? 0) ? g : best), null);
 
 export function readPlayStats(
-  library: { games: readonly PlayedGame[]; freeGamesPlayed?: readonly PlayedGame[] },
-  now = Date.now()
+  library: { games: readonly PlayedGame[]; freeGamesPlayed?: readonly PlayedGame[] }
 ): PlayStats {
   const owned = library.games;
   const all = [...owned, ...(library.freeGamesPlayed ?? [])];
@@ -84,7 +80,6 @@ export function readPlayStats(
     .filter((g) => g.rawPrice > 0 && hoursOf(g) >= 10)
     .map((game) => ({ game, perHour: game.rawPrice / hoursOf(game) }))
     .sort((a, b) => a.perHour - b.perHour);
-  const last = Math.max(0, ...all.map((g) => g.lastPlayedUnix ?? 0));
   return {
     games: owned.length,
     value: owned.reduce((sum, g) => sum + g.rawPrice, 0),
@@ -102,7 +97,6 @@ export function readPlayStats(
     bestDeal: deals[0] ?? null,
     menuGame: dearest(played.filter((g) => hoursOf(g) < 1)),
     loved: played.filter((g) => hoursOf(g) >= 50).length,
-    daysAway: last > 0 ? Math.max(0, Math.floor((now / 1000 - last) / 86_400)) : null,
   };
 }
 
@@ -238,13 +232,6 @@ const RULES: Record<TitleGroup, Rule[]> = {
         play.games > 0 && play.games <= 15 ? { have: Math.floor(play.hours), need: 500 } : { have: 0, need: 500 },
       fits: () => 60,
       fact: "top",
-    },
-    {
-      id: "retired",
-      name: "Retired",
-      how: "Play nothing for six months",
-      progress: ({ play }) => ({ have: play.daysAway ?? 0, need: 180 }),
-      fits: () => 75,
     },
     {
       id: "hides",

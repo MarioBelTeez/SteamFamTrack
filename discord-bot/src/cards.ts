@@ -143,6 +143,113 @@ export function profileCard({ profile: p, symbol, title, facts }: Player): Drawn
   };
 }
 
+export interface WrappedGame {
+  appid: number;
+  name: string;
+  playtimeHours: number;
+}
+
+export interface PlayerWrapped {
+  year: number;
+  personaName: string;
+  profileUrl: string;
+  avatarUrl: string;
+  totalGames: number;
+  totalLifetimeHours: number;
+  spotlightGames: WrappedGame[];
+  achievements: {
+    scannedGames: number;
+    totalUnlockedInYear: number;
+    /** January to December. */
+    monthlyUnlocks: number[];
+    rarestAchievement: { appid: number; gameName: string; name: string; globalPercent: number } | null;
+  } | null;
+}
+
+export interface FamilyWrapped {
+  year: number;
+  familyName: string;
+  combinedLifetimeHours: number;
+  uniqueCatalogGames: number;
+  memberStandings: Array<{ name: string; avatarUrl: string; lifetimeHours: number }>;
+}
+
+const wholeHours = (hours: number) => count(Math.round(hours), "hour");
+
+/**
+ * One player's year. Steam only gives hours for all years together and doesn't say when others last
+ * played, so the year itself is told in achievements.
+ */
+export function playerWrappedCard(w: PlayerWrapped): Drawn {
+  const won = w.achievements;
+  const unlocked = won?.totalUnlockedInYear ?? 0;
+  const most = Math.max(0, ...(won?.monthlyUnlocks ?? []));
+  const month = MONTHS[won?.monthlyUnlocks.indexOf(most) ?? -1];
+  const big = unlocked > 0 ? `${count(unlocked, "achievement")} in ${w.year}` : `Steam Wrapped ${w.year}`;
+  const line =
+    won && unlocked > 0
+      ? `from ${count(won.scannedGames, "game")}${month && most < unlocked ? `, ${most.toLocaleString("en-US")} of them in ${month}` : ""}`
+      : [
+          count(w.totalGames, "game"),
+          ...(w.totalLifetimeHours >= 1 ? [`${wholeHours(w.totalLifetimeHours)} played in all years`] : []),
+        ].join(", ");
+
+  const rare = won?.rarestAchievement;
+  const played = w.spotlightGames
+    .filter((g) => g.playtimeHours >= 1 && g.appid !== rare?.appid)
+    .sort((a, b) => b.playtimeHours - a.playtimeHours)
+    .map((g) => ({
+      appid: g.appid,
+      name: g.name,
+      weight: 1,
+      label: wholeHours(g.playtimeHours),
+      says: `in ${g.name}, all years`,
+    }));
+  const tiles = [
+    ...played.slice(0, 1),
+    ...(rare
+      ? [
+          {
+            appid: rare.appid,
+            name: rare.gameName,
+            weight: 1,
+            label: `${rare.globalPercent}%`,
+            // Two lines is all there is room for.
+            says: `of players have "${rare.name.length > 34 ? `${rare.name.slice(0, 32).trimEnd()}...` : rare.name}"`,
+          },
+        ]
+      : []),
+    ...played.slice(1),
+  ].slice(0, 3);
+  // With hidden hours there are still games to show.
+  const games =
+    tiles.length > 0
+      ? tiles
+      : w.spotlightGames.slice(0, 5).map((g) => ({ appid: g.appid, name: g.name, weight: 1, label: "" }));
+  return {
+    card: { type: "profile", name: w.personaName, avatarUrl: w.avatarUrl, big, line, games },
+    words: [`${w.personaName}: ${big}`, line, ...tiles.map((t) => `${t.label} ${t.says}${t.appid === rare?.appid ? ` in ${t.name}` : ""}`)].join("\n"),
+  };
+}
+
+/** Who in the family played the most. Someone who hides their hours on Steam still has a place. */
+export function familyWrappedCard(w: FamilyWrapped, emblem: unknown): Drawn {
+  const title = `${w.familyName} Wrapped ${w.year}`;
+  const people = [...w.memberStandings]
+    .sort((a, b) => b.lifetimeHours - a.lifetimeHours)
+    .map((m) => ({
+      name: m.name,
+      avatarUrl: m.avatarUrl,
+      weight: m.lifetimeHours,
+      label: m.lifetimeHours >= 1 ? wholeHours(m.lifetimeHours) : "Hidden",
+    }));
+  const foot = `${wholeHours(w.combinedLifetimeHours)} in ${count(w.uniqueCatalogGames, "game")}, all years together`;
+  return {
+    card: { type: "wall", title, emblem, people, foot },
+    words: [title, ...people.map((p) => `${p.name}: ${p.label}`), foot].join("\n"),
+  };
+}
+
 const change = (now: number, before: number, text: (n: number) => string): string =>
   Math.round(now - before) === 0 ? "the same as" : `${now > before ? "up" : "down"} ${text(Math.abs(now - before))} since`;
 
