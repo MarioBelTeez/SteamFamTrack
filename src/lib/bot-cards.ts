@@ -7,9 +7,6 @@ export interface WallCard {
   emblem?: unknown;
   /** From most to least. */
   people: Array<{ name: string; avatarUrl: string; weight: number; label: string }>;
-  /** The red strip at the bottom, about the last person, who gets a red frame. */
-  strip?: string;
-  /** A plain line there instead. */
   foot?: string;
 }
 
@@ -71,11 +68,29 @@ export interface GameCard {
   faces: string[];
 }
 
-export type BotCard = WallCard | RowsCard | KosCard | SwapCard | GameCard;
+/** One person: their most played game behind them, and a wall of their games. */
+export interface ProfileCard {
+  type: "profile";
+  name: string;
+  avatarUrl: string;
+  /** What their library is worth. */
+  big: string;
+  line: string;
+  /** From most to least. */
+  games: Array<{ appid: number; name: string; weight: number; label: string }>;
+}
+
+export type BotCard = WallCard | RowsCard | KosCard | SwapCard | GameCard | ProfileCard;
 
 /** Font size that makes a line of Bebas Neue fit a width. */
 export const fitTitle = (text: string, width: number, most: number): number =>
-  Math.min(most, Math.floor(width / Math.max(1, [...text].length * 0.43)));
+  Math.min(
+    most,
+    Math.floor(
+      // Letters Bebas doesn't have come from a wider font.
+      width / Math.max(1, [...text].reduce((sum, c) => sum + (c.charCodeAt(0) < 0x250 ? 0.43 : 0.62), 0))
+    )
+  );
 
 /** Widths of the wall's slices: nobody gets so thin that you can't see them. */
 export function sliceWidths(weights: readonly number[], width: number, least = 108): number[] {

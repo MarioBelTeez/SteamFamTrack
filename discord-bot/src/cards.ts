@@ -80,17 +80,68 @@ const wallPeople = (people: readonly Person[], symbol: string) =>
 export function boardCard(
   family: Pick<SavedFamilyData, "name" | "emblem">,
   people: readonly Person[],
-  symbol: string
+  symbol: string,
+  all: { uniqueGamesCount: number; uniqueCatalogValue: number }
 ): Drawn {
-  const next = buysNext(people);
-  const strip = next && `${next.person.name} buys next, ${wholeMoney(next.short, symbol)} short`;
   const title = `Who carries ${family.name}`;
+  const foot = `${count(all.uniqueGamesCount, "game")} worth ${wholeMoney(all.uniqueCatalogValue, symbol)}`;
   return {
-    card: { type: "wall", title, emblem: family.emblem, people: wallPeople(people, symbol), ...(strip ? { strip } : {}) },
+    card: { type: "wall", title, emblem: family.emblem, people: wallPeople(people, symbol), foot },
     words: [
       title,
       ...byValue(people).map((p) => `${p.name}: ${wholeMoney(p.totalRawValue, symbol)}, ${count(p.totalGames, "game")}`),
-      strip ?? "Everyone is even.",
+      foot,
+    ].join("\n"),
+  };
+}
+
+export interface ProfileGame {
+  appid: number;
+  name: string;
+  rawPrice: number;
+  playtimeHours: number;
+}
+
+export interface SteamProfile {
+  steamId64: string;
+  personaName: string;
+  avatarUrl: string;
+  profileUrl: string;
+  steamLevel: number | null;
+  totalGames: number;
+  shareableGames: number;
+  totalRawValue: number;
+  avgGameValue: number;
+  totalPlaytimeHours: number;
+  topValueGames: ProfileGame[];
+  topPlayedGames: ProfileGame[];
+}
+
+/** Someone's library: their face, what it is worth, and their five games with the most hours or the highest price. */
+export function profileCard(p: SteamProfile, symbol: string, by: "played" | "value"): Drawn {
+  const big = wholeMoney(p.totalRawValue, symbol);
+  const line = [
+    `for ${count(p.totalGames, "game")}`,
+    ...(p.totalPlaytimeHours >= 1 ? [`${count(Math.round(p.totalPlaytimeHours), "hour")} played`] : []),
+    ...(p.steamLevel !== null ? [`Steam level ${p.steamLevel}`] : []),
+  ].join(", ");
+  const games = (by === "played" ? p.topPlayedGames : p.topValueGames).slice(0, 5).map((g) => ({
+    appid: g.appid,
+    name: g.name,
+    weight: by === "played" ? g.playtimeHours : g.rawPrice,
+    label:
+      by === "value"
+        ? formatMoney(g.rawPrice, symbol)
+        : g.playtimeHours < 1
+          ? "under 1 hour"
+          : count(Math.round(g.playtimeHours), "hour"),
+  }));
+  return {
+    card: { type: "profile", name: p.personaName, avatarUrl: p.avatarUrl, big, line, games },
+    words: [
+      `${p.personaName}: ${big} ${line}`,
+      ...(games.length > 0 ? [by === "played" ? "Most played:" : "Most expensive:"] : []),
+      ...games.map((g) => `${g.name}: ${g.label}`),
     ].join("\n"),
   };
 }

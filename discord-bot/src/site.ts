@@ -13,7 +13,6 @@ export type BotCard =
       title: string;
       emblem?: unknown;
       people: Array<{ name: string; avatarUrl: string; weight: number; label: string }>;
-      strip?: string;
       foot?: string;
     }
   | {
@@ -41,6 +40,14 @@ export type BotCard =
       was?: string;
       line: string;
       faces: string[];
+    }
+  | {
+      type: "profile";
+      name: string;
+      avatarUrl: string;
+      big: string;
+      line: string;
+      games: Array<{ appid: number; name: string; weight: number; label: string }>;
     };
 
 export interface CardRow {

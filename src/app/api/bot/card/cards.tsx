@@ -6,6 +6,7 @@ import {
   type BotCard,
   type GameCard,
   type KosCard,
+  type ProfileCard,
   type RowsCard,
   type SwapCard,
   type WallCard,
@@ -29,6 +30,9 @@ export interface Pictures {
   /** By the emblem they belong to. */
   emblems: Map<unknown, string>;
 }
+
+/** Where a game's box picture is kept: its wide one has the plain appid. */
+export const coverKey = (appid: number) => `cover ${appid}`;
 
 /** A hard dark shadow, so letters read on any picture. */
 const edge = (px: number) => `${px}px ${px}px 0 ${DARK}`;
@@ -157,7 +161,7 @@ function Wall({ card, pictures }: { card: WallCard; pictures: Pictures }) {
     INNER
   );
   const top = 178;
-  const height = card.strip || card.foot ? 320 : 390;
+  const height = card.foot ? 320 : 390;
   const last = people.length - 1;
   return (
     <Frame>
@@ -167,23 +171,12 @@ function Wall({ card, pictures }: { card: WallCard; pictures: Pictures }) {
         const from = i === 0 ? 0 : -LEAN / 2 + 3;
         const width = widths[i] - from + (i === last ? 0 : LEAN / 2 - 3);
         const cut = poly([i === 0 ? 0 : LEAN, 0], [width, 0], [width - (i === last ? 0 : LEAN), height], [0, height]);
-        const framed = Boolean(card.strip) && i === last;
         const src = pictures.art.get(p.avatarUrl);
         // Fits the slice whatever the currency: long amounts get smaller.
         const size = fitTitle(p.label, widths[i] - 14, i === 0 ? 132 : 66);
         return (
           <div key={i} style={{ position: "absolute", display: "flex", left, top, width: widths[i], height: height + 70 }}>
-            {framed && <Cut left={from} top={0} width={width} height={height} shape={cut} color={RED} />}
-            <Cut
-              left={from}
-              top={0}
-              width={width}
-              height={height}
-              // The red under it shows as a frame that follows the cut.
-              shape={
-                framed ? poly([LEAN + 7, 6], [width - 6, 6], [width - 6, height - 6], [7, height - 6]) : cut
-              }
-            >
+            <Cut left={from} top={0} width={width} height={height} shape={cut}>
               <Picture src={src} name={p.name} width={width} height={height} />
             </Cut>
             <At
@@ -218,20 +211,6 @@ function Wall({ card, pictures }: { card: WallCard; pictures: Pictures }) {
         <At left={SIDE} bottom={14} {...display(fitTitle(card.foot, INNER, 56))}>
           {card.foot}
         </At>
-      )}
-      {card.strip && (
-        <Cut
-          left={0}
-          top={HEIGHT - 92}
-          width={WIDTH}
-          height={92}
-          color={RED}
-          shape={poly([0, 16], [WIDTH, 0], [WIDTH, 92], [0, 92])}
-        >
-          <At left={SIDE} top={8} height={92} alignItems="center" {...display(fitTitle(card.strip, INNER, 60))}>
-            {card.strip}
-          </At>
-        </Cut>
       )}
     </Frame>
   );
@@ -583,6 +562,118 @@ function Game({ card, pictures }: { card: GameCard; pictures: Pictures }) {
   );
 }
 
+/** Their face and what they own on top, their games as one wall across the bottom. */
+function Profile({ card, pictures }: { card: ProfileCard; pictures: Pictures }) {
+  const games = card.games.slice(0, 5);
+  const wall = games.length > 0 ? 345 : 0;
+  const top = HEIGHT - wall;
+  const faceWidth = top - 10;
+  const text = faceWidth + 24;
+  const room = WIDTH - text - SIDE;
+  const widths = sliceWidths(
+    games.map((g) => g.weight),
+    WIDTH,
+    200
+  );
+  const name = fitTitle(card.name, room, 116);
+  const big = fitTitle(card.big, 480, 132);
+  return (
+    <Frame>
+      <At left={0} top={0} width={WIDTH} height={top}>
+        <Picture src={pictures.art.get("behind")} width={WIDTH} height={top} focus="50% 25%" />
+      </At>
+      <At
+        left={0}
+        top={0}
+        width={WIDTH}
+        height={top}
+        backgroundImage="linear-gradient(90deg, rgba(8,6,10,0.9) 35%, rgba(8,6,10,0.3))"
+      />
+      <Cut
+        left={0}
+        top={0}
+        width={faceWidth}
+        height={top - 8}
+        shape={poly([0, 0], [faceWidth, 0], [faceWidth - 50, top - 8], [0, top - 8])}
+      >
+        <Picture src={pictures.art.get(card.avatarUrl)} name={card.name} width={faceWidth} height={top - 8} />
+      </Cut>
+      <At
+        left={text}
+        top={82 - name / 2}
+        transform="rotate(-2deg)"
+        transformOrigin="0% 50%"
+        textShadow={edge(4)}
+        {...display(name)}
+      >
+        {card.name}
+      </At>
+      <At
+        left={text - 14}
+        top={142}
+        height={112}
+        paddingLeft={24}
+        paddingRight={24}
+        paddingTop={10}
+        alignItems="center"
+        backgroundColor={RED}
+        transform="rotate(-2deg)"
+        transformOrigin="0% 50%"
+        {...display(big)}
+      >
+        {card.big}
+      </At>
+      <At left={text - 14} top={270} fontSize={36} lineHeight={1.1} textShadow={edge(3)} whiteSpace="nowrap">
+        {card.line}
+      </At>
+      {games.map((g, i) => {
+        const first = i === 0;
+        const last = i === games.length - 1;
+        const from = first ? 0 : -LEAN / 2 + 3;
+        const left = widths.slice(0, i).reduce((sum, w) => sum + w, 0);
+        const width = widths[i] - from + (last ? 0 : LEAN / 2 - 3);
+        const cover = pictures.art.get(coverKey(g.appid));
+        const size = fitTitle(g.label, widths[i] - 34, first ? 84 : 60);
+        return (
+          <div key={g.appid} style={{ position: "absolute", display: "flex", left, top, width: widths[i], height: wall }}>
+            <Cut
+              left={from}
+              top={0}
+              width={width}
+              height={wall}
+              color={GREY}
+              shape={poly([first ? 0 : LEAN, 0], [width, 0], [width - (last ? 0 : LEAN), wall], [0, wall])}
+            >
+              {cover ? (
+                <Picture src={cover} width={width} height={wall} focus="50% 8%" />
+              ) : (
+                <div style={{ display: "flex", width, padding: "40px 30px 0 40px", fontSize: 34, lineHeight: 1.1 }}>{g.name}</div>
+              )}
+              <At
+                left={0}
+                top={wall - 150}
+                width={width}
+                height={150}
+                backgroundImage="linear-gradient(0deg, rgba(8,6,10,0.95) 15%, rgba(8,6,10,0))"
+              />
+            </Cut>
+            <At
+              left={first ? 20 : 12}
+              top={wall - size - 8}
+              transform="rotate(-3deg)"
+              transformOrigin="0% 100%"
+              textShadow={edge(4)}
+              {...display(size)}
+            >
+              {g.label}
+            </At>
+          </div>
+        );
+      })}
+    </Frame>
+  );
+}
+
 export function drawCard(card: BotCard, pictures: Pictures): ReactElement | null {
   switch (card.type) {
     case "wall":
@@ -595,6 +686,8 @@ export function drawCard(card: BotCard, pictures: Pictures): ReactElement | null
       return <Swap card={card} pictures={pictures} />;
     case "game":
       return <Game card={card} pictures={pictures} />;
+    case "profile":
+      return <Profile card={card} pictures={pictures} />;
     default:
       return null;
   }

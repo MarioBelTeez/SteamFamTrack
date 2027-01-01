@@ -151,7 +151,7 @@ async function handleBoard(interaction: ChatInputCommandInteraction): Promise<vo
     return;
   }
   await interaction.editReply(
-    await message(boardCard(family, analysis.members, analysis.currencySymbol), [
+    await message(boardCard(family, analysis.members, analysis.currencySymbol, analysis), [
       wheelButton(),
       open("Open the board", "/"),
     ])

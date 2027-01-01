@@ -10,6 +10,7 @@ import {
   list,
   monthlyCard,
   owesCard,
+  profileCard,
   placeCard,
   plainDate,
   seatsCard,
@@ -45,12 +46,45 @@ test("signatures match the site's rule", () => {
   assert.equal(signBody("a-secret-for-the-tests", "1800000000000", "{}"), "MnCVzIs5Zow9z9_0_P61M84PW1vM7t5EGeZyY1ug1_E");
 });
 
-test("the board names who buys next and how much they are short", () => {
-  const { card, words } = boardCard(family, [person("Low", 100), person("Top", 500), person("Mid", 300)], "$");
+test("the board goes from most to least, with what the family has together", () => {
+  const { card, words } = boardCard(family, [person("Low", 100), person("Top", 500), person("Mid", 300)], "$", {
+    uniqueGamesCount: 186,
+    uniqueCatalogValue: 2246.4,
+  });
   assert.ok(card.type === "wall");
   assert.deepEqual(card.people.map((p) => p.name), ["Top", "Mid", "Low"]);
-  assert.equal(card.strip, "Low buys next, $200 short");
+  assert.equal(card.foot, "186 games worth $2,246");
+  assert.doesNotMatch(words, /buys next/);
   assert.match(words, /Top: \$500, 10 games/);
+});
+
+test("a profile shows the most played or the most expensive games", () => {
+  const game = (appid: number, rawPrice: number, playtimeHours: number) => ({ appid, name: `G${appid}`, rawPrice, playtimeHours });
+  const p = {
+    steamId64: "1",
+    personaName: "Someone",
+    avatarUrl: "",
+    profileUrl: "",
+    steamLevel: 0,
+    totalGames: 101,
+    shareableGames: 94,
+    totalRawValue: 1313.94,
+    avgGameValue: 13,
+    totalPlaytimeHours: 2743.3,
+    topPlayedGames: [game(1, 0, 1378.7), game(2, 5, 0.3)],
+    topValueGames: [game(3, 59.99, 0.3)],
+  };
+  const played = profileCard(p, "$", "played");
+  assert.ok(played.card.type === "profile");
+  assert.equal(played.card.big, "$1,314");
+  assert.equal(played.card.line, "for 101 games, 2,743 hours played, Steam level 0");
+  assert.deepEqual(played.card.games.map((g) => g.label), ["1,379 hours", "under 1 hour"]);
+  const value = profileCard(p, "$", "value");
+  assert.ok(value.card.type === "profile");
+  assert.deepEqual(value.card.games.map((g) => g.label), ["$59.99"]);
+  // Hours and level can be hidden on Steam.
+  const hidden = profileCard({ ...p, steamLevel: null, totalPlaytimeHours: 0, topPlayedGames: [] }, "$", "played");
+  assert.equal(hidden.words, "Someone: $1,314 for 101 games");
 });
 
 test("nobody buys next when everyone is even, alone or without games", () => {

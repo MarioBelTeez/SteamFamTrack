@@ -8,7 +8,7 @@ Standalone Discord bot for **SteamFT** built with `discord.js` v14, `@supabase/s
 | --- | --- |
 | `/link` | Gives you your own address to sign in with Steam. Only connections confirmed this way count (`discord_links.verified_at`). |
 | `/unlink` | Disconnects your Steam account. |
-| `/family board` | Who carries the family and who buys next. Buttons: spin the wheel (opens the Activity) and open the board. |
+| `/family board` | Who carries the family, and what it has together. Buttons: spin the wheel (opens the Activity) and open the board. |
 | `/family monthly` | The last monthly count compared with the month before. |
 | `/family simulate <remove_name> <add_name>` | What changes if someone leaves and someone from the waiting list joins. |
 | `/family waitlist` | Who is waiting and when each seat opens. |
@@ -16,7 +16,7 @@ Standalone Discord bot for **SteamFT** built with `discord.js` v14, `@supabase/s
 | `/leaderboard [who] [by]` | The best players or families. "Where am I?" shows your own place, only to you. |
 | `/kos` | Kill on sight: whoever brings the least to the family. |
 | `/check <game>` | What a game costs, if it can be shared and who in your family has it. |
-| `/profile [user] [steam] [region]` | A Steam profile card, with buttons to change the view and to compare. |
+| `/profile [user] [steam] [region]` | What someone's library is worth, with their most played or most expensive games. Buttons: switch between the two, prices in another country, and compare. |
 | `/wrapped [mode]` | The year on Steam of your family or one player. |
 
 Commands about a family take an optional `family` name for people who are in more than one.

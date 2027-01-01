@@ -11,7 +11,8 @@ import {
   StringSelectMenuInteraction,
   type InteractionEditReplyOptions,
 } from "discord.js";
-import { EMBED_COLOR, formatMoney, getApiBaseUrl, getSupabaseClient, siteUrl } from "./config";
+import { profileCard, type SteamProfile } from "./cards";
+import { EMBED_COLOR, getApiBaseUrl, getSupabaseClient, siteUrl } from "./config";
 import { connectText, lookupLink, problemReply, type DiscordLink } from "./links";
 import {
   CooldownTracker,
@@ -27,9 +28,9 @@ import {
   type ProfileRegion,
   type ProfileView,
 } from "./profile-state";
+import { drawCard } from "./site";
 
 const PROFILE_FETCH_TIMEOUT_MS = 20_000;
-const OG_FETCH_TIMEOUT_MS = 18_000;
 const CARD_FILE_NAME = "steam-profile.png";
 
 const REGION_OPTIONS: Array<{ value: ProfileRegion; label: string }> = [
@@ -41,10 +42,10 @@ const REGION_OPTIONS: Array<{ value: ProfileRegion; label: string }> = [
   { value: "jp", label: "Japan" },
 ];
 
+/** "overview" is what older cards open with. It shows the most played games too. */
 const VIEW_BUTTONS: Array<{ view: ProfileView; label: string }> = [
-  { view: "overview", label: "Overview" },
-  { view: "value", label: "Most expensive" },
   { view: "played", label: "Most played" },
+  { view: "value", label: "Most expensive" },
 ];
 
 const CHECK_FAILED = "I could not check your Steam connection right now. Try again in a few minutes.";
@@ -58,30 +59,6 @@ const editCooldown = new CooldownTracker(PROFILE_EDIT_COOLDOWN_MS);
 const compareCooldown = new CooldownTracker(PROFILE_COMPARE_COOLDOWN_MS);
 /** Messages currently being re-rendered — blocks double-click races on one card. */
 const renderingMessages = new Set<string>();
-
-interface ProfileGame {
-  name: string;
-  rawPrice: number;
-  playtimeHours: number;
-}
-
-interface SteamProfile {
-  steamId64: string;
-  personaName: string;
-  avatarUrl: string;
-  profileUrl: string;
-  steamLevel: number | null;
-  region: string;
-  totalGames: number;
-  shareableGames: number;
-  excludedGames: number;
-  totalRawValue: number;
-  shareableRawValue: number;
-  avgGameValue: number;
-  totalPlaytimeHours: number;
-  topValueGames: ProfileGame[];
-  topPlayedGames: ProfileGame[];
-}
 
 interface SteamProfileApiResponse {
   profile?: SteamProfile;
@@ -110,34 +87,15 @@ async function fetchProfile(steamQuery: string, region: ProfileRegion): Promise<
   return { profile: data.profile, symbol: data.currencySymbol || "$" };
 }
 
-async function fetchCardImage(state: ProfileCardState): Promise<Buffer | null> {
-  const url = new URL(`${getApiBaseUrl()}/api/og/profile`);
-  url.searchParams.set("query", state.steamId64);
-  url.searchParams.set("region", state.region);
-  url.searchParams.set("view", state.view);
-  try {
-    const res = await fetch(url.toString(), {
-      signal: AbortSignal.timeout(OG_FETCH_TIMEOUT_MS),
-    });
-    if (!res.ok) {
-      console.error(`/api/og/profile returned ${res.status}`);
-      return null;
-    }
-    return Buffer.from(await res.arrayBuffer());
-  } catch (err) {
-    console.error("Failed to fetch /api/og/profile image:", err);
-    return null;
-  }
-}
-
 function buildComponents(state: ProfileCardState, profileUrl: string) {
+  const shown = state.view === "value" ? "value" : "played";
   const viewRow = new ActionRowBuilder<ButtonBuilder>().addComponents(
     VIEW_BUTTONS.map((b) =>
       new ButtonBuilder()
         .setCustomId(encodeProfileCustomId("v", { ...state, view: b.view }))
         .setLabel(b.label)
-        .setStyle(b.view === state.view ? ButtonStyle.Primary : ButtonStyle.Secondary)
-        .setDisabled(b.view === state.view)
+        .setStyle(b.view === shown ? ButtonStyle.Danger : ButtonStyle.Secondary)
+        .setDisabled(b.view === shown)
     )
   );
 
@@ -158,7 +116,7 @@ function buildComponents(state: ProfileCardState, profileUrl: string) {
     new ButtonBuilder()
       .setCustomId(encodeProfileCustomId("c", state))
       .setLabel("Compare with me")
-      .setStyle(ButtonStyle.Success),
+      .setStyle(ButtonStyle.Secondary),
     new ButtonBuilder()
       .setCustomId(encodeProfileCustomId("a", state))
       .setLabel("Open SteamFT")
@@ -169,69 +127,23 @@ function buildComponents(state: ProfileCardState, profileUrl: string) {
   return [viewRow, regionRow, actionRow];
 }
 
-function buildEmbed(p: SteamProfile, sym: string, state: ProfileCardState): EmbedBuilder {
-  const levelLabel = p.steamLevel !== null ? ` (Steam level ${p.steamLevel})` : "";
-  return new EmbedBuilder()
-    .setColor(EMBED_COLOR)
-    .setTitle(`${p.personaName}${levelLabel}`)
-    .setURL(p.profileUrl)
-    .setDescription(
-      `**${p.totalGames.toLocaleString("en-US")}** games worth **${formatMoney(p.totalRawValue, sym)}** at full price.\n` +
-        `**${p.shareableGames.toLocaleString("en-US")}** of them can be shared with a Steam Family.\n` +
-        `**${p.totalPlaytimeHours.toLocaleString("en-US")}** hours played.`
-    )
-    .setFooter({
-      text: `SteamFT. Prices: ${regionName(state.region)}. Average price of one game: ${formatMoney(p.avgGameValue, sym)}`,
-    })
-    .setTimestamp();
-}
-
-function addFallbackFields(embed: EmbedBuilder, p: SteamProfile, sym: string, view: ProfileView) {
-  if (p.avatarUrl) embed.setThumbnail(p.avatarUrl);
-  if (view !== "played" && p.topValueGames.length > 0) {
-    embed.addFields({
-      name: "Most expensive games",
-      value: p.topValueGames
-        .slice(0, 5)
-        .map((g, i) => `${i + 1}. **${g.name}**: ${formatMoney(g.rawPrice, sym)}`)
-        .join("\n"),
-      inline: true,
-    });
-  }
-  if (view !== "value" && p.topPlayedGames.length > 0) {
-    embed.addFields({
-      name: "Most played games",
-      value: p.topPlayedGames
-        .slice(0, 5)
-        .map((g, i) => `${i + 1}. **${g.name}**: ${g.playtimeHours} hours`)
-        .join("\n"),
-      inline: true,
-    });
-  }
-}
-
-/** Builds the full card message (embed + PNG + controls). Falls back to text fields if the PNG fails. */
+/** The picture with its buttons, or the same in words when it can't be drawn. */
 async function buildProfileMessage(
-  fetched: FetchedProfile,
-  state: ProfileCardState,
-  image: Buffer | null
+  { profile, symbol }: FetchedProfile,
+  state: ProfileCardState
 ): Promise<InteractionEditReplyOptions> {
-  const { profile: p, symbol } = fetched;
-  const embed = buildEmbed(p, symbol, state);
-  const components = buildComponents(state, p.profileUrl);
-
-  if (image) {
-    embed.setImage(`attachment://${CARD_FILE_NAME}`);
-    return {
-      embeds: [embed],
-      files: [new AttachmentBuilder(image, { name: CARD_FILE_NAME })],
-      attachments: [],
-      components,
-    };
-  }
-
-  addFallbackFields(embed, p, symbol, state.view);
-  return { embeds: [embed], files: [], attachments: [], components };
+  const { card, words } = profileCard(profile, symbol, state.view === "value" ? "value" : "played");
+  const picture = await drawCard(card);
+  return {
+    content: picture ? "" : words.slice(0, 2000),
+    embeds: [],
+    attachments: [],
+    files: picture
+      ? [new AttachmentBuilder(picture, { name: CARD_FILE_NAME }).setDescription(words.slice(0, 1024))]
+      : [],
+    components: buildComponents(state, profile.profileUrl),
+    allowedMentions: { parse: [] },
+  };
 }
 
 /** null when the check itself failed. */
@@ -301,10 +213,9 @@ export async function handleProfile(interaction: ChatInputCommandInteraction): P
     ownerId: interaction.user.id,
     steamId64: fetched.profile.steamId64,
     region: effectiveRegion,
-    view: "overview",
+    view: "played",
   };
-  const image = await fetchCardImage(state);
-  await interaction.editReply(await buildProfileMessage(fetched, state, image));
+  await interaction.editReply(await buildProfileMessage(fetched, state));
 }
 
 // ---------------------------------------------------------------------------
@@ -384,11 +295,8 @@ async function rerenderCard(interaction: ProfileComponentInteraction, next: Prof
   renderingMessages.add(messageId);
   try {
     await interaction.deferUpdate();
-    const [fetched, image] = await Promise.all([
-      fetchProfile(next.steamId64, next.region),
-      fetchCardImage(next),
-    ]);
-    await interaction.editReply(await buildProfileMessage(fetched, next, image));
+    const fetched = await fetchProfile(next.steamId64, next.region);
+    await interaction.editReply(await buildProfileMessage(fetched, next));
   } catch (err) {
     console.error("Failed to re-render /profile card:", err);
     await replyEphemeral(interaction, "I could not update the card. Try again in a minute.").catch(

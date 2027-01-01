@@ -3,7 +3,10 @@ import { loadProfileCardFonts } from "@/app/api/og/profile/fonts";
 import type { BotCard } from "@/lib/bot-cards";
 import { readBotRequest } from "@/lib/bot-request";
 import { fetchArtAsDataUri, steamArtCandidates } from "@/lib/profile-card";
-import { HEIGHT, WIDTH, drawCard, type Pictures } from "./cards";
+import { listableCovers } from "@/lib/family-page";
+import { showableGames } from "@/lib/universal-board";
+import { fetchStoreArt } from "@/lib/universal-board-store";
+import { HEIGHT, WIDTH, coverKey, drawCard, type Pictures } from "./cards";
 import { emblemPicture } from "./emblem-picture";
 
 const STORE = "https://shared.fastly.steamstatic.com/store_item_assets/steam/apps";
@@ -52,6 +55,25 @@ async function loadPictures(card: BotCard): Promise<Pictures> {
         ...art(card.appid, [...gameArt(card.appid), ...(card.art ? [card.art] : [])]),
         ...card.faces.flatMap(face),
       ]);
+      break;
+    case "profile": {
+      const ids = card.games.map((g) => g.appid);
+      // Newer games have their pictures at an address only the store knows. It also says which
+      // games are for adults only: those show their name and no picture.
+      const items = ids.length > 0 ? await fetchStoreArt(ids).catch(() => null) : [];
+      const covers = items && listableCovers(items);
+      const wide = items && showableGames(items);
+      const behind = wide ? ids.find((id) => wide.has(id)) : ids[0];
+      await Promise.all([
+        ...face(card.avatarUrl),
+        ...art("behind", behind ? gameArt(wide ? undefined : behind, wide?.get(behind)?.image) : []),
+        ...ids.flatMap((id) => {
+          const cover = covers ? covers.get(id) : "";
+          if (cover === undefined) return [];
+          return art(coverKey(id), [...(cover ? [cover] : []), `${STORE}/${id}/library_600x900.jpg`, ...steamArtCandidates(id)]);
+        }),
+      ]);
+    }
   }
   return pictures;
 }
