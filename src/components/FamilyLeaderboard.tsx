@@ -303,8 +303,8 @@ export function FamilyLeaderboard({
         {ladder.length === 0 ? (
           <p className="border-l-4 border-bt-red bg-bt-surface px-6 py-5 font-sans text-lg text-bt-muted">
             {roleFilter === "WAITLIST"
-              ? "Nobody is on the waitlist. Add someone in Edit roster to rank them here."
-              : "Add members in Edit roster to rank them here."}
+              ? "Nobody is on the waitlist. Add someone in Edit members to rank them here."
+              : "Add members in Edit members to rank them here."}
           </p>
         ) : (
           <ol className="space-y-2">

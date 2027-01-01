@@ -228,11 +228,9 @@ function FamilyGameRow({
           }}
         >
           <span>
-            {game.touchedInYearCount >= 2
-              ? `${game.touchedInYearCount} SQUAD PLAYED IN 2026`
-              : game.touchedInYearCount === 1
-                ? "BOOTED IN 2026"
-                : `${game.ownerCount} OWNERS`}
+            {game.playedByCount >= 2
+              ? `${game.playedByCount} PLAYED IT`
+              : `${game.ownerCount} ${game.ownerCount === 1 ? "OWNER" : "OWNERS"}`}
           </span>
           <span style={{ color: C.dim }}>•</span>
           <span>{formatCardMoney(game.rawPrice, region)}</span>
@@ -266,19 +264,9 @@ export function FamilyWrappedImage({
     data.memberStandings.length >= 2
       ? data.memberStandings[data.memberStandings.length - 1]
       : null;
-  const splitTotal = Math.max(
-    1,
-    data.valueSplit.activeYearValue +
-      data.valueSplit.dormantPlayedValue +
-      data.valueSplit.unplayedValue
-  );
-  const activeValPct = Math.round(
-    (data.valueSplit.activeYearValue / splitTotal) * 100
-  );
-  const dormantValPct = Math.round(
-    (data.valueSplit.dormantPlayedValue / splitTotal) * 100
-  );
-  const unplayedValPct = Math.max(0, 100 - activeValPct - dormantValPct);
+  const { playedValue, unplayedValue } = data.valueSplit;
+  const playedValPct = Math.round((playedValue / Math.max(1, playedValue + unplayedValue)) * 100);
+  const unplayedValPct = 100 - playedValPct;
 
   const bgGradient =
     "radial-gradient(circle at 12% 18%, rgba(124, 58, 237, 0.42) 0%, transparent 48%), radial-gradient(circle at 88% 82%, rgba(244, 63, 94, 0.36) 0%, transparent 50%), radial-gradient(circle at 75% 12%, rgba(52, 211, 153, 0.22) 0%, transparent 42%), linear-gradient(135deg, #090814 0%, #110C24 55%, #160A18 100%)";
@@ -508,13 +496,9 @@ export function FamilyWrappedImage({
           <div style={{ display: "flex", gap: 16 }}>
             <GlassStat
               large
-              label={`BOOTED IN ${data.year}`}
-              value={data.hasLastPlayedData ? String(data.gamesTouchedInYear) : "HIDDEN"}
-              sub={
-                data.sharedObsessionsCount > 0
-                  ? `${data.sharedObsessionsCount} co-played by 2+ members`
-                  : "unique titles played"
-              }
+              label="PLAYED TOGETHER"
+              value={String(data.sharedObsessionsCount)}
+              sub="games 2+ members played"
               accent={C.violetSoft}
             />
             <GlassStat
@@ -989,11 +973,7 @@ export function FamilyWrappedImage({
           <GlassStat
             label="SQUAD HOURS"
             value={formatCardHours(data.combinedLifetimeHours)}
-            sub={
-              data.hasLastPlayedData
-                ? `${data.gamesTouchedInYear} booted in ${data.year}`
-                : "combined lifetime"
-            }
+            sub="combined lifetime"
             accent={C.cyan}
           />
         </div>
@@ -1087,16 +1067,9 @@ export function FamilyWrappedImage({
             >
               <div
                 style={{
-                  width: `${activeValPct}%`,
+                  width: `${playedValPct}%`,
                   height: "100%",
                   backgroundColor: C.emerald,
-                }}
-              />
-              <div
-                style={{
-                  width: `${dormantValPct}%`,
-                  height: "100%",
-                  backgroundColor: C.violetSoft,
                 }}
               />
               <div
@@ -1117,13 +1090,10 @@ export function FamilyWrappedImage({
               }}
             >
               <span style={{ color: C.emerald }}>
-                ACTIVE {data.year}: {formatCardMoney(data.valueSplit.activeYearValue, data.region)} ({activeValPct}%)
-              </span>
-              <span style={{ color: C.violetSoft }}>
-                DORMANT: {formatCardMoney(data.valueSplit.dormantPlayedValue, data.region)} ({dormantValPct}%)
+                PLAYED: {formatCardMoney(playedValue, data.region)} ({playedValPct}%)
               </span>
               <span style={{ color: C.rose }}>
-                UNPLAYED: {formatCardMoney(data.valueSplit.unplayedValue, data.region)} ({unplayedValPct}%)
+                UNPLAYED: {formatCardMoney(unplayedValue, data.region)} ({unplayedValPct}%)
               </span>
             </div>
           </div>

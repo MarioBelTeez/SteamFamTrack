@@ -3,14 +3,14 @@ import type { Metadata } from "next";
 import { WrappedStudio } from "@/components/WrappedStudio";
 
 export const metadata: Metadata = {
-  title: "Steam Family Wrapped 2026 — Squad Year in Review | SteamFT",
+  title: "Steam Family Wrapped 2026: Your Year in Review",
   description:
-    "Steam Replay covers solo players — SteamFT Wrapped covers your whole 6-player Steam Family. See your squad MVP vs freeloaders, overlap money saved, co-played 2026 games, and rarest squad achievement.",
+    "Steam Replay covers solo players. SteamFT Wrapped covers your whole 6-player Steam Family. See your squad MVP vs freeloaders, overlap money saved, games you all played, and rarest squad achievement.",
   alternates: {
     canonical: "https://steamft.com/wrapped",
   },
   openGraph: {
-    title: "Steam Family Wrapped 2026 — Squad Year in Review",
+    title: "Steam Family Wrapped 2026: Squad Year in Review",
     description:
       "Free 16:9 & 9:16 shareable 2026 Wrapped card for your 2–6 player Steam Family squad. No login required.",
     url: "https://steamft.com/wrapped",

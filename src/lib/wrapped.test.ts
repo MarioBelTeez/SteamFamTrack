@@ -75,7 +75,7 @@ describe("isTouchedInYear", () => {
 });
 
 describe("computePlayerWrapped", () => {
-  it("counts 2026-touched games, prioritizes them in spotlight, and computes archetype", () => {
+  it("puts the most played games first and computes the archetype", () => {
     const res = computePlayerWrapped(sampleLib(), "ma", 22, {
       familyName: "BelTeez Squad",
       memberCount: 5,
@@ -84,8 +84,6 @@ describe("computePlayerWrapped", () => {
       playerSharePercent: 34.5,
     });
 
-    assert.equal(res.hasLastPlayedData, true);
-    assert.equal(res.gamesTouchedInYear, 1);
     assert.equal(res.totalGames, 3);
     assert.equal(res.shareableGames, 2);
     assert.equal(res.unplayedGames, 1);
@@ -95,20 +93,19 @@ describe("computePlayerWrapped", () => {
     assert.equal(res.archetype.code, "FAMILY_PILLAR");
   });
 
-  it("flags hasLastPlayedData=false when Steam hides rtime_last_played", () => {
+  it("says the same about everyone, whether or not Steam gives last-played dates", () => {
     const lib = sampleLib({
       games: sampleLib().games.map((g) => ({ ...g, lastPlayedUnix: 0 })),
     });
     const res = computePlayerWrapped(lib, "ma", 10, null);
-    assert.equal(res.hasLastPlayedData, false);
-    assert.equal(res.gamesTouchedInYear, 0);
+    assert.deepEqual(res, computePlayerWrapped(sampleLib(), "ma", 10, null));
     assert.equal(res.spotlightGames[0].name, "ELDEN RING");
     assert.equal(res.archetype.code, "ONE_GAME_LOYALIST");
   });
 });
 
 describe("computeFamilyWrapped", () => {
-  it("aggregates squad 2026 games, MVP contributor, and pool value", () => {
+  it("counts games played together, the top contributor and the pool value", () => {
     const lib1 = sampleLib();
     const lib2: MemberLibrary = {
       member: { id: "m2", name: "Raf", steamUrlOrId: "76561198000000002" },
@@ -141,16 +138,14 @@ describe("computeFamilyWrapped", () => {
     });
 
     assert.equal(wrapped.memberCount, 2);
-    assert.equal(wrapped.gamesTouchedInYear, 1);
     assert.equal(wrapped.sharedObsessionsCount, 1);
     assert.equal(wrapped.mvpContributor?.name, "Mario");
     assert.equal(wrapped.memberStandings[0]?.roleBadge, "THE CARRY");
     assert.equal(wrapped.archetype.code, "ONE_CARRY_DYNASTY");
-    assert.equal(wrapped.valueSplit.activeYearValue, 59.99);
-    assert.equal(wrapped.valueSplit.dormantPlayedValue, 59.99);
+    assert.equal(wrapped.valueSplit.playedValue, 119.98);
     assert.equal(wrapped.valueSplit.unplayedValue, 0);
     assert.equal(wrapped.spotlightGames[0].appid, 1245620);
-    assert.equal(wrapped.spotlightGames[0].touchedInYearCount, 2);
+    assert.equal(wrapped.spotlightGames[0].playedByCount, 2);
     assert.equal(wrapped.combinedLifetimeHours, 250);
   });
 });

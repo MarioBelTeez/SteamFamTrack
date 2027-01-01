@@ -124,9 +124,8 @@ export function SaveFamilyModal({
           {!steamUser ? (
             <div className="p-6 space-y-5">
               <div className="border-y border-r border-bt-red/35 border-l-4 border-l-bt-red bg-bt-red/10 px-4 py-3.5 text-xs text-bt-muted leading-relaxed">
-                Sign in with your Steam account to save this family.
-                Anyone in your 6 active slots or 6 waitlist slots will
-                automatically see it when they sign in with Steam.
+                Your family waits here while you sign in, then you give it a
+                name. Everyone in it sees it when they sign in with Steam.
               </div>
 
               <div className="flex flex-wrap items-center justify-end gap-2.5 border-t border-bt-border pt-4">
@@ -139,7 +138,8 @@ export function SaveFamilyModal({
                 </button>
                 {canUseDiscordAuth && (
                   <a
-                    href="/api/auth/discord"
+                    href="/api/auth/discord?returnTo=%2Ffamily"
+                    onClick={onSteamSignIn}
                     data-keep-white="true"
                     className="p5-btn cursor-pointer max-lg:min-h-11 inline-flex items-center gap-2 bg-[#5865F2] px-4 py-2 font-condensed text-xs font-bold uppercase tracking-widest text-white hover:bg-[#4752C4] transition-colors"
                   >
@@ -148,12 +148,12 @@ export function SaveFamilyModal({
                   </a>
                 )}
                 <a
-                  href="/api/auth/steam"
+                  href="/api/auth/steam?returnTo=%2Ffamily"
                   onClick={onSteamSignIn}
                   className="p5-btn cursor-pointer max-lg:min-h-11 inline-flex items-center gap-2 bg-bt-red px-5 py-2 font-condensed text-xs font-bold uppercase tracking-widest text-white hover:bg-bt-red-hover transition-colors"
                 >
                   <LogIn className="h-3.5 w-3.5" />
-                  <span>Sign in with Steam to Save</span>
+                  <span>Sign in with Steam</span>
                 </a>
               </div>
             </div>
@@ -210,9 +210,8 @@ export function SaveFamilyModal({
               <div className="flex items-start gap-2.5 border border-bt-border border-l-2 border-l-bt-red bg-bt-elevated/80 px-3.5 py-3 text-xs text-bt-muted leading-relaxed">
                 <ShieldCheck className="h-4 w-4 text-bt-red shrink-0 mt-0.5" />
                 <span>
-                  Saved to your Steam account ({steamUser.personaName}). Anyone
-                  in your 6 active slots or 6 waitlist slots automatically sees
-                  this family when they sign in with Steam. From{" "}
+                  Everyone in it sees this family when they sign in with Steam.
+                  From{" "}
                   {FAMILIES_OPEN_DAY} anyone can open it from the leaderboards
                   and see its members and games. You can keep it private in
                   Manage family.

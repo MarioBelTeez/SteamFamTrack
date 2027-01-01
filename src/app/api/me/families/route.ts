@@ -1,4 +1,5 @@
 import { after, NextRequest, NextResponse } from "next/server";
+import { regionForCountry } from "@/lib/country-region";
 import { getDiscordLinkBySteamId } from "@/lib/discord-links";
 import { getSteamUserFromRequest, loadFamilyRecord } from "@/lib/family-access";
 import { recordSignIn } from "@/lib/sign-ins";
@@ -14,6 +15,9 @@ export async function GET(req: NextRequest) {
   const discordOAuthConfigured = Boolean(
     process.env.DISCORD_CLIENT_SECRET?.trim()
   );
+  const suggestedRegion = regionForCountry(
+    req.headers.get("x-vercel-ip-country") ?? req.headers.get("cf-ipcountry")
+  );
   const user = getSteamUserFromRequest(req);
   if (!user) {
     return NextResponse.json(
@@ -22,6 +26,7 @@ export async function GET(req: NextRequest) {
         discordLink: null,
         discordOAuthConfigured,
         preferredRegion: null,
+        suggestedRegion,
         preferredTheme: null,
         activeFamily: null,
         waitlistedIn: [],
@@ -118,6 +123,7 @@ export async function GET(req: NextRequest) {
       discordLink,
       discordOAuthConfigured,
       preferredRegion,
+      suggestedRegion,
       preferredTheme,
       activeFamily,
       waitlistedIn,

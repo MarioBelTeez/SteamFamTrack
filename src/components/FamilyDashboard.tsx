@@ -39,6 +39,11 @@ import {
   responseHasSavedFamily,
   shouldShowStartScreen,
 } from "@/lib/start-screen";
+import {
+  forgetUnsavedFamily,
+  keepUnsavedFamily,
+  readUnsavedFamily,
+} from "@/lib/unsaved-family";
 import { SeatListingCard } from "@/components/lfg/SeatListingCard";
 import { MemberConfirmationsCard } from "@/components/MemberConfirmationsCard";
 import { FamilySettings } from "@/components/FamilySettings";
@@ -90,7 +95,6 @@ import {
   Calendar,
   ChevronRight,
   Eye,
-  FlaskConical,
   Grid3X3,
   Loader2,
   LogIn,
@@ -190,6 +194,8 @@ interface MeFamiliesResponse {
   discordLink?: DiscordAccountLinkInfo | null;
   discordOAuthConfigured?: boolean;
   preferredRegion?: SteamRegion | null;
+  /** The prices for the country the visitor is in. */
+  suggestedRegion?: SteamRegion | null;
   preferredTheme?: ThemeId | null;
   activeFamily?: AccountSavedFamily | null;
   waitlistedIn?: AccountSavedFamily[];
@@ -438,6 +444,7 @@ export function FamilyDashboard({
   );
 
   const enterPreviewSandbox = useCallback(() => {
+    forgetUnsavedFamily(browserStore());
     isPreviewModeRef.current = true;
     setIsPreviewMode(true);
     setActiveSavedFamily(null);
@@ -510,12 +517,27 @@ export function FamilyDashboard({
       setWaitlistedFamilies(
         Array.isArray(d?.waitlistedIn) ? d.waitlistedIn : []
       );
-      rememberFamily(responseHasSavedFamily(d ?? {}), d?.activeFamily?.name);
+      const store = browserStore();
+      // Someone with a family already has nothing left to save.
+      if (d?.activeFamily) forgetUnsavedFamily(store);
+      const unsaved =
+        initialFamily ||
+        d?.activeFamily ||
+        isPreviewModeRef.current ||
+        manualLaunchRef.current ||
+        isDiscordActivityEnvironment() ||
+        new URLSearchParams(window.location.search).has("start")
+          ? null
+          : readUnsavedFamily(store);
+      rememberFamily(responseHasSavedFamily(d ?? {}) || Boolean(unsaved), d?.activeFamily?.name);
       if (!d?.activeFamily) forgetLastVisit(browserStore());
       const acctRegion = parseSteamRegion(d?.preferredRegion);
       if (acctRegion) {
         writeStoredRegion(acctRegion);
         setRegion(acctRegion);
+      } else if (!initialFamily && !d?.activeFamily && !readStoredRegion()) {
+        const local = parseSteamRegion(d?.suggestedRegion);
+        if (local) setRegion(local);
       }
       if (isValidThemeId(d?.preferredTheme)) {
         syncThemeAcrossApp(d.preferredTheme);
@@ -551,6 +573,16 @@ export function FamilyDashboard({
         }
       }
       lastVisitRef.current = null;
+      if (unsaved) {
+        manualLaunchRef.current = true;
+        isPreviewModeRef.current = true;
+        setIsPreviewMode(true);
+        setRegion(parseSteamRegion(unsaved.region) ?? "us");
+        setMembers(unsaved.members);
+        setWaitlist(unsaved.waitlist);
+        setLoading(true);
+        if (unsaved.saving && d?.user) setSaveModalOpen(true);
+      }
     },
     [initialFamily, loadSavedFamily]
   );
@@ -838,6 +870,22 @@ export function FamilyDashboard({
     waitlistLibraries,
   ]);
 
+  // A family that isn't saved yet survives a refresh and the trip to Steam to sign in.
+  useEffect(() => {
+    if (
+      !meLoaded ||
+      members.length === 0 ||
+      initialFamily ||
+      activeSavedFamily ||
+      myActiveFamily ||
+      isDiscordActivity
+    ) {
+      return;
+    }
+    keepUnsavedFamily(browserStore(), { region, members, waitlist });
+    rememberFamily(true);
+  }, [meLoaded, members, waitlist, region, initialFamily, activeSavedFamily, myActiveFamily, isDiscordActivity]);
+
   const handleLaunchFamily = ({
     region: nextRegion,
     members: nextMembers,
@@ -934,6 +982,7 @@ export function FamilyDashboard({
       setActiveLibraries([]);
       setWaitlistLibraries([]);
       setWarnings([]);
+      if (!activeSavedFamily) forgetUnsavedFamily(browserStore());
     }
 
     if (!activeSavedFamily || !isOwner) return;
@@ -1051,6 +1100,7 @@ export function FamilyDashboard({
         throw new Error(`Sign-out failed (${res.status})`);
       }
       forgetLastVisit(browserStore());
+      forgetUnsavedFamily(browserStore());
       rememberFamily(false);
       setSteamUser(null);
       setDiscordLink(null);
@@ -1150,7 +1200,7 @@ export function FamilyDashboard({
   const statusTag = isDiscordActivity
     ? { Icon: DiscordMark, text: "Discord Activity" }
     : hasActiveRoster && !activeSavedFamily
-      ? { Icon: FlaskConical, text: "Preview sandbox" }
+      ? { Icon: Save, text: "Not saved yet" }
       : activeSavedFamily && !isOwner
         ? {
             Icon: Eye,
@@ -1382,8 +1432,8 @@ export function FamilyDashboard({
               aria-current={!activeSavedFamily ? "page" : undefined}
               className={`${railRow} ${!activeSavedFamily ? "border-bt-red bg-bt-elevated" : "border-transparent hover:border-bt-dim hover:bg-bt-elevated"}`}
             >
-              <span className="font-condensed text-lg font-bold text-white">Preview sandbox</span>
-              <span className="shrink-0 font-sans text-base text-bt-muted">Try things out</span>
+              <span className="font-condensed text-lg font-bold text-white">Try another family</span>
+              <span className="shrink-0 font-sans text-base text-bt-muted">Not saved</span>
             </button>
           </div>
         </div>
@@ -1604,8 +1654,8 @@ export function FamilyDashboard({
                   </>
                 ) : hasActiveRoster && !activeSavedFamily ? (
                   <>
-                    <FlaskConical className="h-3 w-3 shrink-0 text-amber-400" />
-                    <span className="truncate text-amber-300">Preview sandbox</span>
+                    <Save className="h-3 w-3 shrink-0 text-bt-red" />
+                    <span className="truncate">Not saved yet</span>
                   </>
                 ) : activeSavedFamily && !isOwner ? (
                   <>
@@ -1881,7 +1931,7 @@ export function FamilyDashboard({
                     <Globe className="h-4 w-4 shrink-0 text-bt-red" />
                     <span className="min-w-0 truncate font-sans text-sm text-white">
                       <span className="font-semibold">{activeRegion.currency}</span>
-                      <span className="text-bt-muted"> · {activeRegion.label}</span>
+                      <span className="text-bt-muted"> {activeRegion.label}</span>
                     </span>
                   </button>
                   {isOwner && (
@@ -1892,7 +1942,7 @@ export function FamilyDashboard({
                       className="cursor-pointer inline-flex min-h-11 shrink-0 items-center gap-1.5 border border-bt-border bg-bt-elevated px-3 font-condensed text-sm font-bold uppercase tracking-wider text-white focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-bt-red"
                     >
                       <Users className="h-4 w-4 text-bt-red" />
-                      Roster
+                      Members
                       <span className="font-sans text-xs font-medium text-bt-muted">
                         {members.length}/6
                       </span>
@@ -1915,13 +1965,25 @@ export function FamilyDashboard({
                     className="cursor-pointer w-full inline-flex min-h-11 items-center justify-center gap-2 border border-bt-red/60 bg-bt-red/10 px-3 font-condensed text-sm font-bold uppercase tracking-wider text-white focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-bt-red"
                   >
                     <Save className="h-4 w-4 text-bt-red" />
-                    Save to Steam account
+                    Save this family
                   </button>
                 )}
               </div>
               {/* Active View Section Header Bar */}
-              <div className="flex flex-wrap items-center justify-between gap-x-8 gap-y-4">
-                <h2 className="min-w-0 font-condensed text-2xl font-bold leading-tight text-bt-muted max-lg:text-xl">
+              {/* On wide screens the buttons sit on the same line as the section's pages. */}
+              <div
+                className={`flex flex-wrap items-center justify-between gap-x-8 gap-y-4 ${
+                  hasSubNav ? "ml-auto w-fit xl:-mt-[4.25rem]" : ""
+                }`}
+              >
+                {/* Sections with pages of their own already name this one right above. */}
+                <h2
+                  className={
+                    hasSubNav
+                      ? "sr-only"
+                      : "min-w-0 font-condensed text-2xl font-bold leading-tight text-bt-muted max-lg:text-xl"
+                  }
+                >
                   {TAB_LABELS[activeTab]}
                 </h2>
 
@@ -1941,7 +2003,7 @@ export function FamilyDashboard({
                   {isOwner && (
                     <button type="button" onClick={() => setEditorOpen(true)} className={toolButton}>
                       <Users className="h-4 w-4 text-bt-red" />
-                      Edit roster
+                      Edit members
                     </button>
                   )}
                   <button
@@ -1956,7 +2018,7 @@ export function FamilyDashboard({
                   {!activeSavedFamily && hasDatabase && (
                     <button type="button" onClick={() => setSaveModalOpen(true)} className={toolButton}>
                       <Save className="h-4 w-4 text-bt-red" />
-                      Save to Steam account
+                      Save this family
                     </button>
                   )}
                   <button
@@ -1995,7 +2057,7 @@ export function FamilyDashboard({
                       className="cursor-pointer max-lg:min-h-11 shrink-0 inline-flex items-center gap-1.5 bg-bt-elevated border border-bt-red/60 hover:bg-bt-red px-3 py-1.5 font-condensed text-xs font-bold uppercase tracking-wider text-white transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-bt-red"
                     >
                       <Users className="h-3.5 w-3.5" />
-                      Edit Roster
+                      Edit members
                     </button>
                   )}
                 </div>
@@ -2030,7 +2092,7 @@ export function FamilyDashboard({
                         className="cursor-pointer max-lg:min-h-11 shrink-0 inline-flex items-center gap-1.5 bg-bt-elevated border border-amber-400/50 hover:border-amber-300 px-3 py-1.5 font-condensed text-xs font-bold uppercase tracking-wider text-amber-100 transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-amber-400"
                       >
                         <Users className="h-3.5 w-3.5 text-amber-400" />
-                        Edit Roster
+                        Edit members
                       </button>
                     )}
                   </div>
@@ -2095,7 +2157,7 @@ export function FamilyDashboard({
                                 onClick={() => setEditorOpen(true)}
                                 className="inline-flex min-h-11 cursor-pointer items-center font-condensed text-lg font-bold text-white underline decoration-bt-red decoration-2 underline-offset-4 hover:text-bt-red focus-visible:outline-2 focus-visible:outline-bt-red"
                               >
-                                Edit roster
+                                Edit members
                               </button>
                             )}
                           </div>
@@ -2368,9 +2430,10 @@ export function FamilyDashboard({
             ? (e) => {
                 void handleDiscordSteamSignIn(e);
               }
-            : undefined
+            : () => keepUnsavedFamily(browserStore(), { region, members, waitlist, saving: true })
         }
         onSaved={(fam: AccountSavedFamily) => {
+          forgetUnsavedFamily(browserStore());
           isPreviewModeRef.current = false;
           setIsPreviewMode(false);
           setActiveSavedFamily(fam);

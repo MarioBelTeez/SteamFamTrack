@@ -8,12 +8,12 @@ export interface RegionConfig {
 }
 
 export const STEAM_REGIONS: Record<SteamRegion, RegionConfig> = {
-  ma: { code: "ma", label: "MENA-USD (ma)", currency: "USD", symbol: "$" },
-  us: { code: "us", label: "United States (us)", currency: "USD", symbol: "$" },
-  eu: { code: "eu", label: "Europe (eu)", currency: "EUR", symbol: "€" },
-  gb: { code: "gb", label: "United Kingdom (gb)", currency: "GBP", symbol: "£" },
-  br: { code: "br", label: "Brazil (br)", currency: "BRL", symbol: "R$" },
-  jp: { code: "jp", label: "Japan (jp)", currency: "JPY", symbol: "¥" },
+  ma: { code: "ma", label: "Middle East, N. Africa", currency: "USD", symbol: "$" },
+  us: { code: "us", label: "United States", currency: "USD", symbol: "$" },
+  eu: { code: "eu", label: "Europe", currency: "EUR", symbol: "€" },
+  gb: { code: "gb", label: "United Kingdom", currency: "GBP", symbol: "£" },
+  br: { code: "br", label: "Brazil", currency: "BRL", symbol: "R$" },
+  jp: { code: "jp", label: "Japan", currency: "JPY", symbol: "¥" },
 };
 
 export interface GameInfo {

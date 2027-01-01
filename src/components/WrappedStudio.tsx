@@ -49,6 +49,14 @@ interface SavedFamilyShortcut {
   role: "active" | "waitlist";
 }
 
+function hasStoredRegion(): boolean {
+  try {
+    return (window.localStorage.getItem(REGION_STORAGE_KEY) ?? "") in STEAM_REGIONS;
+  } catch {
+    return false;
+  }
+}
+
 interface AdHocWarning {
   steamInput: string;
   reason: string;
@@ -310,7 +318,9 @@ export function WrappedStudio({ hasApiKey = true }: { hasApiKey?: boolean }) {
           setDiscordOAuthConfigured(meJson.discordOAuthConfigured);
         }
         const famJson = (await famRes.json().catch(() => ({}))) as {
-          families?: SavedFamilyShortcut[];
+          activeFamily?: SavedFamilyShortcut | null;
+          waitlistedIn?: SavedFamilyShortcut[];
+          suggestedRegion?: string | null;
         };
         if (meJson.user) {
           setSteamUser(meJson.user);
@@ -322,15 +332,34 @@ export function WrappedStudio({ hasApiKey = true }: { hasApiKey?: boolean }) {
             return prev;
           });
         }
-        if (Array.isArray(famJson.families) && famJson.families.length > 0) {
-          setSavedFamilies(famJson.families);
+        // Nobody picked prices yet: start on the ones for the country they are in. A shared
+        // link is already loading with the prices above, so there the picker stays on those.
+        let startRegion = effectiveRegion;
+        const local = famJson.suggestedRegion;
+        const openedFromLink = Boolean(initialMembersParam || initialSlug || initialSteam);
+        if (
+          local &&
+          local in STEAM_REGIONS &&
+          !openedFromLink &&
+          !searchParams.get("region") &&
+          !hasStoredRegion()
+        ) {
+          startRegion = local as SteamRegion;
+          setRegion(startRegion);
+        }
+        const families: SavedFamilyShortcut[] = [
+          ...(famJson.activeFamily ? [{ ...famJson.activeFamily, role: "active" as const }] : []),
+          ...(famJson.waitlistedIn ?? []).map((f) => ({ ...f, role: "waitlist" as const })),
+        ];
+        if (families.length > 0) {
+          setSavedFamilies(families);
           if (!initialSlug) {
-            const first = famJson.families[0].slug;
+            const first = families[0].slug;
             setSelectedSlug(first);
             if (!initialMembersParam && initialMode === "family") {
               setFamilySource("saved");
               if (hasApiKey) {
-                void loadSavedFamily(first, effectiveRegion);
+                void loadSavedFamily(first, startRegion);
               }
             }
           }
@@ -605,10 +634,7 @@ export function WrappedStudio({ hasApiKey = true }: { hasApiKey?: boolean }) {
                 2026 STEAM FAMILY WRAPPED
               </h1>
               <p className="text-sm text-bt-muted leading-relaxed">
-                Paste 2–6 friends&apos; Steam profiles (zero login required) or
-                pick your saved SteamFT Family to expose who carried the shared
-                pool, how much overlap cash you saved, co-played 2026 games, and
-                your squad&apos;s rarest trophy.
+                Paste 2 to 6 Steam profiles, no sign-in needed, or pick your saved family. See who carried it, how much sharing saved you, the games you all played and your rarest achievement.
               </p>
             </div>
 
@@ -1048,7 +1074,7 @@ export function WrappedStudio({ hasApiKey = true }: { hasApiKey?: boolean }) {
                     </div>
                     <p className="font-mono text-xs text-bt-muted leading-relaxed">
                       {mode === "family"
-                        ? "6 interactive slides: Squad Archetype, Co-Played 2026 Obsessions, Rarest Squad Trophy + Monthly Unlocks, Pool Overlap Savings, Carry vs Freeloader Ledger, and 16:9 / 9:16 PNG cards."
+                        ? "Six slides to click through: who carried, the games you all played, your rarest achievement and what sharing saved you. Then a picture to share."
                         : "Paste any public Steam URL, vanity ID, or 17-digit SteamID64 on the left."}
                     </p>
                   </div>

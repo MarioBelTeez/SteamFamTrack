@@ -2,7 +2,7 @@ import { describe, it } from "node:test";
 import assert from "node:assert/strict";
 import type { SetupPerson } from "./setup-people";
 
-const { hasPerson, parseProfiles, profileKey, resolvePerson } = (await import(
+const { hasPerson, parseProfiles, problemWithLinks, profileKey, resolvePerson } = (await import(
   `./setup-people${".ts"}`
 )) as typeof import("./setup-people");
 
@@ -29,6 +29,23 @@ describe("setup page people", () => {
       "steamcommunity.com/id/Alex",
     ]);
     assert.equal(profileKey("https://steamcommunity.com/profiles/76561190000000001/games/"), "76561190000000001");
+  });
+
+  it("reads the short link and the friend code from Steam's own invite page", () => {
+    // Account 22202 is 0x56ba.
+    assert.deepEqual(parseProfiles("https://s.team/p/hjqp/ABCDEFGH"), ["76561197960287930"]);
+    assert.deepEqual(parseProfiles("100000000"), ["76561198060265728"]);
+  });
+
+  it("explains text that can't be a profile instead of looking it up", () => {
+    assert.match(problemWithLinks("  ") ?? "", /first/);
+    assert.match(problemWithLinks("https://store.steampowered.com/app/1245620") ?? "", /isn't a Steam profile/);
+    assert.match(problemWithLinks("hello my name") ?? "", /display name/);
+    for (const fine of ["alex", "alex, sam", "alex\nsam", "steamcommunity.com/id/alex sam", "76561190000000001"]) {
+      assert.equal(problemWithLinks(fine), null, fine);
+    }
+    assert.deepEqual(parseProfiles("hello my name"), []);
+    assert.deepEqual(parseProfiles("alex, https://youtube.com/x"), ["alex"]);
   });
 
   it("finds someone by link or by their looked-up id", () => {

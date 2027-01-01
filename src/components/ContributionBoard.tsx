@@ -4,6 +4,7 @@ import { type MouseEvent, useMemo, useState } from "react";
 import { ArrowDown, ArrowUp, ArrowUpDown, Skull } from "lucide-react";
 import { FairShareWall, MemberFace } from "@/components/FairShareWall";
 import type { FamilyAnalysis, MemberContribution, MemberLibrary } from "@/lib/types";
+import { STEAM_REGIONS } from "@/lib/types";
 import { plainStat, TROPHY_REASON, useFamilyTrophies } from "@/lib/use-family-trophies";
 
 interface ContributionBoardProps {
@@ -138,7 +139,7 @@ export function ContributionBoard({
         <section aria-labelledby="wall-title">
           <h3
             id="wall-title"
-            className="mb-10 origin-left -rotate-2 text-balance font-display text-[clamp(3.25rem,6.6vw,8rem)] leading-[0.88] text-white max-lg:mb-7"
+            className="mb-10 mt-4 lg:mt-12 origin-left -rotate-2 text-balance font-display text-[clamp(3.25rem,6.6vw,8rem)] leading-[0.88] text-white max-lg:mb-7"
           >
             Who carries the family
           </h3>
@@ -266,7 +267,7 @@ export function ContributionBoard({
             Compare everyone
           </h3>
           <p className="font-sans text-base text-bt-muted">
-            Full store prices, no discounts, in {region.toUpperCase()} {sym}
+            Full store prices without discounts, {STEAM_REGIONS[region].label}
           </p>
         </div>
 

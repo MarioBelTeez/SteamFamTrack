@@ -818,8 +818,8 @@ export function MemberEditorModal({
                       id="member-editor-title"
                       className="font-display text-2xl tracking-wider uppercase text-white leading-none"
                     >
-                      <span className="max-sm:hidden">Steam Family Roster Builder</span>
-                      <span className="sm:hidden">Edit roster</span>
+                      <span className="max-sm:hidden">Who&apos;s in the family</span>
+                      <span className="sm:hidden">Edit members</span>
                     </h2>
                     {hasApiKey && (
                       <span className="p5-tag bg-emerald-950/80 border border-emerald-500/45 px-2 py-0.5">

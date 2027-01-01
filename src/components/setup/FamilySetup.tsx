@@ -11,6 +11,7 @@ import {
   type SetupPerson,
   hasPerson,
   parseProfiles,
+  problemWithLinks,
   resolvePerson,
 } from "@/lib/setup-people";
 import type { FamilyMemberInput, SteamRegion } from "@/lib/types";
@@ -95,11 +96,14 @@ const GAP = 3;
 function Seat({
   person,
   index,
+  you,
   next,
   onRemove,
 }: {
   person: SetupPerson | undefined;
   index: number;
+  /** The person setting this up. */
+  you: boolean;
   /** The seat that is filled by the next link or tap. */
   next: boolean;
   onRemove: (key: string) => void;
@@ -157,7 +161,7 @@ function Seat({
         <div className="min-w-0 pr-2 max-md:absolute max-md:bottom-3 max-md:left-0 max-md:max-w-[70%] max-md:bg-bt-bg max-md:px-3 max-md:py-1 md:mt-3">
           <p className="truncate font-condensed text-xl font-bold leading-tight text-white xl:text-2xl">
             {person.name}
-            {index === 0 && <span className="text-bt-muted"> (you)</span>}
+            {you && <span className="text-bt-muted"> (you)</span>}
           </p>
           <p className="flex items-center gap-2 font-condensed text-lg font-bold leading-tight text-bt-muted">
             {person.status === "loading" && (
@@ -226,7 +230,7 @@ export function FamilySetup({
 
   /** Friends belong to the first person, who is the one setting this up. */
   const syncFriends = useCallback(() => {
-    const first = peopleRef.current[0]?.steamId64;
+    const first = peopleRef.current.find((p) => p.steamId64)?.steamId64;
     if (first) {
       void loadFriends(first);
     } else if (peopleRef.current.length === 0) {
@@ -325,7 +329,11 @@ export function FamilySetup({
     if (!hasApiKey) return;
     queueMicrotask(() => {
       const links = parseProfiles(initialLinks);
-      if (startedRef.current || links.length === 0) return;
+      if (startedRef.current) return;
+      if (links.length === 0) {
+        if (initialLinks.trim()) setNote(problemWithLinks(initialLinks));
+        return;
+      }
       startedRef.current = true;
       add(links.map((input) => ({ input })));
     });
@@ -333,11 +341,12 @@ export function FamilySetup({
 
   const submit = (e: FormEvent) => {
     e.preventDefault();
-    const links = parseProfiles(text);
-    if (links.length === 0) {
-      setNote("Paste a Steam profile link first.");
+    const problem = problemWithLinks(text);
+    if (problem) {
+      setNote(problem);
       return;
     }
+    const links = parseProfiles(text);
     setText("");
     add(links.map((input) => ({ input })));
   };
@@ -351,6 +360,7 @@ export function FamilySetup({
 
   const ready = people.filter((p) => p.status === "public" || p.status === "private");
   const busy = people.some((p) => p.status === "loading");
+  const youKey = people.find((p) => p.status !== "error")?.key;
   const full = people.length >= FAMILY_SEATS;
   const query = search.trim().toLowerCase();
   const openFriends = friends.filter(
@@ -367,7 +377,7 @@ export function FamilySetup({
       <div className="mt-8 grid gap-x-14 gap-y-8 lg:grid-cols-2">
         <div className="min-w-0">
         <p className="max-w-[60ch] text-lg text-bt-muted">
-          {steamUser || people.length > 0
+          {youKey
             ? "You're in. Tap your friends, or paste their Steam profile links."
             : "Paste your Steam profile link. We'll find your friends, so you only tap the rest."}
         </p>
@@ -406,7 +416,12 @@ export function FamilySetup({
           </button>
         </form>
         <p id="setup-note" role="status" className="mt-2.5 min-h-6 text-bt-muted">
-          {note ?? (full ? "" : "You can paste several links at once.")}
+          {note ??
+            (full
+              ? ""
+              : youKey
+                ? "You can paste several links at once."
+                : "To get it, open your profile in Steam, right click the page and pick Copy Page URL. Your friend code works too.")}
         </p>
 
         {!steamUser && hasApiKey && people.length === 0 && (
@@ -501,6 +516,7 @@ export function FamilySetup({
             key={people[i]?.key ?? `empty-${i}`}
             person={people[i]}
             index={i}
+            you={people[i] !== undefined && people[i].key === youKey}
             next={i === people.length}
             onRemove={remove}
           />

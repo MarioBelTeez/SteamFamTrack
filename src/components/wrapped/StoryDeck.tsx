@@ -366,13 +366,9 @@ function SlideOverviewFamily({ data }: { data: FamilyWrappedData }) {
           accentClass="border-t-emerald-400"
         />
         <GlassCard
-          label={`Booted in ${data.year}`}
-          value={data.hasLastPlayedData ? String(data.gamesTouchedInYear) : "Hidden"}
-          sub={
-            data.sharedObsessionsCount > 0
-              ? `${data.sharedObsessionsCount} games co-played by 2+ members`
-              : "unique titles booted by squad"
-          }
+          label="Played Together"
+          value={String(data.sharedObsessionsCount)}
+          sub="games that 2 or more members played"
           accentClass="border-t-violet-400"
         />
         <GlassCard
@@ -436,8 +432,8 @@ function SlideOverviewPlayer({ data }: { data: PlayerWrappedData }) {
 
       <div className="lg:col-span-7 grid grid-cols-1 sm:grid-cols-2 gap-4">
         <GlassCard
-          label={`Booted in ${data.year}`}
-          value={data.hasLastPlayedData ? String(data.gamesTouchedInYear) : "Hidden"}
+          label="Games Opened"
+          value={data.totalLifetimeHours > 0 ? String(data.totalGames - data.unplayedGames) : "Hidden"}
           sub={`out of ${data.totalGames} owned games`}
           accentClass="border-t-rose-500"
         />
@@ -486,7 +482,7 @@ function SlideTopGamesFamily({ data }: { data: FamilyWrappedData }) {
         </div>
         {data.sharedObsessionsCount > 0 && (
           <span className="rounded-full border border-emerald-400/40 bg-emerald-500/10 px-3 py-1 font-mono text-xs text-emerald-300">
-            {data.sharedObsessionsCount} games co-played by 2+ members in {data.year}
+            {data.sharedObsessionsCount} games played by 2 or more members
           </span>
         )}
       </div>
@@ -509,13 +505,11 @@ function SlideTopGamesFamily({ data }: { data: FamilyWrappedData }) {
             <div className="min-w-0 flex-1 space-y-0.5">
               <p className="font-semibold text-white truncate">{g.name}</p>
               <div className="flex flex-wrap items-center gap-1.5 font-mono text-xs text-slate-300">
-                {g.touchedInYearCount >= 2 ? (
+                {g.playedByCount >= 2 && (
                   <span className="rounded bg-emerald-500/20 border border-emerald-400/40 px-1.5 py-0.2 text-[10px] font-bold text-emerald-300 uppercase">
-                    {g.touchedInYearCount} played in {data.year}
+                    {g.playedByCount} played it
                   </span>
-                ) : g.touchedInYearCount === 1 ? (
-                  <span className="text-violet-300">Booted in {data.year}</span>
-                ) : null}
+                )}
                 <span>
                   {g.ownerCount} {g.ownerCount === 1 ? "owner" : "owners"} •{" "}
                   {formatCardMoney(g.rawPrice, data.region)}
@@ -541,13 +535,11 @@ function SlideTopGamesPlayer({ data }: { data: PlayerWrappedData }) {
             Slide 02 • Rotation
           </p>
           <h3 className="font-display text-3xl sm:text-4xl text-white">
-            {data.hasLastPlayedData
-              ? `Top ${data.year} Games`
-              : "Top Lifetime Games"}
+            Top Lifetime Games
           </h3>
         </div>
         <span className="font-mono text-xs text-slate-400">
-          Steam reports lifetime hours + last-played timestamp
+          Steam only reports hours for all years together
         </span>
       </div>
 
@@ -569,7 +561,6 @@ function SlideTopGamesPlayer({ data }: { data: PlayerWrappedData }) {
             <div className="min-w-0 flex-1">
               <p className="font-semibold text-white truncate">{g.name}</p>
               <p className="font-mono text-xs text-slate-300">
-                {g.touchedInYear ? "Booted in 2026" : "Lifetime pick"} •{" "}
                 {g.isFree ? "Free" : formatCardMoney(g.rawPrice, data.region)}
               </p>
             </div>
@@ -728,15 +719,9 @@ function SlideAchievementsDeck({
 }
 
 function SlideValueSplitFamily({ data }: { data: FamilyWrappedData }) {
-  const { activeYearValue, dormantPlayedValue, unplayedValue } =
-    data.valueSplit;
-  const total = Math.max(
-    1,
-    activeYearValue + dormantPlayedValue + unplayedValue
-  );
-  const activePct = Math.round((activeYearValue / total) * 100);
-  const dormantPct = Math.round((dormantPlayedValue / total) * 100);
-  const unplayedPct = Math.max(0, 100 - activePct - dormantPct);
+  const { playedValue, unplayedValue } = data.valueSplit;
+  const playedPct = Math.round((playedValue / Math.max(1, playedValue + unplayedValue)) * 100);
+  const unplayedPct = 100 - playedPct;
 
   return (
     <div className="space-y-6">
@@ -757,14 +742,9 @@ function SlideValueSplitFamily({ data }: { data: FamilyWrappedData }) {
 
       <div className="h-6 w-full rounded-full overflow-hidden bg-white/10 flex border border-white/10">
         <div
-          style={{ width: `${activePct}%` }}
+          style={{ width: `${playedPct}%` }}
           className="bg-emerald-400 h-full"
-          title={`Active ${data.year}: ${activePct}%`}
-        />
-        <div
-          style={{ width: `${dormantPct}%` }}
-          className="bg-violet-500 h-full"
-          title={`Dormant played: ${dormantPct}%`}
+          title={`Played: ${playedPct}%`}
         />
         <div
           style={{ width: `${unplayedPct}%` }}
@@ -773,18 +753,12 @@ function SlideValueSplitFamily({ data }: { data: FamilyWrappedData }) {
         />
       </div>
 
-      <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+      <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
         <GlassCard
-          label={`Active ${data.year} Pool`}
-          value={formatCardMoney(activeYearValue, data.region)}
-          sub={`${activePct}% booted by at least 1 member in ${data.year}`}
+          label="Played Pool"
+          value={formatCardMoney(playedValue, data.region)}
+          sub={`${playedPct}% played by at least 1 member`}
           accentClass="border-t-emerald-400"
-        />
-        <GlassCard
-          label="Dormant Played Pool"
-          value={formatCardMoney(dormantPlayedValue, data.region)}
-          sub={`${dormantPct}% played in earlier years`}
-          accentClass="border-t-violet-400"
         />
         <GlassCard
           label="Untouched Squad Backlog"
@@ -798,15 +772,9 @@ function SlideValueSplitFamily({ data }: { data: FamilyWrappedData }) {
 }
 
 function SlideValueSplitPlayer({ data }: { data: PlayerWrappedData }) {
-  const { activeYearValue, dormantPlayedValue, unplayedValue } =
-    data.valueSplit;
-  const total = Math.max(
-    1,
-    activeYearValue + dormantPlayedValue + unplayedValue
-  );
-  const activePct = Math.round((activeYearValue / total) * 100);
-  const dormantPct = Math.round((dormantPlayedValue / total) * 100);
-  const unplayedPct = Math.max(0, 100 - activePct - dormantPct);
+  const { playedValue, unplayedValue } = data.valueSplit;
+  const playedPct = Math.round((playedValue / Math.max(1, playedValue + unplayedValue)) * 100);
+  const unplayedPct = 100 - playedPct;
 
   return (
     <div className="space-y-6">
@@ -815,18 +783,14 @@ function SlideValueSplitPlayer({ data }: { data: PlayerWrappedData }) {
           Slide 04 • Library Value Split
         </p>
         <h3 className="font-display text-3xl sm:text-4xl text-white">
-          Active {data.year} Value vs Dormant Backlog
+          What You Play vs What Waits
         </h3>
       </div>
 
       <div className="h-6 w-full rounded-full overflow-hidden bg-white/10 flex border border-white/10">
         <div
-          style={{ width: `${activePct}%` }}
+          style={{ width: `${playedPct}%` }}
           className="bg-emerald-400 h-full"
-        />
-        <div
-          style={{ width: `${dormantPct}%` }}
-          className="bg-violet-500 h-full"
         />
         <div
           style={{ width: `${unplayedPct}%` }}
@@ -834,18 +798,12 @@ function SlideValueSplitPlayer({ data }: { data: PlayerWrappedData }) {
         />
       </div>
 
-      <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+      <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
         <GlassCard
-          label={`Active ${data.year} Value`}
-          value={formatCardMoney(activeYearValue, data.region)}
-          sub={`${activePct}% of library value booted in ${data.year}`}
+          label="Played"
+          value={formatCardMoney(playedValue, data.region)}
+          sub={`${playedPct}% of library value played at least once`}
           accentClass="border-t-emerald-400"
-        />
-        <GlassCard
-          label="Dormant Played"
-          value={formatCardMoney(dormantPlayedValue, data.region)}
-          sub={`${dormantPct}% played in previous years`}
-          accentClass="border-t-violet-400"
         />
         <GlassCard
           label="Unplayed Backlog"
@@ -944,9 +902,6 @@ function SlideCarryBoardFamily({ data }: { data: FamilyWrappedData }) {
               <div className="flex items-center justify-between font-mono text-[11px] text-slate-400">
                 <span>{m.sharePercent}% of pool value</span>
                 <span>
-                  {data.hasLastPlayedData
-                    ? `${m.gamesTouchedInYear} booted in ${data.year} • `
-                    : ""}
                   {formatCardHours(m.lifetimeHours)}
                 </span>
               </div>
@@ -1009,7 +964,7 @@ function SlideSquadPlayer({ data }: { data: PlayerWrappedData }) {
               Steam Family Wrapped
             </span>{" "}
             tab on the left and paste 2–6 friends&apos; Steam profiles to reveal
-            your squad MVP, overlap savings, and co-played 2026 games.
+            who carried, what sharing saved you and the games you all played.
           </p>
         </div>
       )}

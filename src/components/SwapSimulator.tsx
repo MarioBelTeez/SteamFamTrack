@@ -472,10 +472,10 @@ export function SwapSimulator({
             : "Same library size";
 
   const valueVerdictLine = !hasStagedChanges
-    ? `Your family holds ${count(simulation.beforeUniqueGames, "unique game")} worth ${formatAbsMoney(simulation.beforeUniqueValue)} in ${region.toUpperCase()} ${sym}.`
+    ? `Your family holds ${count(simulation.beforeUniqueGames, "unique game")} worth ${formatAbsMoney(simulation.beforeUniqueValue)}.`
     : Math.abs(simulation.uniqueValueDelta) < 0.005
-      ? `From ${simulation.beforeUniqueGames.toLocaleString()} to ${simulation.afterUniqueGames.toLocaleString()} unique games. Store value stays ${formatAbsMoney(simulation.afterUniqueValue)} in ${region.toUpperCase()} ${sym}.`
-      : `From ${simulation.beforeUniqueGames.toLocaleString()} to ${simulation.afterUniqueGames.toLocaleString()} unique games, ${formatMoney(simulation.uniqueValueDelta)} in store value (${formatAbsMoney(simulation.beforeUniqueValue)} to ${formatAbsMoney(simulation.afterUniqueValue)} in ${region.toUpperCase()} ${sym}).`;
+      ? `From ${simulation.beforeUniqueGames.toLocaleString()} to ${simulation.afterUniqueGames.toLocaleString()} unique games. Store value stays ${formatAbsMoney(simulation.afterUniqueValue)}.`
+      : `From ${simulation.beforeUniqueGames.toLocaleString()} to ${simulation.afterUniqueGames.toLocaleString()} unique games, ${formatMoney(simulation.uniqueValueDelta)} in store value (${formatAbsMoney(simulation.beforeUniqueValue)} to ${formatAbsMoney(simulation.afterUniqueValue)}).`;
 
   const maxLockDays =
     lockedRemovedMembers.length > 0
@@ -1030,7 +1030,7 @@ export function SwapSimulator({
             How everyone&apos;s share shifts
           </h3>
           <p className="font-sans text-base text-bt-muted">
-            Full store prices, no discounts, in {region.toUpperCase()} {sym}
+            Full store prices without discounts, {STEAM_REGIONS[region].label}
           </p>
         </div>
 

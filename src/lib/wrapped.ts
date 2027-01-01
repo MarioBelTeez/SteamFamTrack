@@ -14,8 +14,6 @@ export interface PlayerWrappedGame {
   isFree: boolean;
   familySharingExcluded: boolean;
   playtimeHours: number;
-  lastPlayedUnix: number;
-  touchedInYear: boolean;
   headerImage: string;
 }
 
@@ -23,7 +21,6 @@ export interface PlayerWrappedArchetype {
   code:
     | "FAMILY_PILLAR"
     | "ONE_GAME_LOYALIST"
-    | "YEAR_EXPLORER"
     | "VAULT_CURATOR"
     | "BACKLOG_GUARDIAN";
   title: string;
@@ -58,10 +55,8 @@ export interface PlayerWrappedAchievements {
 }
 
 export interface PlayerWrappedValueSplit {
-  /** Raw store value of games booted in `year`. */
-  activeYearValue: number;
-  /** Raw store value of played games NOT booted in `year`. */
-  dormantPlayedValue: number;
+  /** Raw store value of games played at least once. */
+  playedValue: number;
   /** Raw store value of 0-minute unplayed games. */
   unplayedValue: number;
 }
@@ -77,15 +72,11 @@ export interface PlayerWrappedData {
   totalGames: number;
   shareableGames: number;
   unplayedGames: number;
-  /** True when Steam returned at least one non-zero rtime_last_played timestamp. */
-  hasLastPlayedData: boolean;
-  /** Count of owned games with rtime_last_played inside `year`. */
-  gamesTouchedInYear: number;
   totalRawValue: number;
   shareableRawValue: number;
   /** Lifetime hours across the library (Steam API does not provide per-year hours). */
   totalLifetimeHours: number;
-  /** Spotlight games: prefers games touched in `year`, falls back to lifetime most-played. */
+  /** Most lifetime hours first. */
   spotlightGames: PlayerWrappedGame[];
   topValueGame: PlayerWrappedGame | null;
   archetype: PlayerWrappedArchetype;
@@ -100,7 +91,8 @@ export interface FamilyWrappedGame {
   rawPrice: number;
   headerImage: string;
   ownerCount: number;
-  touchedInYearCount: number;
+  /** How many members played it, in any year. */
+  playedByCount: number;
   combinedLifetimeHours: number;
 }
 
@@ -133,7 +125,6 @@ export interface FamilyWrappedMemberStanding {
   totalRawValue: number;
   totalGames: number;
   exclusiveGames: number;
-  gamesTouchedInYear: number;
   lifetimeHours: number;
   roleBadge: "THE CARRY" | "CORE PILLAR" | "FAIR SHARE" | "POOL RIDER";
 }
@@ -166,9 +157,7 @@ export interface FamilyWrappedData {
   sumCopiesValue: number;
   /** Extra value unlocked by pooling libraries vs buying solo copies */
   overlapValue: number;
-  hasLastPlayedData: boolean;
-  gamesTouchedInYear: number;
-  /** Unique games booted by 2+ squad members in `year` */
+  /** Unique games played by 2+ members, in any year */
   sharedObsessionsCount: number;
   /** Unique shareable games with 0 combined minutes across all owners */
   unplayedPoolGames: number;
@@ -189,6 +178,10 @@ function round2(n: number): number {
   return Math.round(n * 100) / 100;
 }
 
+/**
+ * Steam only says when a game was last played for the owner of our API key. Fine as a hint for
+ * where to look first, never as something to show about anyone.
+ */
 export function isTouchedInYear(
   lastPlayedUnix: number | undefined | null,
   year: number = WRAPPED_YEAR
@@ -204,23 +197,17 @@ function pickArchetype(params: {
   totalGames: number;
   shareableRawValue: number;
   unplayedGames: number;
-  hasLastPlayedData: boolean;
-  gamesTouchedInYear: number;
   totalLifetimeHours: number;
   topGameHours: number;
   familySpotlight: PlayerWrappedFamilySpotlight | null;
-  year: number;
 }): PlayerWrappedArchetype {
   const {
     totalGames,
     shareableRawValue,
     unplayedGames,
-    hasLastPlayedData,
-    gamesTouchedInYear,
     totalLifetimeHours,
     topGameHours,
     familySpotlight,
-    year,
   } = params;
 
   if (
@@ -243,14 +230,6 @@ function pickArchetype(params: {
       code: "ONE_GAME_LOYALIST",
       title: "ONE-GAME LOYALIST",
       subtitle: `${Math.round((topGameHours / totalLifetimeHours) * 100)}% of lifetime hours in a single obsession`,
-    };
-  }
-
-  if (hasLastPlayedData && gamesTouchedInYear >= 25) {
-    return {
-      code: "YEAR_EXPLORER",
-      title: `${year} ROTATION KING`,
-      subtitle: `Booted ${gamesTouchedInYear} different Steam titles across ${year}`,
     };
   }
 
@@ -367,10 +346,7 @@ export function computePlayerWrapped(
   let shareableGames = 0;
   let unplayedGames = 0;
   let totalMinutes = 0;
-  let hasLastPlayedData = false;
-  let gamesTouchedInYear = 0;
-  let activeYearValue = 0;
-  let dormantPlayedValue = 0;
+  let playedValue = 0;
   let unplayedValue = 0;
 
   const toWrappedGame = (g: MemberLibrary["games"][number]): PlayerWrappedGame => ({
@@ -380,26 +356,16 @@ export function computePlayerWrapped(
     isFree: g.isFree,
     familySharingExcluded: g.familySharingExcluded,
     playtimeHours: round1(Math.max(0, g.playtimeMinutes ?? 0) / 60),
-    lastPlayedUnix: Math.max(0, g.lastPlayedUnix ?? 0),
-    touchedInYear: isTouchedInYear(Math.max(0, g.lastPlayedUnix ?? 0), year),
     headerImage: g.headerImage,
   });
 
   const mapped: PlayerWrappedGame[] = lib.games.map((g) => {
     const mins = Math.max(0, g.playtimeMinutes ?? 0);
-    const lastPlayed = Math.max(0, g.lastPlayedUnix ?? 0);
-    if (lastPlayed > 0) hasLastPlayedData = true;
-
-    const touched = isTouchedInYear(lastPlayed, year);
-    if (touched) gamesTouchedInYear += 1;
-    if (mins === 0) unplayedGames += 1;
-
-    if (touched) {
-      activeYearValue += g.rawPrice;
-    } else if (mins === 0) {
+    if (mins === 0) {
+      unplayedGames += 1;
       unplayedValue += g.rawPrice;
     } else {
-      dormantPlayedValue += g.rawPrice;
+      playedValue += g.rawPrice;
     }
 
     totalMinutes += mins;
@@ -417,22 +383,10 @@ export function computePlayerWrapped(
   for (const g of freePlayed) totalMinutes += Math.max(0, g.playtimeMinutes ?? 0);
   const played = [...mapped, ...freePlayed.map(toWrappedGame)];
 
-  // Prefer games actually touched in `year`, ordered by lifetime hours then recency.
-  // Fill remaining slots (or when Steam hid rtime_last_played) with top lifetime games.
-  const touchedSorted = played
-    .filter((g) => g.touchedInYear)
-    .sort(
-      (a, b) =>
-        b.playtimeHours - a.playtimeHours ||
-        b.lastPlayedUnix - a.lastPlayedUnix ||
-        b.rawPrice - a.rawPrice
-    );
-
-  const untouchFallback = played
-    .filter((g) => !g.touchedInYear && (g.playtimeHours > 0 || g.rawPrice > 0))
-    .sort((a, b) => b.playtimeHours - a.playtimeHours || b.rawPrice - a.rawPrice);
-
-  const spotlightGames = [...touchedSorted, ...untouchFallback].slice(0, 5);
+  const spotlightGames = played
+    .filter((g) => g.playtimeHours > 0 || g.rawPrice > 0)
+    .sort((a, b) => b.playtimeHours - a.playtimeHours || b.rawPrice - a.rawPrice)
+    .slice(0, 5);
 
   const topValueGame =
     [...mapped]
@@ -451,12 +405,9 @@ export function computePlayerWrapped(
     totalGames: lib.games.length,
     shareableRawValue: roundedShareVal,
     unplayedGames,
-    hasLastPlayedData,
-    gamesTouchedInYear,
     totalLifetimeHours,
     topGameHours: mostPlayedOverall?.playtimeHours ?? 0,
     familySpotlight,
-    year,
   });
 
   return {
@@ -470,8 +421,6 @@ export function computePlayerWrapped(
     totalGames: lib.games.length,
     shareableGames,
     unplayedGames,
-    hasLastPlayedData,
-    gamesTouchedInYear,
     totalRawValue: roundedTotalVal,
     shareableRawValue: roundedShareVal,
     totalLifetimeHours,
@@ -480,8 +429,7 @@ export function computePlayerWrapped(
     archetype,
     familySpotlight,
     valueSplit: {
-      activeYearValue: round2(activeYearValue),
-      dormantPlayedValue: round2(dormantPlayedValue),
+      playedValue: round2(playedValue),
       unplayedValue: round2(unplayedValue),
     },
     achievements,
@@ -568,7 +516,6 @@ function pickFamilyArchetype(params: {
   uniqueCatalogGames: number;
   uniqueCatalogValue: number;
   unplayedValue: number;
-  year: number;
 }): FamilyWrappedArchetype {
   const {
     memberCount,
@@ -578,7 +525,6 @@ function pickFamilyArchetype(params: {
     uniqueCatalogGames,
     uniqueCatalogValue,
     unplayedValue,
-    year,
   } = params;
 
   if (memberCount >= 2 && mvpSharePercent >= 46 && mvpName) {
@@ -593,7 +539,7 @@ function pickFamilyArchetype(params: {
     return {
       code: "CO_OP_HIVEMIND",
       title: "CO-OP HIVEMIND",
-      subtitle: `${sharedObsessionsCount} games booted by multiple squad members in ${year}`,
+      subtitle: `${sharedObsessionsCount} games played by more than one member`,
     };
   }
 
@@ -643,7 +589,6 @@ export function computeFamilyWrapped(params: {
     achievements = null,
   } = params;
 
-  let hasLastPlayedData = false;
   let totalMinutes = 0;
 
   interface AggGame {
@@ -653,29 +598,23 @@ export function computeFamilyWrapped(params: {
     familySharingExcluded: boolean;
     headerImage: string;
     ownerIds: Set<string>;
-    touchedMemberIds: Set<string>;
+    playedMemberIds: Set<string>;
     combinedMinutes: number;
   }
 
   const byApp = new Map<number, AggGame>();
   const memberStatsBySteam = new Map<
     string,
-    { touchedInYear: number; lifetimeMinutes: number }
+    { lifetimeMinutes: number }
   >();
 
   for (const lib of libraries) {
-    let memberTouched = 0;
     let memberMins = 0;
 
     for (const g of lib.games) {
       const mins = Math.max(0, g.playtimeMinutes ?? 0);
-      const lastPlayed = Math.max(0, g.lastPlayedUnix ?? 0);
-      if (lastPlayed > 0) hasLastPlayedData = true;
       totalMinutes += mins;
       memberMins += mins;
-
-      const touched = isTouchedInYear(lastPlayed, year);
-      if (touched) memberTouched += 1;
 
       let agg = byApp.get(g.appid);
       if (!agg) {
@@ -686,14 +625,14 @@ export function computeFamilyWrapped(params: {
           familySharingExcluded: g.familySharingExcluded,
           headerImage: g.headerImage,
           ownerIds: new Set(),
-          touchedMemberIds: new Set(),
+          playedMemberIds: new Set(),
           combinedMinutes: 0,
         };
         byApp.set(g.appid, agg);
       }
       agg.ownerIds.add(lib.steamId64);
-      if (touched) {
-        agg.touchedMemberIds.add(lib.steamId64);
+      if (mins > 0) {
+        agg.playedMemberIds.add(lib.steamId64);
       }
       if (!g.familySharingExcluded) {
         agg.familySharingExcluded = false;
@@ -710,31 +649,25 @@ export function computeFamilyWrapped(params: {
     }
 
     memberStatsBySteam.set(lib.steamId64, {
-      touchedInYear: memberTouched,
       lifetimeMinutes: memberMins,
     });
   }
 
-  let gamesTouchedInYear = 0;
   let sharedObsessionsCount = 0;
   let unplayedPoolGames = 0;
-  let activeYearValue = 0;
-  let dormantPlayedValue = 0;
+  let playedValue = 0;
   let unplayedValue = 0;
   const allAgg: FamilyWrappedGame[] = [];
 
   for (const agg of byApp.values()) {
-    if (agg.touchedMemberIds.size > 0) gamesTouchedInYear += 1;
-    if (agg.touchedMemberIds.size >= 2) sharedObsessionsCount += 1;
+    if (agg.playedMemberIds.size >= 2) sharedObsessionsCount += 1;
 
     if (!agg.familySharingExcluded) {
-      if (agg.touchedMemberIds.size > 0) {
-        activeYearValue += agg.rawPrice;
-      } else if (agg.combinedMinutes === 0) {
+      if (agg.combinedMinutes === 0) {
         unplayedPoolGames += 1;
         unplayedValue += agg.rawPrice;
       } else {
-        dormantPlayedValue += agg.rawPrice;
+        playedValue += agg.rawPrice;
       }
     }
 
@@ -744,21 +677,15 @@ export function computeFamilyWrapped(params: {
       rawPrice: round2(agg.rawPrice),
       headerImage: agg.headerImage,
       ownerCount: agg.ownerIds.size,
-      touchedInYearCount: agg.touchedMemberIds.size,
+      playedByCount: agg.playedMemberIds.size,
       combinedLifetimeHours: round1(agg.combinedMinutes / 60),
     });
   }
 
   const spotlightGames = [...allAgg]
-    .filter(
-      (g) =>
-        g.combinedLifetimeHours > 0 ||
-        g.touchedInYearCount > 0 ||
-        g.rawPrice > 0
-    )
+    .filter((g) => g.combinedLifetimeHours > 0 || g.rawPrice > 0)
     .sort(
       (a, b) =>
-        b.touchedInYearCount - a.touchedInYearCount ||
         b.combinedLifetimeHours - a.combinedLifetimeHours ||
         b.ownerCount - a.ownerCount ||
         b.rawPrice - a.rawPrice
@@ -792,7 +719,6 @@ export function computeFamilyWrapped(params: {
         totalRawValue: round2(m.totalRawValue),
         totalGames: m.totalGames,
         exclusiveGames: m.exclusiveGames,
-        gamesTouchedInYear: mStats?.touchedInYear ?? 0,
         lifetimeHours: round1((mStats?.lifetimeMinutes ?? 0) / 60),
         roleBadge,
       };
@@ -824,7 +750,6 @@ export function computeFamilyWrapped(params: {
     uniqueCatalogGames: analysis.uniqueGamesCount,
     uniqueCatalogValue: roundedUniqueValue,
     unplayedValue: roundedUnplayedValue,
-    year,
   });
 
   return {
@@ -842,8 +767,6 @@ export function computeFamilyWrapped(params: {
     uniqueCatalogValue: roundedUniqueValue,
     sumCopiesValue: round2(analysis.sumCopiesValue),
     overlapValue,
-    hasLastPlayedData,
-    gamesTouchedInYear,
     sharedObsessionsCount,
     unplayedPoolGames,
     combinedLifetimeHours: round1(totalMinutes / 60),
@@ -852,8 +775,7 @@ export function computeFamilyWrapped(params: {
     archetype,
     memberStandings,
     valueSplit: {
-      activeYearValue: round2(activeYearValue),
-      dormantPlayedValue: round2(dormantPlayedValue),
+      playedValue: round2(playedValue),
       unplayedValue: roundedUnplayedValue,
     },
     achievements,
