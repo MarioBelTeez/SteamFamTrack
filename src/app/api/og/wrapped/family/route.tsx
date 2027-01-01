@@ -1,21 +1,12 @@
-import { ImageResponse } from "next/og";
 import { NextRequest } from "next/server";
-import { loadProfileCardFonts } from "@/app/api/og/profile/fonts";
-import {
-  fetchArtAsDataUri,
-  fetchArtMap,
-  parseProfileRegion,
-} from "@/lib/profile-card";
+import { parseProfileRegion } from "@/lib/profile-card";
 import { checkRateLimit, getClientIp } from "@/lib/rate-limit";
 import {
   buildFamilyWrappedFromRecord,
   fetchAdHocFamilyWrappedData,
   loadAuthorizedWrappedFamily,
 } from "@/lib/wrapped-server";
-import { FamilyWrappedImage } from "./FamilyWrappedImage";
-
-const CARD_WIDTH = 1200;
-const CARD_HEIGHT = 675;
+import { drawWrapped } from "../draw";
 
 export async function GET(req: NextRequest) {
   const apiKey = process.env.STEAM_API_KEY?.trim();
@@ -26,8 +17,6 @@ export async function GET(req: NextRequest) {
   const rawRegion = params.get("region");
   const regionOverride = rawRegion ? parseProfileRegion(rawRegion) : null;
   const format = params.get("format") === "story" ? "story" : "landscape";
-  const width = format === "story" ? 1080 : CARD_WIDTH;
-  const height = format === "story" ? 1920 : CARD_HEIGHT;
 
   if (!apiKey) {
     return new Response("Missing STEAM_API_KEY", { status: 503 });
@@ -81,33 +70,11 @@ export async function GET(req: NextRequest) {
     }
   }
 
-  const artSliceCount = 5;
-  const [art, avatars, fonts] = await Promise.all([
-    fetchArtMap(data.spotlightGames.slice(0, artSliceCount)),
-    Promise.all(
-      data.memberAvatars.map((m) =>
-        m.avatarUrl ? fetchArtAsDataUri([m.avatarUrl]) : Promise.resolve(null)
-      )
-    ),
-    loadProfileCardFonts(),
-  ]);
-
-  return new ImageResponse(
-    <FamilyWrappedImage
-      data={data}
-      avatars={avatars}
-      art={art}
-      format={format}
-    />,
-    {
-      width,
-      height,
-      fonts,
-      headers: {
-        "Cache-Control": isPublicAdHoc
-          ? "public, max-age=300, s-maxage=900, stale-while-revalidate=1800"
-          : "private, max-age=120",
-      },
-    }
+  return drawWrapped(
+    data,
+    format,
+    isPublicAdHoc
+      ? "public, max-age=300, s-maxage=900, stale-while-revalidate=1800"
+      : "private, max-age=120"
   );
 }

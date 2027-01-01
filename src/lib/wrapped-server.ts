@@ -11,6 +11,7 @@ import {
   resolveSteamId64,
 } from "./steam";
 import { getSteamFamDb } from "./supabase";
+import { fetchShowable } from "./universal-board-store";
 import type { MemberLibrary, SavedFamilyData, SteamRegion } from "./types";
 import {
   computeFamilyWrapped,
@@ -23,75 +24,20 @@ import {
   type FamilyWrappedData,
   type PlayerWrappedAchievements,
   type PlayerWrappedData,
-  type PlayerWrappedFamilySpotlight,
   type RawFamilyGameAchievementInput,
   type RawGameAchievementInput,
   verifyWrappedFamilyToken,
 } from "./wrapped";
 
-async function lookupPlayerFamilySpotlight(
-  steamId64: string
-): Promise<PlayerWrappedFamilySpotlight | null> {
-  const db = getSteamFamDb();
-  if (!db) return null;
-
-  try {
-    const { data: memberRows } = await db
-      .from("family_members")
-      .select("family_id, is_waitlist")
-      .eq("steam_id64", steamId64)
-      .eq("is_waitlist", false)
-      .limit(1);
-
-    const familyId = memberRows?.[0]?.family_id;
-    if (!familyId) return null;
-
-    const [{ data: family }, { count: activeCount }, { data: snapshots }] =
-      await Promise.all([
-        db
-          .from("families")
-          .select("id, name")
-          .eq("id", familyId)
-          .maybeSingle(),
-        db
-          .from("family_members")
-          .select("id", { count: "exact", head: true })
-          .eq("family_id", familyId)
-          .eq("is_waitlist", false),
-        db
-          .from("monthly_snapshots")
-          .select("unique_games_count, unique_catalog_value, member_breakdown")
-          .eq("family_id", familyId)
-          .order("snapshot_month", { ascending: false })
-          .limit(1),
-      ]);
-
-    if (!family?.name) return null;
-
-    const latest = snapshots?.[0];
-    let playerSharePercent: number | null = null;
-    if (Array.isArray(latest?.member_breakdown)) {
-      const me = (
-        latest.member_breakdown as Array<{
-          steamId64?: string;
-          sharePercent?: number;
-        }>
-      ).find((m) => m.steamId64 === steamId64);
-      if (me && typeof me.sharePercent === "number") {
-        playerSharePercent = Math.round(me.sharePercent * 10) / 10;
-      }
-    }
-
-    return {
-      familyName: String(family.name),
-      memberCount: activeCount ?? 1,
-      uniqueFamilyGames: Number(latest?.unique_games_count) || 0,
-      familyCatalogValue: Number(latest?.unique_catalog_value) || 0,
-      playerSharePercent,
-    };
-  } catch {
-    return null;
-  }
+/** Adds the pictures of every game the story can show. */
+async function withArt<T extends PlayerWrappedData | FamilyWrappedData>(data: T): Promise<T> {
+  const ids = new Set(
+    [...data.spotlightGames, ...data.neverOpened, data.achievements?.rarestAchievement].flatMap((g) =>
+      g ? [g.appid] : []
+    )
+  );
+  const shown = await fetchShowable([...ids]);
+  return { ...data, art: Object.fromEntries([...shown].map(([appid, { image }]) => [appid, image])) };
 }
 
 async function fetchGameAchievementsForWrapped(
@@ -215,7 +161,7 @@ export async function fetchPlayerWrappedData(
 
   const steamId64 = await resolveSteamId64(trimmed, apiKey);
 
-  const [steamLevel, { libraries, warnings }, familySpotlight] =
+  const [steamLevel, { libraries, warnings }] =
     await Promise.all([
       fetchSteamLevel(steamId64, apiKey),
       fetchMemberLibrariesLive(
@@ -223,7 +169,6 @@ export async function fetchPlayerWrappedData(
         region,
         apiKey
       ),
-      lookupPlayerFamilySpotlight(steamId64),
     ]);
 
   const lib = libraries[0];
@@ -241,13 +186,16 @@ export async function fetchPlayerWrappedData(
     WRAPPED_YEAR
   );
 
-  return computePlayerWrapped(
-    lib,
-    region,
-    steamLevel,
-    familySpotlight,
-    WRAPPED_YEAR,
-    achievements
+  return withArt(
+    computePlayerWrapped(
+      lib,
+      region,
+      steamLevel,
+      // Anyone can ask for anyone's, so it never names the family they're in.
+      null,
+      WRAPPED_YEAR,
+      achievements
+    )
   );
 }
 
@@ -391,14 +339,16 @@ export async function buildFamilyWrappedFromRecord(
     fetchFamilyAchievementSummary(libraries, apiKey, WRAPPED_YEAR),
   ]);
 
-  return computeFamilyWrapped({
-    slug: family.slug,
-    familyName: family.name,
-    region,
-    libraries,
-    analysis,
-    achievements,
-  });
+  return withArt(
+    computeFamilyWrapped({
+      slug: family.slug,
+      familyName: family.name,
+      region,
+      libraries,
+      analysis,
+      achievements,
+    })
+  );
 }
 
 export async function fetchAdHocFamilyWrappedData(params: {
@@ -469,7 +419,7 @@ export async function fetchAdHocFamilyWrappedData(params: {
   const resolvedName =
     customName || `${uniqueLibs[0].personaName}'s Family`;
 
-  const wrapped = computeFamilyWrapped({
+  const wrapped = await withArt(computeFamilyWrapped({
     slug: "adhoc",
     adHocSteamIds: uniqueLibs.map((l) => l.steamId64),
     familyName: resolvedName,
@@ -477,7 +427,7 @@ export async function fetchAdHocFamilyWrappedData(params: {
     libraries: uniqueLibs,
     analysis,
     achievements,
-  });
+  }));
 
   return {
     wrapped,

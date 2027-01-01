@@ -61,6 +61,25 @@ export interface PlayerWrappedValueSplit {
   unplayedValue: number;
 }
 
+/** A game that was paid for and never started. */
+export interface NeverOpenedGame {
+  appid: number;
+  name: string;
+  rawPrice: number;
+}
+
+/** Wide pictures by appid, filled in by the server. Adults-only games have none. */
+export type WrappedArt = Record<number, string>;
+
+const NEVER_OPENED_SHOWN = 6;
+
+const mostExpensive = (games: NeverOpenedGame[]): NeverOpenedGame[] =>
+  games
+    .filter((g) => g.rawPrice > 0)
+    .sort((a, b) => b.rawPrice - a.rawPrice)
+    .slice(0, NEVER_OPENED_SHOWN)
+    .map(({ appid, name, rawPrice }) => ({ appid, name, rawPrice: round2(rawPrice) }));
+
 export interface PlayerWrappedData {
   year: number;
   steamId64: string;
@@ -82,6 +101,9 @@ export interface PlayerWrappedData {
   archetype: PlayerWrappedArchetype;
   familySpotlight: PlayerWrappedFamilySpotlight | null;
   valueSplit: PlayerWrappedValueSplit;
+  /** The most expensive ones first. */
+  neverOpened: NeverOpenedGame[];
+  art?: WrappedArt;
   achievements: PlayerWrappedAchievements | null;
 }
 
@@ -167,6 +189,9 @@ export interface FamilyWrappedData {
   archetype: FamilyWrappedArchetype;
   memberStandings: FamilyWrappedMemberStanding[];
   valueSplit: PlayerWrappedValueSplit;
+  /** Shareable games nobody started, the most expensive first. */
+  neverOpened: NeverOpenedGame[];
+  art?: WrappedArt;
   achievements: FamilyWrappedAchievements | null;
 }
 
@@ -432,6 +457,7 @@ export function computePlayerWrapped(
       playedValue: round2(playedValue),
       unplayedValue: round2(unplayedValue),
     },
+    neverOpened: mostExpensive(lib.games.filter((g) => !(g.playtimeMinutes ?? 0))),
     achievements,
   };
 }
@@ -603,6 +629,7 @@ export function computeFamilyWrapped(params: {
   }
 
   const byApp = new Map<number, AggGame>();
+  const freeByApp = new Map<number, { game: MemberLibrary["games"][number]; minutes: number; players: number }>();
   const memberStatsBySteam = new Map<
     string,
     { lifetimeMinutes: number }
@@ -641,11 +668,14 @@ export function computeFamilyWrapped(params: {
       if (g.rawPrice > agg.rawPrice) agg.rawPrice = g.rawPrice;
     }
 
-    // Free games add hours only.
+    // Free games add their hours and can be the most played, but aren't part of the library.
     for (const g of lib.freeGamesPlayed ?? []) {
       const mins = Math.max(0, g.playtimeMinutes ?? 0);
       totalMinutes += mins;
       memberMins += mins;
+      if (mins === 0) continue;
+      const free = freeByApp.get(g.appid) ?? { game: g, minutes: 0, players: 0 };
+      freeByApp.set(g.appid, { ...free, minutes: free.minutes + mins, players: free.players + 1 });
     }
 
     memberStatsBySteam.set(lib.steamId64, {
@@ -682,7 +712,19 @@ export function computeFamilyWrapped(params: {
     });
   }
 
-  const spotlightGames = [...allAgg]
+  const freeGames: FamilyWrappedGame[] = [...freeByApp.values()]
+    .filter(({ game }) => !byApp.has(game.appid))
+    .map(({ game, minutes, players }) => ({
+      appid: game.appid,
+      name: game.name,
+      rawPrice: 0,
+      headerImage: game.headerImage,
+      ownerCount: players,
+      playedByCount: players,
+      combinedLifetimeHours: round1(minutes / 60),
+    }));
+
+  const spotlightGames = [...allAgg, ...freeGames]
     .filter((g) => g.combinedLifetimeHours > 0 || g.rawPrice > 0)
     .sort(
       (a, b) =>
@@ -778,6 +820,9 @@ export function computeFamilyWrapped(params: {
       playedValue: round2(playedValue),
       unplayedValue: roundedUnplayedValue,
     },
+    neverOpened: mostExpensive(
+      [...byApp.values()].filter((g) => !g.familySharingExcluded && g.combinedMinutes === 0)
+    ),
     achievements,
   };
 }

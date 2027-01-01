@@ -3,16 +3,16 @@ import type { Metadata } from "next";
 import { WrappedStudio } from "@/components/WrappedStudio";
 
 export const metadata: Metadata = {
-  title: "Steam Family Wrapped 2026: Your Year in Review",
+  title: "Steam Family Wrapped 2026",
   description:
-    "Steam Replay covers solo players. SteamFT Wrapped covers your whole 6-player Steam Family. See your squad MVP vs freeloaders, overlap money saved, games you all played, and rarest squad achievement.",
+    "Your whole Steam family's 2026 in one story: the game that ate your hours, the achievements you won, the games nobody opened, and who carried. Free, no sign-in.",
   alternates: {
     canonical: "https://steamft.com/wrapped",
   },
   openGraph: {
-    title: "Steam Family Wrapped 2026: Squad Year in Review",
+    title: "Steam Family Wrapped 2026",
     description:
-      "Free 16:9 & 9:16 shareable 2026 Wrapped card for your 2–6 player Steam Family squad. No login required.",
+      "The game that ate your hours, the games nobody opened, and who carried. Paste two to six Steam links.",
     url: "https://steamft.com/wrapped",
     siteName: "SteamFT",
     type: "website",
@@ -22,11 +22,7 @@ export const metadata: Metadata = {
 export default function WrappedPage() {
   return (
     <Suspense
-      fallback={
-        <div className="min-h-screen bg-bt-bg flex items-center justify-center font-sans text-xs text-bt-muted font-medium">
-          Loading SteamFT 2026 Family Wrapped...
-        </div>
-      }
+      fallback={<p className="flex min-h-[70svh] items-center font-condensed text-2xl font-bold text-white">Opening Wrapped</p>}
     >
       <WrappedStudio />
     </Suspense>

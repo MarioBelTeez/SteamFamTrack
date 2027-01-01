@@ -16,8 +16,8 @@ import { monogram } from "@/lib/profile-card";
 export const WIDTH = 1200;
 export const HEIGHT = 675;
 
-const RED = "#e50000";
-const DARK = "#08060a";
+export const RED = "#e50000";
+export const DARK = "#08060a";
 const GREY = "#2a252d";
 const SIDE = 42;
 const INNER = WIDTH - SIDE * 2;
@@ -35,17 +35,17 @@ export interface Pictures {
 export const coverKey = (appid: number) => `cover ${appid}`;
 
 /** A hard dark shadow, so letters read on any picture. */
-const edge = (px: number) => `${px}px ${px}px 0 ${DARK}`;
+export const edge = (px: number) => `${px}px ${px}px 0 ${DARK}`;
 
-const poly = (...points: Array<[number, number]>) =>
+export const poly = (...points: Array<[number, number]>) =>
   `polygon(${points.map(([x, y]) => `${x}px ${y}px`).join(", ")})`;
 
-function At({ children, ...style }: CSSProperties & { children?: ReactNode }) {
+export function At({ children, ...style }: CSSProperties & { children?: ReactNode }) {
   return <div style={{ position: "absolute", display: "flex", ...style }}>{children}</div>;
 }
 
 /** A shape with a slanted side. The renderer cuts what is inside, never the shape's own colour. */
-function Cut({
+export function Cut({
   shape,
   color,
   children,
@@ -60,7 +60,7 @@ function Cut({
   );
 }
 
-const display = (fontSize: number): CSSProperties => ({
+export const display = (fontSize: number): CSSProperties => ({
   fontFamily: "Bebas Neue",
   fontSize,
   lineHeight: 1,
@@ -87,7 +87,7 @@ function Frame({ children }: { children: ReactNode }) {
   );
 }
 
-function Picture({
+export function Picture({
   src,
   name = "",
   width,
