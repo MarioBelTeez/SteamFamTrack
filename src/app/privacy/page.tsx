@@ -146,7 +146,7 @@ export default function PrivacyPage() {
                 (Category 62) are cached for up to 7 days to respect Steam API
                 rate limits. Your selected color theme, starred games, and local
                 claim notes are saved only in your browser&apos;s{" "}
-                <span className="font-mono text-white">localStorage</span>.
+                <span className="font-mono text-white">localStorage</span>. So is a family you put together but haven&apos;t saved, for two weeks at most.
               </li>
             </ul>
           </div>
